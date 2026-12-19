@@ -1,0 +1,181 @@
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.55;
+    font-optical-sizing: auto;
+    text-rendering: auto;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: var(--selection-bg);
+  }
+
+  button,
+  a,
+  [role="button"],
+  [role="menuitem"],
+  [role="menuitemradio"],
+  [role="option"],
+  [role="tab"],
+  [role="switch"],
+  [role="checkbox"],
+  input,
+  select,
+  textarea,
+  label {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Neutral graphite keyboard focus (zero browser blue ring) */
+  :focus-visible {
+    outline: 2px solid var(--focus-ring-edge);
+    outline-offset: 2px;
+  }
+
+  .js-segmented *:focus-visible,
+  [data-segmented-control="true"] *:focus-visible {
+    outline: 2px solid var(--focus-ring-edge);
+    outline-offset: -2px;
+  }
+
+  /* Flat crisp text inputs: never paint outer focus outlines or clipped blue halos */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
+  textarea:focus,
+  textarea:focus-visible,
+  .js-field:focus,
+  .js-field:focus-visible,
+  .js-field *:focus,
+  .js-field *:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  [class*="focus-visible:ring-"]:focus-visible {
+    outline: none;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+.js-kicker {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--fg);
+}
+
+.js-reading-measure {
+  max-width: 68ch;
+  font-size: 16.5px;
+  line-height: 1.7;
+}
+
+.js-rule-ink {
+  border-color: var(--rule-ink);
+}
+
+@layer components {
+  .js-scroll-page {
+    overflow-y: scroll;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .js-scroll-contain {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Discreet scrollbars aligned to palette (transparent at rest to prevent double borders) */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background-clip: padding-box;
+}
+
+.js-scroll-page:hover::-webkit-scrollbar-thumb,
+.js-scroll-contain:hover::-webkit-scrollbar-thumb,
+[class*="overflow-y-"]:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--fg) 16%, transparent);
+  border: 1.5px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--fg) 28%, transparent);
+  border: 1.5px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Offscreen layout retention for long virtualized lists */
+.js-cv-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+}
+
+.js-cv-panel {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
+@media print {
+  html,
+  body,
+  #root,
+  .js-atmosphere {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

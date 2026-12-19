@@ -1,0 +1,230 @@
+import { memo, useEffect, useRef, useState } from "react";
+import { Paperclip, Star, Trash2, X } from "lucide-react";
+import type { MailMessage } from "../../types";
+import { formatMailShortDate } from "./mailHelpers";
+import { MailSenderAvatar } from "./MailSenderAvatar";
+
+export interface MailMessageRowProps {
+  message: MailMessage;
+  accountLabel: string | null;
+  showAccountBadge: boolean;
+  selected: boolean;
+  isMobileList: boolean;
+  reduced: boolean;
+  onSelect: (message: MailMessage) => void;
+  onDelete: (message: MailMessage) => void;
+}
+
+export const MailMessageRow = memo(function MailMessageRow({
+  message,
+  accountLabel,
+  showAccountBadge,
+  selected,
+  isMobileList,
+  reduced,
+  onSelect,
+  onDelete,
+}: MailMessageRowProps) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteFocused, setDeleteFocused] = useState(false);
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const attachmentCount = message.attachments.length;
+  const senderLabel = message.fromName || message.fromEmail;
+
+  useEffect(() => {
+    if (selected) rowRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [selected]);
+
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (rowRef.current && !rowRef.current.contains(e.target as Node)) {
+        setConfirmDelete(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setConfirmDelete(false);
+        window.requestAnimationFrame(() => {
+          rowRef.current
+            ?.querySelector<HTMLElement>('[data-mail-trash-btn="true"]')
+            ?.focus({ preventScroll: true });
+        });
+      }
+    };
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [confirmDelete]);
+
+  const rowBgClass = selected
+    ? isMobileList
+      ? "hover:bg-[var(--surface-alt)] md:bg-[var(--accent-tint)]"
+      : "bg-[var(--accent-tint)]"
+    : "hover:bg-[var(--surface-alt)]";
+
+  return (
+    <div
+      ref={rowRef}
+      className={`js-mail-row js-mail-row-card group relative flex w-full items-center select-none ${rowBgClass}`}
+    >
+      {selected && (
+        <span
+          aria-hidden="true"
+          className={`${isMobileList ? "hidden md:block " : ""}absolute bottom-0 left-0 top-0 w-[2.5px] bg-[var(--accent)]`}
+        />
+      )}
+
+      {message.isUnread && (!selected || isMobileList) && (
+        <span
+          aria-hidden="true"
+          className={`${selected && isMobileList ? "md:hidden " : ""}absolute bottom-3 left-1.5 top-3 w-[2.5px] rounded-full bg-[var(--fg)]/75`}
+        />
+      )}
+
+      <button
+        type="button"
+        onClick={() => {
+          if (confirmDelete) {
+            setConfirmDelete(false);
+            return;
+          }
+          onSelect(message);
+        }}
+        aria-current={selected ? "true" : undefined}
+        className="flex min-w-0 flex-1 items-start gap-3 py-3 pl-4 pr-3.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring-edge)]"
+      >
+        <MailSenderAvatar
+          name={message.fromName}
+          email={message.fromEmail}
+          size="sm"
+          className="mt-0.5"
+        />
+
+        <div className={`min-w-0 flex-1 ${confirmDelete ? "pr-24" : ""}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span
+              title={showAccountBadge && accountLabel ? `${senderLabel} · ${accountLabel}` : undefined}
+              className={`min-w-0 truncate text-[13.5px] ${
+                message.isUnread
+                  ? "font-semibold text-[var(--fg)]"
+                  : "font-medium text-[var(--fg)]/85"
+              }`}
+            >
+              {senderLabel}
+            </span>
+
+            <span
+              className={`shrink-0 tabular-nums text-[11.5px] text-[var(--muted)] ${
+                reduced ? "" : "transition-opacity duration-150 "
+              }${confirmDelete || deleteFocused ? "opacity-0" : "group-hover:opacity-0"}`}
+            >
+              {formatMailShortDate(message.dateIso)}
+            </span>
+          </div>
+
+          <div className="mt-0.5 flex items-center justify-between gap-2">
+            <span
+              className={`truncate text-[13px] ${
+                message.isUnread ? "font-medium text-[var(--fg)]" : "text-[var(--fg)]/80"
+              }`}
+            >
+              {message.subject}
+            </span>
+
+            {(attachmentCount > 0 || message.isStarred) && (
+              <span className="flex shrink-0 items-center gap-1.5 text-[var(--muted)]">
+                {attachmentCount > 0 && (
+                  <span
+                    title={`${attachmentCount} attachment${attachmentCount > 1 ? "s" : ""}`}
+                    aria-label={`${attachmentCount} attachment${attachmentCount > 1 ? "s" : ""}`}
+                    className="inline-flex shrink-0 items-center"
+                  >
+                    <Paperclip className="h-3.5 w-3.5" strokeWidth={1.85} />
+                  </span>
+                )}
+                {message.isStarred && (
+                  <Star
+                    aria-label="Starred"
+                    className="h-3.5 w-3.5 fill-[var(--warn)] text-[var(--warn)]"
+                    strokeWidth={1.8}
+                  />
+                )}
+              </span>
+            )}
+          </div>
+
+          <p className="mt-0.5 line-clamp-1 text-[12px] text-[var(--muted)]">
+            {message.preview}
+          </p>
+        </div>
+      </button>
+
+      {confirmDelete ? (
+        <div
+          data-floating-overlay="true"
+          onClick={(e) => e.stopPropagation()}
+          className={`absolute right-2 top-2.5 z-10 flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 opacity-100 shadow-[var(--shadow-popover)] ${
+            reduced ? "" : "transition-opacity duration-150 starting:opacity-0"
+          }`}
+        >
+          <button
+            type="button"
+            data-confirm-mail-del="true"
+            onClick={() => {
+              setConfirmDelete(false);
+              onDelete(message);
+            }}
+            className="js-btn-danger inline-flex h-6 items-center rounded-md px-2 text-[11.5px] font-medium"
+          >
+            Delete
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmDelete(false);
+              window.requestAnimationFrame(() => {
+                rowRef.current
+                  ?.querySelector<HTMLElement>('[data-mail-trash-btn="true"]')
+                  ?.focus({ preventScroll: true });
+              });
+            }}
+            aria-label="Cancel delete"
+            className="js-btn-ghost flex h-6 w-6 items-center justify-center rounded-md"
+          >
+            <X className="h-3 w-3" strokeWidth={2} />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          data-mail-trash-btn="true"
+          onFocus={() => setDeleteFocused(true)}
+          onBlur={() => setDeleteFocused(false)}
+          onClick={(e) => {
+            e.stopPropagation();
+            setDeleteFocused(false);
+            setConfirmDelete(true);
+            window.requestAnimationFrame(() => {
+              rowRef.current
+                ?.querySelector<HTMLElement>('[data-confirm-mail-del="true"]')
+                ?.focus({ preventScroll: true });
+            });
+          }}
+          title="Delete message"
+          aria-label={`Delete message ${message.subject}`}
+          className={`js-press pointer-events-none absolute right-2 top-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted)] opacity-0 ${
+            reduced ? "" : "transition-[opacity,color,background-color] duration-150 "
+          }group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-[var(--danger-tint)] hover:text-[var(--danger)] focus-visible:pointer-events-auto focus-visible:opacity-100`}
+        >
+          <Trash2 className="h-3.5 w-3.5" strokeWidth={1.85} />
+        </button>
+      )}
+    </div>
+  );
+});

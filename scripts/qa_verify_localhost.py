@@ -1,0 +1,1245 @@
+#!/usr/bin/env python3
+"""Automated localhost Playwright QA, layout, motion, and E2E verification harness for Folio.
+
+Serves the production build in ``dist/`` via ``npx vite preview`` on an ephemeral loopback port,
+runs the full viewport x theme x tab matrix, captures 32 full-window screenshots in ``qa-out/``,
+and validates structural invariants, CLS, frame timing, GPU exit animations, persistence, and
+reduced-motion support. Writes ``qa-out/report.json`` and exits 0 only if all hard gates pass.
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import pathlib
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from contextlib import contextmanager
+from typing import Any, Callable, Iterator
+
+from playwright.sync_api import Browser, BrowserContext, Page, Response, sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DIST = ROOT / "dist"
+OUT = ROOT / "qa-out"
+
+THEME_STORAGE_KEY = "cosmo-folio.theme"
+WORKSPACE_STORAGE_KEY = "cosmo-folio.workspace.v1"
+
+VIEWPORTS: list[tuple[int, int]] = [
+    (1440, 900),
+    (1280, 800),
+    (420, 844),
+]
+THEMES: list[str] = ["light", "dark"]
+TABS: list[tuple[str, str]] = [
+    ("resources", "Resources"),
+    ("calendar", "Calendar"),
+    ("mail", "Mail"),
+]
+
+# Bright blue focus rings explicitly forbidden by the neutral graphite focus policy.
+BANNED_BLUE_RGB = {
+    "rgb(0, 102, 204)",
+    "rgb(0, 122, 255)",
+    "rgb(41, 151, 255)",
+}
+
+CLS_LIMIT = 0.001
+
+OBS_INIT_JS = r"""
+(() => {
+  window.__qaCls = 0;
+  window.__qaClsEntries = [];
+  window.__qaLongTasks = [];
+  window.__qaRaf = { running: false, stamps: [], rafId: 0 };
+
+  try {
+    const clsObs = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (!entry.hadRecentInput) {
+          window.__qaCls += entry.value;
+          const srcs = (entry.sources || []).slice(0, 2).map((s) => {
+            if (!s || !s.node) return "unknown";
+            const cls = typeof s.node.className === "string"
+              ? s.node.className.trim().split(/\s+/)[0] || ""
+              : "";
+            return s.node.tagName + (cls ? "." + cls : "");
+          });
+          window.__qaClsEntries.push({
+            value: Number(entry.value.toFixed(6)),
+            startTime: Number(entry.startTime.toFixed(1)),
+            sources: srcs,
+          });
+        }
+      }
+    });
+    clsObs.observe({ type: "layout-shift", buffered: true });
+  } catch (err) {
+    window.__qaClsError = String(err);
+  }
+
+  try {
+    const ltObs = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (entry.duration > 50) {
+          window.__qaLongTasks.push({
+            duration: Number(entry.duration.toFixed(2)),
+            startTime: Number(entry.startTime.toFixed(1)),
+          });
+        }
+      }
+    });
+    ltObs.observe({ type: "longtask", buffered: true });
+  } catch (err) {
+    window.__qaLongTaskError = String(err);
+  }
+
+  window.__qaStartRafProbe = () => {
+    if (window.__qaRaf.rafId) cancelAnimationFrame(window.__qaRaf.rafId);
+    window.__qaRaf = { running: true, stamps: [], rafId: 0, ltStart: window.__qaLongTasks.length };
+    const tick = (ts) => {
+      if (!window.__qaRaf.running) return;
+      window.__qaRaf.stamps.push(ts);
+      window.__qaRaf.rafId = requestAnimationFrame(tick);
+    };
+    window.__qaRaf.rafId = requestAnimationFrame(tick);
+  };
+
+  window.__qaStopRafProbe = () => {
+    window.__qaRaf.running = false;
+    if (window.__qaRaf.rafId) {
+      cancelAnimationFrame(window.__qaRaf.rafId);
+      window.__qaRaf.rafId = 0;
+    }
+    const stamps = window.__qaRaf.stamps;
+    const deltas = [];
+    for (let i = 1; i < stamps.length; i += 1) {
+      deltas.push(Number((stamps[i] - stamps[i - 1]).toFixed(2)));
+    }
+    const newLongTasks = window.__qaLongTasks.slice(window.__qaRaf.ltStart || 0);
+    return { deltas, frameCount: stamps.length, newLongTasks };
+  };
+})();
+"""
+
+STRUCTURAL_AUDIT_JS = r"""
+() => {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const overflowPx = Math.round(document.documentElement.scrollWidth - vw);
+  const nativeSelectCount = document.querySelectorAll("select").length;
+  const nativeDateInputCount = document.querySelectorAll('input[type="date"]').length;
+
+  const isTrulyVisible = (el) => {
+    if (!el || !(el instanceof Element)) return false;
+    const style = getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) {
+      return false;
+    }
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0.5 || r.height <= 0.5) return false;
+    if (r.right <= 0 || r.left >= vw || r.bottom <= 0 || r.top >= vh) return false;
+    return true;
+  };
+
+  const describe = (el) => {
+    const aria = (el.getAttribute("aria-label") || "").trim();
+    const title = (el.getAttribute("title") || "").trim();
+    const txt = (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    return aria || title || txt || el.tagName.toLowerCase();
+  };
+
+  const under24All = [];
+  const under24Controls = [];
+  const targetEls = document.querySelectorAll('button, [role="tab"], [role="combobox"]');
+  for (const el of targetEls) {
+    if (!isTrulyVisible(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 23.5 || r.height < 23.5) {
+      const inCalCell = Boolean(el.closest("[data-calendar-date]"));
+      const entry = {
+        label: describe(el),
+        tag: el.tagName.toLowerCase(),
+        role: el.getAttribute("role") || null,
+        width: Number(r.width.toFixed(1)),
+        height: Number(r.height.toFixed(1)),
+        inCalendarCell: inCalCell,
+      };
+      under24All.push(entry);
+      // Zero exemptions: every visible interactive target must meet the >= 24px floor.
+      under24Controls.push(entry);
+    }
+  }
+
+  // Check resting floating occlusion (header/toast wrappers must not block resting controls).
+  const occlusionIssues = [];
+  const header = document.querySelector("header");
+  const headerRect = header ? header.getBoundingClientRect() : null;
+  const headerBottom = headerRect ? headerRect.bottom : 0;
+  const hasModal = Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
+
+  if (!hasModal) {
+    const toastWrap = document.querySelector("div.fixed.inset-x-0.bottom-5");
+    if (toastWrap) {
+      const wrapStyle = getComputedStyle(toastWrap);
+      const hasToast = Boolean(toastWrap.querySelector('[role="status"]'));
+      if (!hasToast && wrapStyle.pointerEvents !== "none") {
+        occlusionIssues.push({
+          kind: "toast_wrapper_blocks_pointer",
+          pointerEvents: wrapStyle.pointerEvents,
+        });
+      }
+    }
+
+    const candidates = document.querySelectorAll('button, a[href], [role="tab"], [role="combobox"]');
+    let checked = 0;
+    for (const el of candidates) {
+      if (checked >= 80) break;
+      if (header && header.contains(el)) continue;
+      if (el.closest('[role="status"]')) continue;
+      if (!isTrulyVisible(el)) continue;
+      const r = el.getBoundingClientRect();
+      // Skip elements partially clipped behind the top header bar or viewport edges.
+      if (r.top < headerBottom + 2 || r.bottom > vh - 2 || r.left < 2 || r.right > vw - 2) continue;
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const topEl = document.elementFromPoint(cx, cy);
+      if (!topEl) continue;
+      if (topEl !== el && !el.contains(topEl) && !topEl.contains(el)) {
+        const coveredByHeader = Boolean(header && header.contains(topEl));
+        const coveredByToast = Boolean(topEl.closest('[role="status"]') || topEl.closest("div.fixed.inset-x-0.bottom-5"));
+        if (coveredByHeader || coveredByToast) {
+          occlusionIssues.push({
+            kind: coveredByToast ? "toast_occludes_button" : "header_occludes_button",
+            target: describe(el),
+            blocker: describe(topEl),
+            at: [Math.round(cx), Math.round(cy)],
+          });
+        }
+      }
+      checked += 1;
+    }
+  }
+
+  return {
+    overflowPx,
+    nativeSelectCount,
+    nativeDateInputCount,
+    under24All,
+    under24Controls,
+    occlusionIssues,
+  };
+}
+"""
+
+
+def pick_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def wait_http(url: str, timeout: float = 20.0, proc: subprocess.Popen[bytes] | None = None) -> float:
+    t0 = time.perf_counter()
+    deadline = t0 + timeout
+    last_err: Exception | None = None
+    while time.perf_counter() < deadline:
+        if proc is not None and proc.poll() is not None:
+            err_txt = ""
+            if proc.stderr is not None:
+                try:
+                    err_txt = proc.stderr.read().decode("utf-8", errors="replace").strip()
+                except Exception:  # noqa: BLE001
+                    pass
+            raise RuntimeError(f"vite preview exited early with code {proc.returncode}: {err_txt}")
+        try:
+            with urllib.request.urlopen(url, timeout=1.5) as resp:
+                if resp.status == 200:
+                    return (time.perf_counter() - t0) * 1000.0
+        except Exception as exc:  # noqa: BLE001
+            last_err = exc
+        time.sleep(0.12)
+    raise RuntimeError(f"Timeout waiting for {url}: {last_err}")
+
+
+def kill_proc_group(proc: subprocess.Popen[bytes] | None) -> None:
+    if proc is None:
+        return
+    if proc.poll() is None:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    try:
+        proc.wait(timeout=3)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+class VitePreviewServer:
+    """Loopback HTTP server serving ``dist/`` via ``npx vite preview`` with guaranteed teardown."""
+
+    def __init__(self) -> None:
+        self.port = pick_free_port()
+        self.base_url = f"http://127.0.0.1:{self.port}"
+        self.proc: subprocess.Popen[bytes] | None = None
+
+    def __enter__(self) -> "VitePreviewServer":
+        if not (DIST / "index.html").is_file():
+            raise FileNotFoundError(
+                f"Missing production build at {DIST / 'index.html'}. Run `npm run build` first."
+            )
+        vite_bin = ROOT / "node_modules" / ".bin" / "vite"
+        cmd = (
+            [str(vite_bin), "preview", "--host", "127.0.0.1", "--port", str(self.port), "--strictPort"]
+            if vite_bin.is_file()
+            else ["npx", "vite", "preview", "--host", "127.0.0.1", "--port", str(self.port), "--strictPort"]
+        )
+        self.proc = subprocess.Popen(
+            cmd,
+            cwd=str(ROOT),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            start_new_session=True,
+        )
+        try:
+            wait_http(f"{self.base_url}/", timeout=35.0, proc=self.proc)
+        except Exception:
+            kill_proc_group(self.proc)
+            self.proc = None
+            raise
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        kill_proc_group(self.proc)
+        self.proc = None
+
+
+@contextmanager
+def launch_browser() -> Iterator[Browser]:
+    tmp_dir = pathlib.Path(tempfile.mkdtemp(prefix=f"folio-qa-{os.getpid()}-"))
+    browser: Browser | None = None
+    try:
+        with sync_playwright() as p:
+            try:
+                browser = p.chromium.launch(
+                    channel="chrome",
+                    headless=True,
+                    args=[
+                        "--no-first-run",
+                        "--disable-background-networking",
+                        "--disable-sync",
+                        "--disable-features=Translate",
+                    ],
+                )
+            except Exception:  # noqa: BLE001
+                browser = p.chromium.launch(
+                    headless=True,
+                    args=[
+                        "--no-first-run",
+                        "--disable-background-networking",
+                        "--disable-sync",
+                    ],
+                )
+            yield browser
+    finally:
+        if browser is not None:
+            try:
+                browser.close()
+            except Exception:  # noqa: BLE001
+                pass
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+class NetworkAndErrorLog:
+    def __init__(self) -> None:
+        self.console_errors: list[str] = []
+        self.page_errors: list[str] = []
+        self.failed_requests: list[dict[str, Any]] = []
+
+    def attach(self, page: Page, label: str) -> None:
+        def on_console(msg: Any) -> None:
+            if msg.type == "error":
+                self.console_errors.append(f"[{label}] {msg.text}")
+
+        def on_page_error(exc: Any) -> None:
+            self.page_errors.append(f"[{label}] {exc}")
+
+        def on_response(resp: Response) -> None:
+            if resp.status >= 400:
+                self.failed_requests.append(
+                    {"context": label, "status": resp.status, "url": resp.url}
+                )
+
+        page.on("console", on_console)
+        page.on("pageerror", on_page_error)
+        page.on("response", on_response)
+
+
+@contextmanager
+def open_context(
+    browser: Browser,
+    width: int,
+    height: int,
+    *,
+    theme: str | None = None,
+    reduced_motion: bool = False,
+) -> Iterator[tuple[BrowserContext, Page]]:
+    context: BrowserContext | None = None
+    try:
+        context = browser.new_context(
+            viewport={"width": width, "height": height},
+            reduced_motion="reduce" if reduced_motion else "no-preference",
+        )
+        context.add_init_script(OBS_INIT_JS)
+        if theme in {"light", "dark"}:
+            context.add_init_script(
+                f"try {{ window.localStorage.setItem({json.dumps(THEME_STORAGE_KEY)}, {json.dumps(theme)}); }} catch {{}}"
+            )
+        page = context.new_page()
+        page.set_default_timeout(30_000)
+        yield context, page
+    finally:
+        if context is not None:
+            try:
+                context.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+
+def settle(page: Page, ms: int = 380) -> None:
+    page.wait_for_timeout(ms)
+    page.evaluate("() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
+
+
+def click_workspace_tab(page: Page, label: str) -> None:
+    page.locator('nav[aria-label="Workspace views"] button[role="tab"]').filter(has_text=label).click()
+    settle(page, 420)
+
+
+def click_calendar_view(page: Page, label: str) -> None:
+    page.locator('[role="tablist"][aria-label="Calendar view"] button[role="tab"]').filter(has_text=label).click()
+    settle(page, 380)
+
+
+def read_cls(page: Page) -> dict[str, Any]:
+    return page.evaluate(
+        """() => ({
+          total: Number((window.__qaCls || 0).toFixed(6)),
+          entries: window.__qaClsEntries || [],
+          error: window.__qaClsError || null,
+        })"""
+    )
+
+
+def percentile(values: list[float], pct: float) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    idx = min(len(ordered) - 1, max(0, int(math.ceil((pct / 100.0) * len(ordered))) - 1))
+    return round(ordered[idx], 2)
+
+
+def check_blue_focus(page: Page) -> list[dict[str, Any]]:
+    search = page.get_by_label("Search resources")
+    search.click()
+    search.focus()
+    settle(page, 120)
+    res = page.evaluate(
+        """() => {
+          const el = document.activeElement;
+          if (!el) return { missing: true };
+          const s = getComputedStyle(el);
+          return {
+            tag: el.tagName.toLowerCase(),
+            ariaLabel: el.getAttribute("aria-label") || "",
+            boxShadow: s.boxShadow,
+            outlineStyle: s.outlineStyle,
+            outlineWidth: s.outlineWidth,
+            outlineColor: s.outlineColor,
+          };
+        }"""
+    )
+    issues: list[dict[str, Any]] = []
+    if res.get("missing"):
+        issues.append({"kind": "no_active_element"})
+        return issues
+    if res.get("boxShadow") not in ("none", "", None):
+        issues.append({"kind": "input_box_shadow_not_none", **res})
+    outline_color = str(res.get("outlineColor", "")).lower().replace(", ", ", ")
+    outline_style = str(res.get("outlineStyle", "")).lower()
+    if outline_style not in ("none", "") and outline_color in BANNED_BLUE_RGB:
+        issues.append({"kind": "banned_blue_outline", **res})
+    page.evaluate("() => document.activeElement && document.activeElement.blur && document.activeElement.blur()")
+    return issues
+
+
+def run_matrix(browser: Browser, base_url: str, err_log: NetworkAndErrorLog) -> dict[str, Any]:
+    matrix_results: list[dict[str, Any]] = []
+    blue_focus_issues: list[dict[str, Any]] = []
+    screenshots: list[str] = []
+
+    for width, height in VIEWPORTS:
+        is_desktop = width >= 1280
+        for theme in THEMES:
+            label = f"{theme}-{width}x{height}"
+            with open_context(browser, width, height, theme=theme) as (_ctx, page):
+                err_log.attach(page, label)
+                page.goto(f"{base_url}/", wait_until="networkidle")
+                settle(page, 460)
+
+                applied_theme = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
+                if applied_theme != theme:
+                    err_log.page_errors.append(f"[{label}] expected data-theme={theme}, got {applied_theme}")
+
+                # Audit each workspace tab + capture base screenshots.
+                for tab_id, tab_label in TABS:
+                    if tab_id != "resources":
+                        click_workspace_tab(page, tab_label)
+                    audit = page.evaluate(STRUCTURAL_AUDIT_JS)
+                    audit_entry: dict[str, Any] = {
+                        "viewport": f"{width}x{height}",
+                        "theme": theme,
+                        "tab": tab_id,
+                        **audit,
+                    }
+
+                    if tab_id == "resources":
+                        bf = check_blue_focus(page)
+                        for item in bf:
+                            blue_focus_issues.append({"viewport": f"{width}x{height}", "theme": theme, **item})
+                        audit_entry["blueFocusIssues"] = bf
+                        shot = f"res-{theme}-{width}x{height}.png"
+                        page.screenshot(path=str(OUT / shot), full_page=False)
+                        screenshots.append(shot)
+
+                    elif tab_id == "calendar":
+                        shot = f"cal-month-{theme}-{width}x{height}.png"
+                        page.screenshot(path=str(OUT / shot), full_page=False)
+                        screenshots.append(shot)
+                        if is_desktop:
+                            click_calendar_view(page, "Week")
+                            week_shot = f"cal-week-{theme}-{width}x{height}.png"
+                            page.screenshot(path=str(OUT / week_shot), full_page=False)
+                            screenshots.append(week_shot)
+                            week_audit = page.evaluate(STRUCTURAL_AUDIT_JS)
+                            matrix_results.append({
+                                "viewport": f"{width}x{height}",
+                                "theme": theme,
+                                "tab": "calendar-week",
+                                **week_audit,
+                            })
+                            click_calendar_view(page, "Month")
+
+                    elif tab_id == "mail":
+                        shot = f"mail-{theme}-{width}x{height}.png"
+                        page.screenshot(path=str(OUT / shot), full_page=False)
+                        screenshots.append(shot)
+
+                    matrix_results.append(audit_entry)
+
+                # Capture 1440x900 overlay & detail screenshots in both themes.
+                if width == 1440 and height == 900:
+                    # Mail reply box
+                    reply_btn = page.locator('button[aria-label="Reply"]')
+                    reply_btn.click()
+                    settle(page, 480)
+                    page.evaluate(
+                        """() => {
+                          const scroller = document.querySelector('section[aria-label="Message reader"] .js-scroll-contain');
+                          if (scroller) scroller.scrollTop = scroller.scrollHeight;
+                        }"""
+                    )
+                    settle(page, 180)
+                    shot = f"mail-reply-{theme}-1440x900.png"
+                    page.screenshot(path=str(OUT / shot), full_page=False)
+                    screenshots.append(shot)
+                    reply_btn.click()
+                    settle(page, 380)
+
+                    # Mail compose modal (via single contextual top-bar + New CTA)
+                    page.locator('header button[aria-label="Compose mail"]').click()
+                    compose_dlg = page.get_by_role("dialog", name="New message")
+                    compose_dlg.wait_for(state="visible")
+                    settle(page, 360)
+                    shot = f"mail-compose-{theme}-1440x900.png"
+                    page.screenshot(path=str(OUT / shot), full_page=False)
+                    screenshots.append(shot)
+                    page.keyboard.press("Escape")
+                    compose_dlg.wait_for(state="hidden")
+                    settle(page, 260)
+
+                    # Resources Reader Overlay (Markdown note)
+                    click_workspace_tab(page, "Resources")
+                    page.get_by_role("button", name="Open Graph Traversal Study Guide").click()
+                    reader_dlg = page.get_by_role("dialog", name="Graph Traversal Study Guide")
+                    reader_dlg.wait_for(state="visible")
+                    settle(page, 380)
+                    shot = f"res-reader-{theme}-1440x900.png"
+                    page.screenshot(path=str(OUT / shot), full_page=False)
+                    screenshots.append(shot)
+                    page.locator('button[aria-label="Back to resources"]').click()
+                    reader_dlg.wait_for(state="hidden")
+                    settle(page, 280)
+
+                    # Calendar EventEditorModal + DatePickerPopover (via single contextual top-bar + New CTA)
+                    click_workspace_tab(page, "Calendar")
+                    page.locator('header button[aria-label="New event"]').click()
+                    ev_dlg = page.get_by_role("dialog", name="New event")
+                    ev_dlg.wait_for(state="visible")
+                    settle(page, 340)
+                    page.locator('button[aria-label="Start date"]').click()
+                    dp_dlg = page.get_by_role("dialog", name="Start date")
+                    dp_dlg.wait_for(state="visible")
+                    settle(page, 280)
+                    shot = f"cal-editor-{theme}-1440x900.png"
+                    page.screenshot(path=str(OUT / shot), full_page=False)
+                    screenshots.append(shot)
+                    page.keyboard.press("Escape")
+                    dp_dlg.wait_for(state="hidden")
+                    page.keyboard.press("Escape")
+                    ev_dlg.wait_for(state="hidden")
+                    settle(page, 280)
+
+                    # Command Palette (Cmd+K)
+                    page.locator('header button[aria-label="Search (⌘K)"]').click()
+                    pal_dlg = page.get_by_role("dialog", name="Command palette")
+                    pal_dlg.wait_for(state="visible")
+                    settle(page, 360)
+                    shot = f"palette-{theme}-1440x900.png"
+                    page.screenshot(path=str(OUT / shot), full_page=False)
+                    screenshots.append(shot)
+                    page.keyboard.press("Escape")
+                    pal_dlg.wait_for(state="hidden")
+                    settle(page, 260)
+
+    return {
+        "matrix": matrix_results,
+        "blue_focus_issues": blue_focus_issues,
+        "screenshots": screenshots,
+    }
+
+
+def probe_interaction(page: Page, action: Callable[[], None], settle_ms: int = 520) -> dict[str, Any]:
+    page.evaluate("() => window.__qaStartRafProbe()")
+    t0 = time.perf_counter()
+    action()
+    js_dispatch_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    page.wait_for_timeout(settle_ms)
+    raw = page.evaluate("() => window.__qaStopRafProbe()")
+    deltas: list[float] = [float(x) for x in raw["deltas"]]
+    return {
+        "js_dispatch_ms": js_dispatch_ms,
+        "frame_count": int(raw["frameCount"]),
+        "p50_ms": percentile(deltas, 50),
+        "p95_ms": percentile(deltas, 95),
+        "max_ms": round(max(deltas), 2) if deltas else 0.0,
+        "long_tasks_over_50ms": len(raw["newLongTasks"]),
+        "long_tasks": raw["newLongTasks"],
+    }
+
+
+def run_month_cls_and_motion(browser: Browser, base_url: str, err_log: NetworkAndErrorLog) -> dict[str, Any]:
+    with open_context(browser, 1440, 900, theme="light") as (_ctx, page):
+        err_log.attach(page, "motion-cls-1440x900")
+        page.goto(f"{base_url}/", wait_until="networkidle")
+        settle(page, 500)
+
+        cls_after_load = read_cls(page)["total"]
+        # Snapshot cold-load long tasks separately so initial boot does not pollute interactive metrics.
+        cold_load_long_tasks = page.evaluate("() => (window.__qaLongTasks || []).slice()")
+        page.evaluate("() => { window.__qaLongTasks = []; }")
+
+        timings: dict[str, Any] = {}
+        cls_steps: dict[str, float] = {"initial_load": cls_after_load}
+
+        def record_step(name: str, action: Callable[[], None], *, probe: bool = False) -> None:
+            before = read_cls(page)["total"]
+            if probe:
+                timings[name] = probe_interaction(page, action, settle_ms=520)
+            else:
+                action()
+                settle(page, 420)
+            after = read_cls(page)["total"]
+            cls_steps[name] = round(max(0.0, after - before), 6)
+
+        # Tab switches: Resources -> Calendar -> Mail -> Resources
+        record_step(
+            "tab_res_to_cal",
+            lambda: page.locator('nav[aria-label="Workspace views"] button[role="tab"]').filter(has_text="Calendar").click(),
+            probe=True,
+        )
+
+        # Month grid height invariance across 3 consecutive months (start, +1, +2, +1, start)
+        month_heights: list[dict[str, Any]] = []
+
+        def measure_month(step_label: str) -> None:
+            info = page.evaluate(
+                """() => {
+                  const title = document.querySelector("h1")?.textContent?.trim() || "";
+                  const shell = document.querySelector(".cal-week-shell");
+                  const grid = document.querySelector('.cal-week-shell [role="grid"], .cal-week-shell .cal-month-enter');
+                  return {
+                    title,
+                    shellHeight: shell ? Number(shell.getBoundingClientRect().height.toFixed(2)) : null,
+                    gridHeight: grid ? Number(grid.getBoundingClientRect().height.toFixed(2)) : null,
+                  };
+                }"""
+            )
+            month_heights.append({"step": step_label, **info})
+
+        measure_month("month_0")
+        next_btn = page.locator('button[aria-label="Next month"]')
+        prev_btn = page.locator('button[aria-label="Previous month"]')
+
+        record_step("month_step_next_1", lambda: next_btn.click(), probe=True)
+        measure_month("month_plus_1")
+        record_step("month_step_next_2", lambda: next_btn.click(), probe=False)
+        measure_month("month_plus_2")
+        record_step("month_step_prev_1", lambda: prev_btn.click(), probe=False)
+        measure_month("month_back_1")
+        record_step("month_step_prev_2", lambda: prev_btn.click(), probe=False)
+        measure_month("month_back_0")
+
+        valid_shell_h = [m["shellHeight"] for m in month_heights if m["shellHeight"] is not None]
+        valid_grid_h = [m["gridHeight"] for m in month_heights if m["gridHeight"] is not None]
+        shell_delta = round(max(valid_shell_h) - min(valid_shell_h), 2) if valid_shell_h else -1.0
+        grid_delta = round(max(valid_grid_h) - min(valid_grid_h), 2) if valid_grid_h else -1.0
+        month_height_delta_px = max(shell_delta, grid_delta) if (valid_shell_h and valid_grid_h) else -1.0
+
+        # Calendar Week open & close
+        record_step(
+            "cal_week_open",
+            lambda: page.locator('[role="tablist"][aria-label="Calendar view"] button[role="tab"]').filter(has_text="Week").click(),
+        )
+        record_step(
+            "cal_week_close",
+            lambda: page.locator('[role="tablist"][aria-label="Calendar view"] button[role="tab"]').filter(has_text="Month").click(),
+        )
+
+        # Calendar -> Mail + reply expand/collapse
+        record_step(
+            "tab_cal_to_mail",
+            lambda: page.locator('nav[aria-label="Workspace views"] button[role="tab"]').filter(has_text="Mail").click(),
+            probe=True,
+        )
+        record_step("mail_reply_expand", lambda: page.locator('button[aria-label="Reply"]').click())
+        record_step("mail_reply_collapse", lambda: page.locator('button[aria-label="Reply"]').click())
+
+        # Mail -> Resources + category filter switch
+        record_step(
+            "tab_mail_to_res",
+            lambda: page.locator('nav[aria-label="Workspace views"] button[role="tab"]').filter(has_text="Resources").click(),
+        )
+        record_step(
+            "res_category_notes",
+            lambda: page.locator('[role="tablist"][aria-label="Resource categories"] button[role="tab"]').filter(has_text="Notes").click(),
+            probe=True,
+        )
+        record_step(
+            "res_category_all",
+            lambda: page.locator('[role="tablist"][aria-label="Resource categories"] button[role="tab"]').filter(has_text="All").click(),
+        )
+
+        # Command Palette open/close CLS
+        record_step("palette_open", lambda: page.locator('header button[aria-label="Search (⌘K)"]').click())
+        record_step("palette_close", lambda: page.keyboard.press("Escape"))
+
+        cls_final = read_cls(page)
+        all_long_tasks = page.evaluate("() => window.__qaLongTasks || []")
+
+        # Smooth GPU exit animations: install an in-page rAF sampler BEFORE Escape so
+        # intermediate opacity/transform frames are captured without CDP round-trip races.
+        def sample_exit(name: str, open_fn: Callable[[], None], dialog_name: str, wait_ms: int) -> dict[str, Any]:
+            open_fn()
+            loc = page.get_by_role("dialog", name=dialog_name).first
+            loc.wait_for(state="visible")
+            settle(page, 340)
+            page.evaluate(
+                """(targetName) => {
+                  const findDialog = () => Array.from(document.querySelectorAll('[role="dialog"]')).find((d) => {
+                    if (d.getAttribute('aria-label') === targetName) return true;
+                    const lid = d.getAttribute('aria-labelledby');
+                    if (lid) {
+                      const labelEl = document.getElementById(lid);
+                      if (labelEl && labelEl.textContent && labelEl.textContent.trim() === targetName) return true;
+                    }
+                    return false;
+                  }) || null;
+                  const state = { done: false, sawPresent: false, escTs: null, samples: [], initTs: performance.now() };
+                  window.__qaExitProbe = state;
+                  const onEsc = (e) => {
+                    if (e.key === "Escape") {
+                      state.escTs = performance.now();
+                      window.removeEventListener("keydown", onEsc, true);
+                    }
+                  };
+                  window.addEventListener("keydown", onEsc, true);
+                  const tick = () => {
+                    const el = findDialog();
+                    const now = performance.now();
+                    const t = Math.round(now - (state.escTs ?? state.initTs));
+                    if (el) {
+                      state.sawPresent = true;
+                      const s = getComputedStyle(el);
+                      state.samples.push({
+                        t,
+                        afterEsc: state.escTs !== null,
+                        opacity: Number(parseFloat(s.opacity).toFixed(4)),
+                        transform: s.transform,
+                      });
+                    }
+                    const elapsedEsc = state.escTs !== null ? now - state.escTs : 0;
+                    const doneAfterEsc = state.escTs !== null && ((!el && state.sawPresent && elapsedEsc >= 120) || elapsedEsc >= 1200);
+                    if (!doneAfterEsc && now - state.initTs < 3500) {
+                      requestAnimationFrame(tick);
+                    } else {
+                      window.removeEventListener("keydown", onEsc, true);
+                      state.done = true;
+                    }
+                  };
+                  requestAnimationFrame(tick);
+                }""",
+                dialog_name,
+            )
+            page.keyboard.press("Escape")
+            page.wait_for_function("() => window.__qaExitProbe && window.__qaExitProbe.done", timeout=10_000)
+            probe = page.evaluate("() => window.__qaExitProbe")
+            all_samples = probe.get("samples") or []
+            samples = [s for s in all_samples if s.get("afterEsc")] or all_samples
+            mid_sample = next(
+                (
+                    s
+                    for s in samples
+                    if (0.0 < float(s.get("opacity", 1.0)) < 0.999)
+                    or (s.get("transform") not in (None, "", "none"))
+                ),
+                samples[-1] if samples else None,
+            )
+            still_there = page.get_by_role("dialog", name=dialog_name).count() > 0
+            animating = bool(
+                mid_sample
+                and (
+                    (0.0 < float(mid_sample.get("opacity", 1.0)) < 0.999)
+                    or (mid_sample.get("transform") not in (None, "", "none"))
+                )
+            )
+            return {
+                "name": name,
+                "dialog_name": dialog_name,
+                "sampled_at_ms": wait_ms,
+                "samples_count": len(samples),
+                "mid_exit": mid_sample if mid_sample else {"present": False},
+                "mid_opacity": mid_sample.get("opacity") if mid_sample else None,
+                "mid_transform": mid_sample.get("transform") if mid_sample else None,
+                "still_mounted_after_exit": still_there,
+                "passed": animating and not still_there,
+            }
+
+        exit_checks = [
+            sample_exit(
+                "command_palette",
+                lambda: page.locator('header button[aria-label="Search (⌘K)"]').click(),
+                "Command palette",
+                40,
+            ),
+            sample_exit(
+                "mail_compose_modal",
+                lambda: (
+                    click_workspace_tab(page, "Mail"),
+                    page.locator('header button[aria-label="Compose mail"]').click(),
+                ),
+                "New message",
+                40,
+            ),
+            sample_exit(
+                "date_picker_popover",
+                lambda: (
+                    click_workspace_tab(page, "Calendar"),
+                    page.locator('header button[aria-label="New event"]').click(),
+                    page.get_by_role("dialog", name="New event").wait_for(state="visible"),
+                    settle(page, 280),
+                    page.locator('button[aria-label="Start date"]').click(),
+                ),
+                "Start date",
+                40,
+            ),
+        ]
+        # Close EventEditorModal left open behind DatePickerPopover
+        page.keyboard.press("Escape")
+        page.get_by_role("dialog", name="New event").wait_for(state="hidden")
+        settle(page, 220)
+
+    return {
+        "month_height_invariance": {
+            "samples": month_heights,
+            "shell_delta_px": shell_delta,
+            "grid_delta_px": grid_delta,
+            "month_height_delta_px": month_height_delta_px,
+        },
+        "cls": {
+            "total": cls_final["total"],
+            "limit": CLS_LIMIT,
+            "per_step": cls_steps,
+            "entries": cls_final["entries"],
+            "observer_error": cls_final["error"],
+        },
+        "frame_timing": {
+            "environment": "Headless Chromium (software compositor may cap frame cadence vs native 120Hz GPU display).",
+            "host_loadavg": [round(x, 2) for x in os.getloadavg()] if hasattr(os, "getloadavg") else [],
+            "interactions": timings,
+            "cold_load_long_tasks_over_50ms": len(cold_load_long_tasks),
+            "cold_load_long_tasks": cold_load_long_tasks,
+            "total_long_tasks_over_50ms": len(all_long_tasks),
+            "all_long_tasks": all_long_tasks,
+        },
+        "exit_animations": exit_checks,
+    }
+
+
+def run_e2e_persistence(browser: Browser, base_url: str, err_log: NetworkAndErrorLog) -> dict[str, Any]:
+    steps: dict[str, bool] = {}
+    notes: list[str] = []
+    errors: list[str] = []
+
+    with open_context(browser, 1440, 900, theme=None) as (_ctx, page):
+        err_log.attach(page, "e2e-persistence")
+        page.goto(f"{base_url}/", wait_until="networkidle")
+        settle(page, 450)
+
+        # Ensure clean starting theme (light) without forcing it via init script.
+        page.evaluate(
+            f"() => {{ localStorage.removeItem({json.dumps(WORKSPACE_STORAGE_KEY)}); localStorage.setItem({json.dumps(THEME_STORAGE_KEY)}, 'light'); }}"
+        )
+        page.reload(wait_until="networkidle")
+        settle(page, 450)
+
+        try:
+            # 1) Create a new Resource note ("QA Study Note") and favorite it.
+            page.locator('header button[aria-label="New resource"]').click()
+            modal = page.get_by_role("dialog", name="New resource")
+            modal.wait_for(state="visible")
+            modal.locator('input[placeholder="Untitled resource"]').fill("QA Study Note")
+            modal.get_by_role("button", name="Create", exact=True).click()
+            modal.wait_for(state="hidden")
+            settle(page, 380)
+
+            reader = page.get_by_role("dialog", name="QA Study Note")
+            if reader.count() > 0 and reader.is_visible():
+                reader.locator('button[aria-label="Add to favorites"]').click()
+                settle(page, 180)
+                reader.locator('button[aria-label="Back to resources"]').click()
+                reader.wait_for(state="hidden")
+                settle(page, 260)
+            else:
+                card_open = page.get_by_role("button", name="Open QA Study Note")
+                card_open.wait_for(state="visible")
+                card = card_open.locator("xpath=..")
+                card.hover()
+                settle(page, 140)
+                fav_btn = card.locator('button[aria-label="Add QA Study Note to favorites"]')
+                fav_btn.click()
+                settle(page, 180)
+
+            fav_active = page.locator('button[aria-label="Remove QA Study Note from favorites"]').count() > 0
+            steps["resource_created_and_favorited"] = fav_active
+            if not fav_active:
+                errors.append("QA Study Note was not marked as favorite after creation.")
+
+            # 2) Calendar: create "QA Study Session" using single top-bar + New CTA & custom DatePickerPopover.
+            click_workspace_tab(page, "Calendar")
+            page.locator('header button[aria-label="New event"]').click()
+            ev_modal = page.get_by_role("dialog", name="New event")
+            ev_modal.wait_for(state="visible")
+            ev_modal.locator("#folio-ev-title").fill("QA Study Session")
+            ev_modal.locator('button[aria-label="Start date"]').click()
+            dp = page.get_by_role("dialog", name="Start date")
+            dp.wait_for(state="visible")
+            # Pick a visible day cell in the current month via custom popover grid.
+            day_cells = dp.locator('[role="grid"] button[role="gridcell"]')
+            picked_iso = None
+            target_cell = day_cells.nth(14)  # Middle of the displayed 6x7 grid (always current month).
+            picked_iso = target_cell.get_attribute("data-iso")
+            target_cell.click()
+            dp.wait_for(state="hidden")
+            settle(page, 180)
+            ev_modal.get_by_role("button", name="Create", exact=True).click()
+            ev_modal.wait_for(state="hidden")
+            settle(page, 380)
+            notes.append(f"picked_event_iso={picked_iso}")
+            ev_present = page.locator("text=QA Study Session").locator("visible=true").count() > 0
+            if not ev_present:
+                click_calendar_view(page, "Agenda")
+                ev_present = page.locator("text=QA Study Session").locator("visible=true").count() > 0
+                click_calendar_view(page, "Month")
+            steps["calendar_event_created"] = ev_present
+            if not ev_present:
+                errors.append("QA Study Session not visible on Calendar after creation.")
+
+            # 3) Mail: save attachment to Resources + add suggestedEvent to Calendar.
+            click_workspace_tab(page, "Mail")
+            cs_row = page.locator('button:has-text("CS 201 Midterm Scope")').first
+            cs_row.click()
+            settle(page, 320)
+
+            save_btn = page.locator('section[aria-label="Attachments"] button:has-text("Save to Resources")').first
+            save_btn.click()
+            page.locator('section[aria-label="Attachments"] button:has-text("Saved · Open")').first.wait_for(state="visible")
+            steps["mail_attachment_saved"] = True
+
+            add_cal_btn = page.locator('article button:has-text("Add to Calendar")').first
+            add_cal_btn.click()
+            ev_modal2 = page.get_by_role("dialog", name="New event")
+            ev_modal2.wait_for(state="visible")
+            suggested_title = ev_modal2.locator("#folio-ev-title").input_value()
+            ev_modal2.get_by_role("button", name="Create", exact=True).click()
+            ev_modal2.wait_for(state="hidden")
+            settle(page, 420)
+            # Closing jumped EventDetailModal if open.
+            detail_modal = page.get_by_role("dialog", name="Event details")
+            if detail_modal.count() > 0 and detail_modal.is_visible():
+                page.keyboard.press("Escape")
+                detail_modal.wait_for(state="hidden")
+                settle(page, 220)
+            steps["mail_event_added_to_calendar"] = bool(suggested_title.strip())
+            notes.append(f"mail_suggested_event={suggested_title}")
+
+            # 4) Toggle dark mode.
+            theme_btn = page.locator('header button[aria-label="Switch to dark mode"]')
+            theme_btn.click()
+            settle(page, 240)
+            theme_now = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
+            steps["dark_mode_toggled"] = theme_now == "dark"
+            if theme_now != "dark":
+                errors.append(f"Expected dark theme after toggle, got {theme_now}")
+
+            # 5) Reload and assert persistence across storage & rendered DOM.
+            page.reload(wait_until="networkidle")
+            settle(page, 480)
+
+            theme_after = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
+            steps["persisted_theme_dark"] = theme_after == "dark"
+            if theme_after != "dark":
+                errors.append(f"Theme did not persist after reload: {theme_after}")
+
+            qa_note_persisted = page.get_by_role("button", name="Open QA Study Note").count() > 0
+            qa_note_fav_persisted = page.get_by_role("button", name="Remove QA Study Note from favorites").count() > 0
+            steps["persisted_qa_note"] = qa_note_persisted and qa_note_fav_persisted
+            if not steps["persisted_qa_note"]:
+                errors.append("QA Study Note or its favorite state did not persist after reload.")
+
+            # Saved PDF attachment "CS201-Midterm-Guide.pdf" -> "CS201 Midterm Guide"
+            saved_att_persisted = page.get_by_role("button", name="Open CS201 Midterm Guide").count() > 0
+            steps["persisted_mail_attachment"] = saved_att_persisted
+            if not saved_att_persisted:
+                errors.append("Saved attachment 'CS201 Midterm Guide' not found in Resources after reload.")
+
+            click_workspace_tab(page, "Calendar")
+            qa_event_persisted = page.locator("text=QA Study Session").locator("visible=true").count() > 0
+            if not qa_event_persisted:
+                # Fallback check in Agenda view in case picked date is scrolled out of month summary.
+                click_calendar_view(page, "Agenda")
+                qa_event_persisted = page.locator("text=QA Study Session").locator("visible=true").count() > 0
+            steps["persisted_qa_event"] = qa_event_persisted
+            if not qa_event_persisted:
+                errors.append("QA Study Session did not persist in Calendar after reload.")
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"E2E exception: {exc}")
+
+    return {
+        "steps": steps,
+        "notes": notes,
+        "errors": errors,
+        "passed": len(errors) == 0 and all(steps.values()),
+    }
+
+
+def run_reduced_motion(browser: Browser, base_url: str) -> dict[str, Any]:
+    rm_log = NetworkAndErrorLog()
+    overflows: dict[str, int] = {}
+    with open_context(browser, 1440, 900, theme="light", reduced_motion=True) as (_ctx, page):
+        rm_log.attach(page, "reduced-motion")
+        page.goto(f"{base_url}/", wait_until="networkidle")
+        settle(page, 320)
+
+        for tab_id, tab_label in TABS:
+            if tab_id != "resources":
+                click_workspace_tab(page, tab_label)
+            overflows[tab_id] = int(
+                page.evaluate("() => Math.round(document.documentElement.scrollWidth - window.innerWidth)")
+            )
+
+        page.locator('header button[aria-label="Search (⌘K)"]').click()
+        palette = page.get_by_role("dialog", name="Command palette")
+        palette.wait_for(state="visible")
+        settle(page, 220)
+        overflows["palette"] = int(
+            page.evaluate("() => Math.round(document.documentElement.scrollWidth - window.innerWidth)")
+        )
+        page.keyboard.press("Escape")
+        palette.wait_for(state="hidden")
+
+    max_overflow = max(overflows.values()) if overflows else 0
+    return {
+        "overflow_by_view": overflows,
+        "max_overflow_px": max_overflow,
+        "console_errors": rm_log.console_errors,
+        "page_errors": rm_log.page_errors,
+        "failed_requests": rm_log.failed_requests,
+        "passed": (
+            max_overflow <= 0
+            and len(rm_log.console_errors) == 0
+            and len(rm_log.page_errors) == 0
+            and len(rm_log.failed_requests) == 0
+        ),
+    }
+
+
+def reset_out_dir() -> None:
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    OUT.mkdir(parents=True, exist_ok=True)
+
+
+def main() -> int:
+    only_dynamic = "--only-dynamic" in sys.argv[1:]
+    report_path = OUT / "report.json"
+    if not only_dynamic:
+        reset_out_dir()
+    err_log = NetworkAndErrorLog()
+    t0 = time.perf_counter()
+
+    existing_report: dict[str, Any] = {}
+    if only_dynamic and report_path.is_file():
+        existing_report = json.loads(report_path.read_text(encoding="utf-8"))
+
+    with VitePreviewServer() as server:
+        with launch_browser() as browser:
+            if only_dynamic and existing_report.get("matrix"):
+                matrix_data = {
+                    "matrix": existing_report["matrix"],
+                    "blue_focus_issues": existing_report.get("structural_summary", {}).get("blue_focus_issues", []),
+                    "screenshots": existing_report.get("screenshots", []),
+                }
+            else:
+                matrix_data = run_matrix(browser, server.base_url, err_log)
+            motion_data = run_month_cls_and_motion(browser, server.base_url, err_log)
+            e2e_data = run_e2e_persistence(browser, server.base_url, err_log)
+            reduced_data = run_reduced_motion(browser, server.base_url)
+
+    matrix = matrix_data["matrix"]
+    max_overflow = max((int(m["overflowPx"]) for m in matrix), default=0)
+    total_native_selects = sum(int(m["nativeSelectCount"]) for m in matrix)
+    total_native_dates = sum(int(m["nativeDateInputCount"]) for m in matrix)
+    total_occlusion = sum(len(m["occlusionIssues"]) for m in matrix)
+
+    under24_controls_all = [
+        {"viewport": m["viewport"], "theme": m["theme"], "tab": m["tab"], **item}
+        for m in matrix
+        for item in m["under24Controls"]
+    ]
+    under24_cells_all = [
+        {"viewport": m["viewport"], "theme": m["theme"], "tab": m["tab"], **item}
+        for m in matrix
+        for item in m["under24All"]
+        if item.get("inCalendarCell")
+    ]
+
+    gates: dict[str, bool] = {
+        "console_errors_zero": len(err_log.console_errors) == 0,
+        "page_errors_zero": len(err_log.page_errors) == 0,
+        "failed_requests_zero": len(err_log.failed_requests) == 0,
+        "overflow_zero": max_overflow <= 0,
+        "native_select_zero": total_native_selects == 0,
+        "native_date_input_zero": total_native_dates == 0,
+        "min_target_controls_24px": len(under24_controls_all) == 0,
+        "blue_focus_zero": len(matrix_data["blue_focus_issues"]) == 0,
+        "floating_occlusion_zero": total_occlusion == 0,
+        "month_height_delta_zero": motion_data["month_height_invariance"]["month_height_delta_px"] == 0,
+        "cls_within_limit": motion_data["cls"]["total"] <= CLS_LIMIT and motion_data["cls"]["observer_error"] is None,
+        "long_tasks_over_50ms_zero": motion_data["frame_timing"]["total_long_tasks_over_50ms"] == 0,
+        "exit_animations_smooth": all(item["passed"] for item in motion_data["exit_animations"]),
+        "e2e_persistence": bool(e2e_data["passed"]),
+        "reduced_motion_pass": bool(reduced_data["passed"]),
+    }
+    all_passed = all(gates.values())
+
+    report: dict[str, Any] = {
+        "passed": all_passed,
+        "elapsed_s": round(time.perf_counter() - t0, 2),
+        "gates": gates,
+        "errors": {
+            "console_errors": err_log.console_errors,
+            "page_errors": err_log.page_errors,
+            "failed_requests": err_log.failed_requests,
+        },
+        "structural_summary": {
+            "max_overflow_px": max_overflow,
+            "native_select_count": total_native_selects,
+            "native_date_input_count": total_native_dates,
+            "blue_focus_issues": matrix_data["blue_focus_issues"],
+            "floating_occlusion_count": total_occlusion,
+            "under_24px_controls_count": len(under24_controls_all),
+            "under_24px_controls": under24_controls_all,
+            "under_24px_calendar_cells_count": len(under24_cells_all),
+            "under_24px_calendar_cells_sample": under24_cells_all[:20],
+        },
+        "matrix": matrix,
+        "screenshots_count": len(matrix_data["screenshots"]),
+        "screenshots": matrix_data["screenshots"],
+        **motion_data,
+        "e2e": e2e_data,
+        "reduced_motion": reduced_data,
+    }
+
+    report_path = OUT / "report.json"
+    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+    summary = {
+        "passed": all_passed,
+        "only_dynamic": only_dynamic,
+        "elapsed_s": report["elapsed_s"],
+        "host_loadavg": motion_data["frame_timing"]["host_loadavg"],
+        "screenshots": len(matrix_data["screenshots"]),
+        "failed_gates": [k for k, v in gates.items() if not v],
+        "max_overflow_px": max_overflow,
+        "shell_delta_px": motion_data["month_height_invariance"]["shell_delta_px"],
+        "grid_delta_px": motion_data["month_height_invariance"]["grid_delta_px"],
+        "month_height_delta_px": motion_data["month_height_invariance"]["month_height_delta_px"],
+        "cls_total": motion_data["cls"]["total"],
+        "long_tasks_over_50ms": motion_data["frame_timing"]["total_long_tasks_over_50ms"],
+        "cold_load_long_tasks_over_50ms": motion_data["frame_timing"]["cold_load_long_tasks_over_50ms"],
+        "js_dispatch_ms": {
+            k: v.get("js_dispatch_ms")
+            for k, v in motion_data["frame_timing"]["interactions"].items()
+        },
+        "exit_animations": [
+            {
+                "name": e["name"],
+                "samples": e.get("samples_count"),
+                "opacity": e["mid_opacity"],
+                "transform": e["mid_transform"],
+                "passed": e["passed"],
+            }
+            for e in motion_data["exit_animations"]
+        ],
+        "under_24px_controls_count": len(under24_controls_all),
+        "under_24px_calendar_cells_count": len(under24_cells_all),
+        "console_errors": len(err_log.console_errors),
+        "page_errors": len(err_log.page_errors),
+        "failed_requests": len(err_log.failed_requests),
+        "report": str(report_path.relative_to(ROOT)),
+    }
+    print(json.dumps(summary, indent=2))
+    return 0 if all_passed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

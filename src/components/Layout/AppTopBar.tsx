@@ -1,0 +1,133 @@
+import { memo, useMemo } from "react";
+import { Moon, Plus, Search, Sun } from "lucide-react";
+import type { MainTab, ThemeMode } from "../../types";
+import { FolioMark } from "../shared/FolioMark";
+import { SlidingSegmentedControl } from "../shared/SlidingSegmentedControl";
+import { SettingsPopover } from "./SettingsPopover";
+
+export interface AppTopBarProps {
+  activeTab: MainTab;
+  unreadMailCount: number;
+  theme: ThemeMode;
+  onNavigateTab: (tab: MainTab) => void;
+  onOpenSearch: () => void;
+  onToggleTheme: () => void;
+  onThemeChange: (theme: ThemeMode) => void;
+  onExportWorkspace: () => void;
+  onImportWorkspace: (file: File) => void;
+  onResetDemoData: () => void;
+  onPrimaryNew: () => void;
+}
+
+const NEW_ACTION_LABEL: Record<MainTab, string> = {
+  resources: "New resource",
+  calendar: "New event",
+  mail: "Compose mail",
+};
+
+export const AppTopBar = memo(function AppTopBar({
+  activeTab,
+  unreadMailCount,
+  theme,
+  onNavigateTab,
+  onOpenSearch,
+  onToggleTheme,
+  onThemeChange,
+  onExportWorkspace,
+  onImportWorkspace,
+  onResetDemoData,
+  onPrimaryNew,
+}: AppTopBarProps) {
+  const tabOptions = useMemo<ReadonlyArray<{ id: MainTab; label: string; count?: number }>>(
+    () => [
+      { id: "resources", label: "Resources" },
+      { id: "calendar", label: "Calendar" },
+      {
+        id: "mail",
+        label: "Mail",
+        count: unreadMailCount > 0 ? unreadMailCount : undefined,
+      },
+    ],
+    [unreadMailCount]
+  );
+
+  const primaryLabel = NEW_ACTION_LABEL[activeTab];
+  const themeLabel = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
+
+  return (
+    <header className="no-print relative z-20 flex h-13 shrink-0 items-center justify-between gap-1 border-b border-[var(--line)] bg-[var(--surface)] px-2 sm:gap-2 sm:px-4 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      {/* Left: Brand mark + wordmark (hidden below 480px so 420px mobile fits with 0px overflow) */}
+      <div className="flex min-w-0 shrink-0 items-center">
+        <button
+          type="button"
+          onClick={() => onNavigateTab("resources")}
+          aria-label="Folio home"
+          className="js-press inline-flex h-8 min-w-[28px] items-center justify-center gap-2 rounded-lg px-1 text-[var(--fg)] hover:bg-[var(--surface-hover)]/80"
+        >
+          <FolioMark className="h-5 w-5 shrink-0" />
+          <span className="hidden min-[480px]:inline font-display text-[15px] font-semibold tracking-[-0.02em] text-[var(--fg)]">
+            Folio
+          </span>
+        </button>
+      </div>
+
+      {/* Center: Strictly 3 workspace tabs */}
+      <nav aria-label="Workspace views" className="min-w-0 shrink-0 md:justify-self-center">
+        <SlidingSegmentedControl
+          options={tabOptions}
+          value={activeTab}
+          onChange={onNavigateTab}
+          ariaLabel="Workspace views"
+          className="h-8"
+          buttonClassName="h-full px-2 min-[460px]:px-2.5 sm:px-3.5 py-0 text-[12px] sm:text-[13px]"
+        />
+      </nav>
+
+      {/* Right: Search, Theme, Settings & Primary CTA */}
+      <div className="flex shrink-0 items-center justify-end gap-1 md:justify-self-end">
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          title="Search (⌘K)"
+          aria-label="Search (⌘K)"
+          className="js-btn-ghost inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+        >
+          <Search className="h-4 w-4" strokeWidth={1.75} />
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          title={themeLabel}
+          aria-label={themeLabel}
+          className="js-btn-ghost hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:inline-flex"
+        >
+          {theme === "dark" ? (
+            <Sun className="h-4 w-4" strokeWidth={1.75} />
+          ) : (
+            <Moon className="h-4 w-4" strokeWidth={1.75} />
+          )}
+        </button>
+
+        <SettingsPopover
+          theme={theme}
+          onThemeChange={onThemeChange}
+          onExportWorkspace={onExportWorkspace}
+          onImportWorkspace={onImportWorkspace}
+          onResetDemoData={onResetDemoData}
+        />
+
+        <button
+          type="button"
+          onClick={onPrimaryNew}
+          title={primaryLabel}
+          aria-label={primaryLabel}
+          className="js-btn-primary ml-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium whitespace-nowrap lg:w-auto lg:px-3"
+        >
+          <Plus className="h-4 w-4 shrink-0" strokeWidth={2} />
+          <span className="hidden lg:inline">New</span>
+        </button>
+      </div>
+    </header>
+  );
+});

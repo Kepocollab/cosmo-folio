@@ -1,0 +1,135 @@
+:root {
+  /* Apple Editorial / Poster Palette — Canvas #F5F5F7 · Paper #FFFFFF · Ink #1D1D1F · Action #0066CC */
+  --bg: #f5f5f7;
+  --bg-atmosphere: #f5f5f7;
+  --surface: #ffffff;
+  --surface-alt: #f5f5f7;
+  --surface-hover: #e8e8ed;
+  --fg: #1d1d1f;
+  --muted: #5e5e63;
+  --line: #d2d2d7;
+  --line-strong: #b0b0b8;
+  --hairline: #d2d2d7;
+  --hairline-strong: #b0b0b8;
+
+  /* Semantic & functional inks */
+  --accent: #0066cc;
+  --accent-hover: #0052a3;
+  --accent-fg: #ffffff;
+  --accent-tint: rgba(0, 102, 204, 0.10);
+  --ok: #0b6e4b;
+  --ok-tint: rgba(11, 110, 75, 0.11);
+  --warn: #9a4e00;
+  --warn-tint: rgba(154, 78, 0, 0.12);
+  --danger: #be0012;
+  --danger-btn: #c40014;
+  --danger-fg: #ffffff;
+  --danger-tint: rgba(190, 0, 18, 0.10);
+  --violet: #5c3be0;
+  --violet-tint: rgba(92, 59, 224, 0.10);
+  --selection-bg: rgba(0, 112, 243, 0.24);
+  --mark-bg: rgba(255, 212, 59, 0.42);
+
+  /* Controls & neutral focus tokens */
+  --toggle-track-off: #76767c;
+  --toggle-thumb-off: #ffffff;
+  --toggle-thumb-on: #ffffff;
+  --rule-ink: #1d1d1f;
+  --focus-ring-edge: #6e6e73;
+  --focus-ring-tint: rgba(110, 110, 115, 0.18);
+
+  /* Glass & scrim surfaces */
+  --glass-chrome: rgba(245, 245, 247, 0.90);
+  --glass-surface: rgba(255, 255, 255, 0.96);
+  --glass-sheet: rgba(255, 255, 255, 0.985);
+  --glass-scrim: rgba(29, 29, 31, 0.24);
+  --sheet-scrim: rgba(29, 29, 31, 0.12);
+
+  /* Calibrated shadows */
+  --shadow-card: 0 1px 2px rgba(29, 29, 31, 0.03);
+  --shadow-card-hover: 0 4px 12px -2px rgba(29, 29, 31, 0.07);
+  --shadow-pill-active: 0 1px 2px rgba(29, 29, 31, 0.08);
+  --shadow-capsule: 0 1px 3px rgba(29, 29, 31, 0.06);
+  --shadow-sheet: 0 16px 40px -12px rgba(29, 29, 31, 0.16), 0 4px 12px -2px rgba(29, 29, 31, 0.06);
+  --shadow-popover: 0 12px 32px -8px rgba(29, 29, 31, 0.16), 0 2px 8px -2px rgba(29, 29, 31, 0.06);
+  --shadow-modal: 0 24px 60px -12px rgba(29, 29, 31, 0.22), 0 6px 18px -4px rgba(29, 29, 31, 0.08);
+  --shadow-accent-btn: 0 1px 2px rgba(0, 102, 204, 0.24);
+
+  /* Motion curves & durations */
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-chat: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
+  --ease-drawer: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur-press: 150ms;
+  --dur-fast: 190ms;
+  --dur-ui: 440ms;
+  --dur-drawer: 440ms;
+  --dur-toast: 360ms;
+
+  /* Typography */
+  --font-display: "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
+  --font-sans: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  /* Apple Editorial Dark Palette — Void #000000 · Surface #161617 · Ink #F5F5F7 · Action #2997FF */
+  --bg: #000000;
+  --bg-atmosphere: #000000;
+  --surface: #161617;
+  --surface-alt: #1d1d1f;
+  --surface-hover: #28282b;
+  --fg: #f5f5f7;
+  --muted: #98989f;
+  --line: #2c2c2e;
+  --line-strong: #424245;
+  --hairline: #2c2c2e;
+  --hairline-strong: #424245;
+
+  /* Semantic & functional inks */
+  --accent: #2997ff;
+  --accent-hover: #47a8ff;
+  --accent-fg: #000000;
+  --accent-tint: rgba(41, 151, 255, 0.15);
+  --ok: #30d158;
+  --ok-tint: rgba(48, 209, 88, 0.14);
+  --warn: #ff9f0a;
+  --warn-tint: rgba(255, 159, 10, 0.14);
+  --danger: #ff453a;
+  --danger-btn: #c9201c;
+  --danger-fg: #ffffff;
+  --danger-tint: rgba(255, 69, 58, 0.14);
+  --violet: #a78bfa;
+  --violet-tint: rgba(167, 139, 250, 0.15);
+  --selection-bg: rgba(41, 151, 255, 0.36);
+  --mark-bg: rgba(255, 204, 0, 0.28);
+
+  /* Controls & neutral focus tokens */
+  --toggle-track-off: #636366;
+  --toggle-thumb-off: #d4d4d8;
+  --toggle-thumb-on: #ffffff;
+  --rule-ink: #f5f5f7;
+  --focus-ring-edge: #8e8e93;
+  --focus-ring-tint: rgba(142, 142, 147, 0.24);
+
+  /* Glass & scrim surfaces */
+  --glass-chrome: rgba(22, 22, 23, 0.88);
+  --glass-surface: rgba(22, 22, 23, 0.95);
+  --glass-sheet: rgba(22, 22, 23, 0.985);
+  --glass-scrim: rgba(0, 0, 0, 0.62);
+  --sheet-scrim: rgba(0, 0, 0, 0.34);
+
+  /* Calibrated shadows */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-card-hover: 0 8px 20px -6px rgba(0, 0, 0, 0.60);
+  --shadow-pill-active: 0 1px 3px rgba(0, 0, 0, 0.50);
+  --shadow-capsule: 0 2px 8px rgba(0, 0, 0, 0.45);
+  --shadow-sheet: 0 20px 52px -12px rgba(0, 0, 0, 0.72);
+  --shadow-popover: 0 16px 40px -8px rgba(0, 0, 0, 0.70);
+  --shadow-modal: 0 28px 68px -12px rgba(0, 0, 0, 0.80);
+  --shadow-accent-btn: 0 1px 3px rgba(41, 151, 255, 0.30);
+
+  color-scheme: dark;
+}

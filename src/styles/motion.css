@@ -1,0 +1,192 @@
+@keyframes js-view-fade {
+  from { opacity: 0; transform: translate3d(0, 4px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+.js-view-enter { animation: js-view-fade 400ms var(--ease-out) both; }
+.js-tab-enter { animation: js-view-fade 360ms var(--ease-out) both; }
+
+/* CSS Grid height reveal for CollapsibleRegion (zero layout thrash) */
+.js-grid-expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    grid-template-rows 340ms var(--ease-out),
+    opacity 280ms var(--ease-out),
+    visibility 0ms linear 340ms;
+}
+
+.js-grid-expand[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+  transition:
+    grid-template-rows 340ms var(--ease-out),
+    opacity 280ms var(--ease-out),
+    visibility 0ms linear 0ms;
+}
+
+.js-grid-expand > .js-grid-expand-inner,
+.js-grid-expand > :first-child {
+  min-height: 0;
+  overflow: hidden;
+  transform: translate3d(0, -4px, 0);
+  transition: transform 340ms var(--ease-out);
+}
+
+.js-grid-expand[data-open="true"] > .js-grid-expand-inner,
+.js-grid-expand[data-open="true"] > :first-child {
+  transform: none;
+}
+
+/* Sidebar folder tree accordion & micro-interactions */
+.js-tree-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 380ms var(--ease-out), opacity 300ms var(--ease-out);
+}
+
+.js-tree-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.js-tree-accordion-inner {
+  min-height: 0;
+  overflow: hidden;
+  transform: translate3d(0, -4px, 0);
+  transition: transform 380ms var(--ease-out);
+}
+
+.js-tree-accordion[data-open="true"] > .js-tree-accordion-inner {
+  transform: none;
+}
+
+.js-chevron { transition: transform 220ms var(--ease-out); }
+.js-chevron[data-open="true"] { transform: rotate(180deg); }
+
+.js-bar-fill {
+  transform-origin: left center;
+  transition: transform 420ms var(--ease-out);
+}
+
+/* Left-to-right animated strikethrough for completed tasks & events */
+.js-strikethrough-line {
+  position: relative;
+  display: inline-block;
+}
+
+.js-strikethrough-line::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 52%;
+  height: 1.5px;
+  background: currentColor;
+  opacity: 0.65;
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 280ms var(--ease-out);
+  pointer-events: none;
+}
+
+.js-strikethrough-line[data-done="true"]::after,
+.js-strikethrough-line.is-done::after {
+  transform: scaleX(1);
+}
+
+/* Micro-confirmations: copy checkmark & star toggle (calm, zero bounce) */
+@keyframes js-copy-check-pop {
+  from { opacity: 0; transform: scale(0.86); }
+  to { opacity: 1; transform: none; }
+}
+
+.js-copy-pop { animation: js-copy-check-pop 280ms var(--ease-out) both; }
+
+@keyframes js-star-pop {
+  from { opacity: 0.65; transform: scale(0.82); }
+  to { opacity: 1; transform: none; }
+}
+
+.js-star-pop { animation: js-star-pop 260ms var(--ease-out) both; }
+
+/* Editorial cards & mail reader entrance */
+@keyframes js-card-rise {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.988); }
+  to { opacity: 1; transform: none; }
+}
+
+.js-card-enter {
+  animation: js-card-rise 360ms var(--ease-out) var(--stagger-delay, 0ms) both;
+}
+
+.js-mail-row {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 64px;
+  contain: layout paint style;
+}
+
+@keyframes js-mail-sheet-in {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+.js-mail-sheet-enter { animation: js-mail-sheet-in 380ms var(--ease-out) both; }
+
+/* Accessibility: Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .js-view-enter, .js-tab-enter, .js-copy-pop, .js-star-pop,
+  .js-card-enter, .js-mail-sheet-enter {
+    animation: none !important;
+  }
+
+  .js-glass-bar, .js-drawer-right, .js-toast, .js-tree-accordion {
+    transition: opacity 150ms ease !important;
+  }
+
+  .js-grid-expand, .js-grid-expand[data-open="true"] {
+    transition: opacity 150ms ease, visibility 0ms linear 0ms !important;
+  }
+
+  .js-grid-expand > .js-grid-expand-inner,
+  .js-grid-expand > :first-child,
+  .js-tree-accordion-inner {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .js-chevron, .js-bar-fill, .js-strikethrough-line::after {
+    transition: none !important;
+  }
+}
+
+/* Accessibility: Reduced transparency */
+@media (prefers-reduced-transparency: reduce) {
+  .js-glass-chrome, .js-glass-capsule, .js-glass-frosted,
+  .js-glass-sheet, .js-glass-popover, .js-modal-card, .js-palette-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--surface) !important;
+  }
+
+  .js-modal-scrim, .js-palette-scrim {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgba(0, 0, 0, 0.5) !important;
+  }
+}
+
+/* Accessibility: Increased contrast */
+@media (prefers-contrast: more) {
+  :root, :root[data-theme="dark"] {
+    --line: var(--line-strong);
+    --hairline: var(--line-strong);
+    --focus-ring-edge: var(--fg);
+  }
+}

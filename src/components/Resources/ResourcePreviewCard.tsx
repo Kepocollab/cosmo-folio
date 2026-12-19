@@ -1,0 +1,118 @@
+import { memo, useEffect, useRef, useState, type MouseEvent } from "react";
+import { Star, Trash2 } from "lucide-react";
+import type { ResourceItem } from "../../types";
+import { ResourceCardMedia } from "./ResourceCardMedia";
+import { formatResourceKindLabel } from "./resourceHelpers";
+
+export interface ResourcePreviewCardProps {
+  resource: ResourceItem;
+  hideKindLabel?: boolean;
+  onSelect: (id: string) => void;
+  onToggleFavorite: (id: string) => void;
+  onDelete: (resource: ResourceItem) => void;
+}
+
+export const ResourcePreviewCard = memo(function ResourcePreviewCard({
+  resource,
+  hideKindLabel = false,
+  onSelect,
+  onToggleFavorite,
+  onDelete,
+}: ResourcePreviewCardProps) {
+  const [starPop, setStarPop] = useState(false);
+  const popTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (popTimerRef.current !== null) window.clearTimeout(popTimerRef.current);
+  }, []);
+
+  const handleStarClick = (e: MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (!resource.isFavorite) {
+      setStarPop(true);
+      if (popTimerRef.current !== null) window.clearTimeout(popTimerRef.current);
+      popTimerRef.current = window.setTimeout(() => {
+        popTimerRef.current = null;
+        setStarPop(false);
+      }, 280);
+    }
+    onToggleFavorite(resource.id);
+  };
+
+  const handleDeleteClick = (e: MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    onDelete(resource);
+  };
+
+  const metaLine = [
+    resource.folder,
+    hideKindLabel ? "" : formatResourceKindLabel(resource.kind),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <article className="js-card js-card-lift js-thumb-card group relative flex flex-col overflow-hidden rounded-[14px] focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--focus-ring-edge)]">
+      <button
+        type="button"
+        aria-label={`Open ${resource.title}`}
+        onClick={() => onSelect(resource.id)}
+        className="absolute inset-0 z-[1] cursor-pointer rounded-[14px] focus:outline-none"
+      />
+
+      <div className="js-preview-stage aspect-[5/4] w-full">
+        <ResourceCardMedia resource={resource} />
+
+        <div className="pointer-events-none absolute top-2 right-2 z-[2]">
+          <button
+            type="button"
+            onClick={handleDeleteClick}
+            title={`Delete ${resource.title}`}
+            aria-label={`Delete ${resource.title}`}
+            className="js-press pointer-events-none inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)]/92 text-[var(--muted)] opacity-0 transition-[opacity,transform,color,background-color] duration-150 group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 hover:bg-[var(--danger-tint)] hover:text-[var(--danger)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
+          >
+            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--surface)] py-2.5 pr-2 pl-3.5">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[14px] font-medium leading-[1.35] text-[var(--fg)]">
+            {resource.title}
+          </div>
+          {metaLine && (
+            <div className="truncate text-[12.5px] leading-[1.35] text-[var(--muted)]">
+              {metaLine}
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleStarClick}
+          title={resource.isFavorite ? "Remove from favorites" : "Add to favorites"}
+          aria-label={
+            resource.isFavorite
+              ? `Remove ${resource.title} from favorites`
+              : `Add ${resource.title} to favorites`
+          }
+          aria-pressed={resource.isFavorite}
+          className={`js-press pointer-events-auto relative z-[2] inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-[opacity,transform,color,background-color] duration-150 hover:bg-[var(--surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] ${
+            starPop ? "js-star-pop" : ""
+          } ${
+            resource.isFavorite
+              ? "text-[var(--warn)]"
+              : "text-[var(--muted)]/70 hover:text-[var(--fg)]"
+          }`}
+        >
+          <Star
+            className="h-3.5 w-3.5"
+            strokeWidth={1.75}
+            fill={resource.isFavorite ? "currentColor" : "none"}
+          />
+        </button>
+      </div>
+    </article>
+  );
+});

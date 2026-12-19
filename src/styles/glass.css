@@ -1,0 +1,228 @@
+/* Editorial glass surfaces, buttons, fields & segmented controls */
+@layer components {
+  .js-btn-primary {
+    background: var(--accent);
+    color: var(--accent-fg);
+    box-shadow: var(--shadow-accent-btn);
+  }
+
+  .js-btn-ink {
+    background: var(--fg);
+    color: var(--surface);
+  }
+
+  .js-btn-subtle {
+    background: var(--surface);
+    color: var(--fg);
+    border: 1px solid var(--line);
+  }
+
+  .js-btn-ghost {
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .js-btn-danger {
+    background: var(--danger-btn);
+    color: var(--danger-fg);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .js-btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .js-btn-ink:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 86%, var(--surface)); }
+    .js-btn-subtle:hover:not(:disabled) { background: var(--surface-alt); border-color: var(--line-strong); }
+    .js-btn-ghost:hover:not(:disabled) { background: var(--surface-hover); color: var(--fg); }
+    .js-btn-danger:hover:not(:disabled) { background: var(--danger); }
+    :root[data-theme="dark"] .js-btn-danger:hover:not(:disabled) { background: #b91c1c; }
+  }
+
+  .js-glass-chrome {
+    background: var(--glass-chrome);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .js-glass-popover {
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--shadow-popover);
+  }
+
+  .js-glass-capsule {
+    border-radius: 9999px;
+    background: var(--glass-chrome);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    border: 1px solid var(--hairline);
+    box-shadow: var(--shadow-capsule);
+  }
+
+  .js-glass-frosted {
+    border-radius: 9999px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    box-shadow: var(--shadow-popover);
+  }
+
+  .js-glass-sheet {
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--glass-sheet);
+    box-shadow: var(--shadow-sheet);
+  }
+
+  .js-glass-bar {
+    transition: transform var(--dur-press) var(--ease-out), opacity 130ms var(--ease-out);
+  }
+
+  .js-origin-tl { transform-origin: top left; }
+  .js-origin-tr { transform-origin: top right; }
+  .js-origin-tc { transform-origin: top center; }
+  .js-origin-bl { transform-origin: bottom left; }
+  .js-origin-br { transform-origin: bottom right; }
+  .js-origin-bc { transform-origin: bottom center; }
+
+  .js-modal-scrim,
+  .js-palette-scrim {
+    background: var(--glass-scrim);
+    contain: layout style;
+  }
+
+  .js-modal-card,
+  .js-palette-card {
+    transform-origin: center;
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    box-shadow: var(--shadow-modal);
+    contain: layout style;
+  }
+
+  .js-atmosphere { background: var(--bg-atmosphere); }
+
+  .js-drawer-right {
+    transition: transform var(--dur-drawer) var(--ease-drawer), opacity 180ms var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+  }
+
+  .js-toast {
+    transition: transform var(--dur-toast) var(--ease-out), opacity 220ms ease;
+    @starting-style {
+      opacity: 0;
+      transform: translateY(100%) scale(0.97);
+    }
+  }
+
+  .js-kbd {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--surface-alt);
+    color: var(--fg);
+    border: 1px solid var(--line);
+  }
+
+  .js-segmented {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 9999px;
+    background: var(--surface-alt);
+    border: 1px solid var(--line);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .js-segmented-active {
+    background: var(--surface);
+    color: var(--fg);
+    font-weight: 600;
+    box-shadow: var(--shadow-pill-active);
+  }
+
+  :root[data-theme="dark"] .js-segmented-active {
+    background: #2c2c31;
+    color: var(--fg);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+  }
+
+  /* Crisp flat input field — border-color shift only, zero outer glow */
+  .js-field {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+  }
+
+  .js-field:focus,
+  .js-field:focus-within {
+    background: var(--surface);
+    border-color: var(--line-strong);
+    box-shadow: none;
+    outline: none;
+  }
+
+  .js-sliding-pill-animated {
+    transition: transform 220ms var(--ease-out), width 220ms var(--ease-out), opacity 180ms ease;
+  }
+}
+
+/* Tactile press transitions live unlayered so Tailwind transition utilities never strip transform easing */
+.js-press, .js-press-sm, .js-btn-primary, .js-btn-ink, .js-btn-subtle, .js-btn-ghost, .js-btn-danger {
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    opacity var(--dur-fast) ease;
+}
+
+.js-press:active:not(:disabled),
+.js-press-sm:active:not(:disabled),
+.js-btn-primary:active:not(:disabled),
+.js-btn-ink:active:not(:disabled),
+.js-btn-subtle:active:not(:disabled),
+.js-btn-ghost:active:not(:disabled),
+.js-btn-danger:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.js-btn-primary:disabled, .js-btn-ink:disabled, .js-btn-danger:disabled {
+  background: var(--surface-hover);
+  color: var(--muted);
+  border: 1px solid var(--hairline);
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js-field, .js-glass-popover, .js-sliding-pill-animated,
+  .js-press, .js-press-sm, .js-btn-primary, .js-btn-ink, .js-btn-subtle, .js-btn-ghost, .js-btn-danger {
+    transition: opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease !important;
+  }
+  .js-press:active:not(:disabled), .js-press-sm:active:not(:disabled),
+  .js-btn-primary:active:not(:disabled), .js-btn-ink:active:not(:disabled),
+  .js-btn-subtle:active:not(:disabled), .js-btn-ghost:active:not(:disabled), .js-btn-danger:active:not(:disabled) {
+    transform: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .js-modal-card,
+  .js-palette-card,
+  .js-glass-popover,
+  .js-glass-frosted {
+    border: 1px solid transparent;
+  }
+}

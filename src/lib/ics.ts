@@ -1,0 +1,207 @@
+import type { CalendarCategory, CalendarColor, CalendarEvent } from "../types";
+
+const CATEGORY_COLOR_MAP: Record<CalendarCategory, CalendarColor> = {
+  course: "blue", exam: "red", deadline: "amber", club: "violet", community: "green", personal: "ink",
+};
+const VALID_CATEGORIES = new Set<CalendarCategory>(["course", "exam", "deadline", "club", "community", "personal"]);
+const pad2 = (n: number): string => String(n).padStart(2, "0");
+
+function escapeIcsText(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/\r\n|\r|\n/g, "\\n").replace(/;/g, "\\;").replace(/,/g, "\\,");
+}
+
+function unescapeIcsText(value: string): string {
+  let out = "";
+  for (let i = 0; i < value.length; i += 1) {
+    if (value[i] === "\\" && i + 1 < value.length) {
+      const next = value[i + 1];
+      out += next === "n" || next === "N" ? "\n" : next;
+      i += 1;
+    } else {
+      out += value[i];
+    }
+  }
+  return out;
+}
+
+const utf8Encoder = new TextEncoder();
+
+function foldLine(line: string): string {
+  if (utf8Encoder.encode(line).length <= 75) return line;
+  const chunks: string[] = [];
+  let current = "";
+  let currentBytes = 0;
+  for (const ch of line) {
+    const chBytes = utf8Encoder.encode(ch).length;
+    if (current.length > 0 && currentBytes + chBytes > 75) {
+      chunks.push(current);
+      current = ` ${ch}`;
+      currentBytes = 1 + chBytes;
+    } else {
+      current += ch;
+      currentBytes += chBytes;
+    }
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks.join("\r\n");
+}
+
+function parseIsoDate(dateStr: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  if (!m) return null;
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const d = new Date(year, month - 1, day);
+  return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day ? d : null;
+}
+
+const formatDateCompact = (d: Date): string => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
+const formatIsoFromDate = (d: Date): string => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+function addDays(dateStr: string, delta: number): string | null {
+  const parsed = parseIsoDate(dateStr);
+  if (!parsed) return null;
+  parsed.setDate(parsed.getDate() + delta);
+  return formatIsoFromDate(parsed);
+}
+
+function formatTimeCompact(hhmm: string): string | null {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm.trim());
+  if (!m) return null;
+  const [hour, minute] = [Number(m[1]), Number(m[2])];
+  return hour <= 23 && minute <= 59 ? `${pad2(hour)}${pad2(minute)}00` : null;
+}
+
+function addOneHour(hhmm: string): { time: string; rolledDay: boolean } {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm.trim());
+  if (!m) return { time: "10:00", rolledDay: false };
+  const [hour, minute] = [Number(m[1]), Number(m[2])];
+  return hour >= 23 ? { time: `00:${pad2(minute)}`, rolledDay: true } : { time: `${pad2(hour + 1)}:${pad2(minute)}`, rolledDay: false };
+}
+
+function formatDtstampUtc(now: Date): string {
+  return `${now.getUTCFullYear()}${pad2(now.getUTCMonth() + 1)}${pad2(now.getUTCDate())}T${pad2(now.getUTCHours())}${pad2(now.getUTCMinutes())}${pad2(now.getUTCSeconds())}Z`;
+}
+
+export function exportEventsToIcs(events: CalendarEvent[]): string {
+  const dtstamp = formatDtstampUtc(new Date());
+  const lines: string[] = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//CosmoFolio//Student Workspace//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+  ];
+  for (const event of events) {
+    const startDate = parseIsoDate(event.date);
+    if (!startDate) continue;
+    lines.push("BEGIN:VEVENT", `UID:${escapeIcsText(event.id)}@cosmofolio.local`, `DTSTAMP:${dtstamp}`, `SUMMARY:${escapeIcsText(event.title)}`);
+    const startTimeCompact = event.startTime ? formatTimeCompact(event.startTime) : null;
+    if (startTimeCompact && event.startTime) {
+      lines.push(`DTSTART:${formatDateCompact(startDate)}T${startTimeCompact}`);
+      const endDateStr = event.endDate && parseIsoDate(event.endDate) ? event.endDate : event.date;
+      const endTimeCompact = event.endTime ? formatTimeCompact(event.endTime) : null;
+      if (endTimeCompact) {
+        lines.push(`DTEND:${formatDateCompact(parseIsoDate(endDateStr) ?? startDate)}T${endTimeCompact}`);
+      } else {
+        const fb = addOneHour(event.startTime);
+        const endDay = fb.rolledDay ? addDays(event.date, 1) ?? event.date : event.date;
+        lines.push(`DTEND:${formatDateCompact(parseIsoDate(endDay) ?? startDate)}T${formatTimeCompact(fb.time) ?? "100000"}`);
+      }
+    } else {
+      lines.push(`DTSTART;VALUE=DATE:${formatDateCompact(startDate)}`);
+      const inclusiveEnd = event.endDate && parseIsoDate(event.endDate) ? event.endDate : event.date;
+      const exclusiveEnd = addDays(inclusiveEnd, 1);
+      const endParsed = exclusiveEnd ? parseIsoDate(exclusiveEnd) : null;
+      if (endParsed) lines.push(`DTEND;VALUE=DATE:${formatDateCompact(endParsed)}`);
+    }
+    if (event.location) lines.push(`LOCATION:${escapeIcsText(event.location)}`);
+    if (event.notes) lines.push(`DESCRIPTION:${escapeIcsText(event.notes)}`);
+    const icsStatus = event.status === "provisional" ? "TENTATIVE" : event.status === "done" ? "COMPLETED" : "CONFIRMED";
+    lines.push(`CATEGORIES:${event.category.toUpperCase()}`, `STATUS:${icsStatus}`, "END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return `${lines.map(foldLine).join("\r\n")}\r\n`;
+}
+
+interface ParsedDt { date: string; time?: string; isAllDay: boolean; }
+
+function parseIcsDateValue(rawValue: string, params: string): ParsedDt | null {
+  const value = rawValue.trim();
+  if (/^\d{8}$/.test(value) || (/VALUE=DATE\b/i.test(params) && /^\d{8}/.test(value))) {
+    const iso = `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}`;
+    return parseIsoDate(iso) ? { date: iso, isAllDay: true } : null;
+  }
+  const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/i.exec(value);
+  if (!m) return null;
+  const [y, mo, d, h, mi, s] = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5]), m[6] ? Number(m[6]) : 0];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59) return null;
+  if (m[7]) {
+    const utc = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
+    return Number.isNaN(utc.getTime()) ? null : { date: formatIsoFromDate(utc), time: `${pad2(utc.getHours())}:${pad2(utc.getMinutes())}`, isAllDay: false };
+  }
+  const iso = `${String(y).padStart(4, "0")}-${pad2(mo)}-${pad2(d)}`;
+  return parseIsoDate(iso) ? { date: iso, time: `${pad2(h)}:${pad2(mi)}`, isAllDay: false } : null;
+}
+
+function mapCategory(raw: string | undefined): CalendarCategory {
+  const token = raw?.split(",")[0]?.trim().toLowerCase() ?? "";
+  return VALID_CATEGORIES.has(token as CalendarCategory) ? (token as CalendarCategory) : "personal";
+}
+
+function sanitizeUid(rawUid: string | undefined, fallbackIdx: number): string {
+  const cleaned = rawUid?.replace(/@cosmofolio\.local$/i, "").trim();
+  return cleaned ? cleaned.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 80) : `ics-import-${Date.now()}-${fallbackIdx}`;
+}
+
+export function parseIcsToEvents(icsText: string): CalendarEvent[] {
+  if (!icsText || typeof icsText !== "string") return [];
+  const rawLines = icsText.replace(/\r?\n[ \t]/g, "").split(/\r?\n/);
+  const events: CalendarEvent[] = [];
+  let inEvent = false;
+  let fields: Record<string, { params: string; value: string }> = {};
+
+  for (const line of rawLines) {
+    const upper = line.trim().toUpperCase();
+    if (!upper) continue;
+    if (upper === "BEGIN:VEVENT") { inEvent = true; fields = {}; continue; }
+    if (upper === "END:VEVENT") {
+      const start = inEvent && fields.DTSTART ? parseIcsDateValue(fields.DTSTART.value, fields.DTSTART.params) : null;
+      if (start) {
+        const end = fields.DTEND ? parseIcsDateValue(fields.DTEND.value, fields.DTEND.params) : null;
+        const category = mapCategory(fields.CATEGORIES?.value);
+        const rawStatus = fields.STATUS?.value.trim().toUpperCase();
+        const status: CalendarEvent["status"] =
+          rawStatus === "TENTATIVE" ? "provisional" : rawStatus === "COMPLETED" ? "done" : "confirmed";
+        const event: CalendarEvent = {
+          id: sanitizeUid(fields.UID?.value, events.length),
+          title: (fields.SUMMARY ? unescapeIcsText(fields.SUMMARY.value).trim() : "") || "Untitled event",
+          date: start.date,
+          category,
+          color: CATEGORY_COLOR_MAP[category],
+          status,
+        };
+        if (start.isAllDay) {
+          const inclusiveEnd = end?.isAllDay ? addDays(end.date, -1) : null;
+          if (inclusiveEnd && inclusiveEnd > start.date) event.endDate = inclusiveEnd;
+        } else {
+          event.startTime = start.time;
+          if (end && !end.isAllDay) {
+            event.endTime = end.time;
+            if (end.date > start.date) event.endDate = end.date;
+          }
+        }
+        const location = fields.LOCATION ? unescapeIcsText(fields.LOCATION.value).trim() : "";
+        const notes = fields.DESCRIPTION ? unescapeIcsText(fields.DESCRIPTION.value).trim() : "";
+        if (location) event.location = location;
+        if (notes) event.notes = notes;
+        events.push(event);
+      }
+      inEvent = false; fields = {}; continue;
+    }
+    if (!inEvent) continue;
+    const colonIdx = line.indexOf(":");
+    if (colonIdx <= 0) continue;
+    const lhs = line.slice(0, colonIdx);
+    const semiIdx = lhs.indexOf(";");
+    const key = (semiIdx === -1 ? lhs : lhs.slice(0, semiIdx)).trim().toUpperCase();
+    fields[key] = { params: semiIdx === -1 ? "" : lhs.slice(semiIdx + 1), value: line.slice(colonIdx + 1) };
+  }
+  return events;
+}

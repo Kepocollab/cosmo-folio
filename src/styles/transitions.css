@@ -1,0 +1,109 @@
+/* Calm GPU-only directional view & list transitions (120Hz budget, zero layout shift) */
+@keyframes js-view-glide-in {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--view-shift, 0px), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.js-view-glide {
+  animation: js-view-glide-in 320ms var(--ease-out) both;
+}
+
+@keyframes js-view-glide-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--view-exit-shift, 0px), 0, 0);
+  }
+}
+
+.js-view-glide-out {
+  animation: js-view-glide-out 240ms var(--ease-out) both;
+}
+
+@keyframes js-tab-glide-in {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--tab-shift, 0px), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.js-tab-glide {
+  animation: js-tab-glide-in 300ms var(--ease-out) both;
+}
+
+/* Capped mail list stagger (<= 45ms step, capped at 8 visible rows) + tactile row press */
+@keyframes js-mail-row-glide {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.js-mail-list-enter > :nth-child(-n + 8) {
+  animation: js-mail-row-glide 230ms var(--ease-out) both;
+}
+.js-mail-list-enter > :nth-child(1) { animation-delay: 10ms; }
+.js-mail-list-enter > :nth-child(2) { animation-delay: 28ms; }
+.js-mail-list-enter > :nth-child(3) { animation-delay: 46ms; }
+.js-mail-list-enter > :nth-child(4) { animation-delay: 64ms; }
+.js-mail-list-enter > :nth-child(5) { animation-delay: 82ms; }
+.js-mail-list-enter > :nth-child(6) { animation-delay: 100ms; }
+.js-mail-list-enter > :nth-child(7) { animation-delay: 116ms; }
+.js-mail-list-enter > :nth-child(8) { animation-delay: 132ms; }
+
+.js-mail-row-card {
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.js-mail-row-card:active:not(:disabled) {
+  transform: scale(0.992);
+}
+
+@keyframes js-mail-block-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 3px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.js-mail-block-fade {
+  animation: js-mail-block-in 180ms var(--ease-out) var(--block-delay, 0ms) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js-view-glide,
+  .js-view-glide-out,
+  .js-tab-glide,
+  .js-mail-list-enter > :nth-child(-n + 8),
+  .js-mail-block-fade {
+    animation: none !important;
+  }
+
+  .js-mail-row-card:active:not(:disabled) {
+    transform: none !important;
+  }
+}

@@ -1,0 +1,51 @@
+/* Compositor-only calendar grid transitions (GPU transform + opacity, zero layout shift) */
+
+.cal-week-shell {
+  contain: layout style;
+}
+
+.cal-week-hour-bg {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 51px,
+    color-mix(in srgb, var(--hairline) 50%, transparent) 51px,
+    color-mix(in srgb, var(--hairline) 50%, transparent) 52px
+  );
+  background-size: 100% 52px;
+}
+
+@keyframes cal-grid-glide {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--cal-shift, var(--week-shift, 0px)), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cal-grid-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.cal-week-enter {
+  animation: cal-grid-glide 200ms var(--ease-out) both;
+}
+
+.cal-month-enter {
+  animation: cal-grid-glide 220ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-week-enter,
+  .cal-month-enter {
+    animation: cal-grid-fade-in 120ms ease both !important;
+  }
+}
