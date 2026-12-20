@@ -1,4 +1,4 @@
-# CosmoFolio
+# Folio (CosmoFolio)
 
 **Turn a campus email into a plan.** CosmoFolio is a student workspace that connects course resources, calendar events, and campus mail so deadlines and documents don't get lost between tabs.
 
@@ -23,6 +23,10 @@ Start with the included Oakridge University sample workspace. No account or API 
 **Course materials in one view.** Browse notes and documents by course or file type.
 
 ![CosmoFolio Resources showing course notes and PDF handouts in a grid](docs/screenshots/resources.png)
+
+**Every saved document stays linked.** Open the saved study guide in Resources to see the PDF masthead along with direct chips back to the source email and its scheduled office-hours event.
+
+![Folio Resources PDF reader showing CS 201 Midterm Scope with linked source email and calendar event chips](docs/screenshots/linked-pdf-reader.png)
 
 ## What you can do
 
@@ -62,4 +66,4 @@ AI coding assistants helped scaffold components and tests, draft documentation, 
 
 ## License
 
-[MIT](https://opensource.org/licenses/MIT).
+[MIT](LICENSE).

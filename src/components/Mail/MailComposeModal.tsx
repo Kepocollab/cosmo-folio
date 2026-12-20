@@ -98,24 +98,29 @@ export function MailComposeModal({
       maxWidthClassName="max-w-lg"
       initialFocusRef={toInputRef}
       footer={
-        <>
-          <button
-            type="button"
-            onClick={onClose}
-            className="js-btn-subtle h-8 rounded-full px-4 text-[13px] font-medium"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            form={formId}
-            disabled={!canSubmit}
-            className="js-btn-ink inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium"
-          >
-            <Send className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} />
-            <span>Send</span>
-          </button>
-        </>
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <p className="text-[11.5px] text-[var(--muted)]">
+            Saved locally — no external email sent.
+          </p>
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="js-btn-subtle h-8 rounded-full px-4 text-[13px] font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form={formId}
+              disabled={!canSubmit}
+              className="js-btn-ink inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium"
+            >
+              <Send className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} />
+              <span>Send</span>
+            </button>
+          </div>
+        </div>
       }
     >
       <form id={formId} onSubmit={handleFormSubmit} className="space-y-3.5" noValidate>

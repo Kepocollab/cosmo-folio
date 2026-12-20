@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { offsetDateIso } from "../data/seedCalendar";
 import type { CalendarEvent, MailAttachment, MailMessage } from "../types";
 import {
@@ -11,29 +11,19 @@ import {
 } from "./workspaceStore";
 
 describe("workspaceStore", () => {
-  beforeEach(() => {
-    resetDemoData();
-  });
+  beforeEach(() => { resetDemoData(); });
+  afterEach(() => { vi.unstubAllGlobals(); });
 
   it("loads valid seed counts and linked IDs", () => {
     const state = getState();
     expect(WORKSPACE_STORAGE_KEY).toBe("cosmo-folio.workspace.v1");
-    expect(state.resources).toHaveLength(14);
-    expect(state.events).toHaveLength(18);
-    expect(state.mailAccounts).toHaveLength(3);
-    expect(state.messages).toHaveLength(12);
+    expect([state.resources.length, state.events.length, state.mailAccounts.length, state.messages.length]).toEqual([14, 18, 3, 12]);
     expect(state.calendarPrefs).toEqual({ weekStartsOn: 1, showWeekends: true });
-
     const resIds = new Set(state.resources.map((r) => r.id));
     const evtIds = new Set(state.events.map((e) => e.id));
     const accIds = new Set(state.mailAccounts.map((a) => a.id));
     const mailIds = new Set(state.messages.map((m) => m.id));
-
-    expect(resIds.size).toBe(14);
-    expect(evtIds.size).toBe(18);
-    expect(accIds.size).toBe(3);
-    expect(mailIds.size).toBe(12);
-
+    expect([resIds.size, evtIds.size, accIds.size, mailIds.size]).toEqual([14, 18, 3, 12]);
     for (const ev of state.events) {
       if (ev.linkedResourceId) expect(resIds.has(ev.linkedResourceId)).toBe(true);
       if (ev.sourceMailId) expect(mailIds.has(ev.sourceMailId)).toBe(true);
@@ -42,9 +32,7 @@ describe("workspaceStore", () => {
       if (res.sourceMailId) expect(mailIds.has(res.sourceMailId)).toBe(true);
       for (const linkedId of res.linkedEventIds ?? []) expect(evtIds.has(linkedId)).toBe(true);
     }
-    for (const msg of state.messages) {
-      expect(accIds.has(msg.accountId)).toBe(true);
-    }
+    for (const msg of state.messages) expect(accIds.has(msg.accountId)).toBe(true);
   });
 
   it("notifies subscribers on updates and stops after unsubscribe", () => {
@@ -61,15 +49,9 @@ describe("workspaceStore", () => {
 
   it("supports resource CRUD and restore without duplicates", () => {
     const created = addResource({
-      title: "Linear Algebra Cheat Sheet",
-      kind: "note",
-      folder: "MATH 210 Linear Algebra",
-      tags: ["exam"],
-      isFavorite: false,
-      excerpt: "Key matrix identities.",
-      content: "# Matrix Identities",
+      title: "Linear Algebra Cheat Sheet", kind: "note", folder: "MATH 210 Linear Algebra",
+      tags: ["exam"], isFavorite: false, excerpt: "Key matrix identities.", content: "# Matrix Identities",
     });
-
     expect(getState().resources[0].id).toBe(created.id);
     expect(getState().resources).toHaveLength(15);
 
@@ -89,20 +71,14 @@ describe("workspaceStore", () => {
     restoreResource(created, 2);
     expect(getState().resources[2].id).toBe(created.id);
     expect(getState().resources).toHaveLength(15);
-
     restoreResource(created, 0);
     expect(getState().resources).toHaveLength(15);
   });
 
   it("supports calendar CRUD, shifting multi-day events, timed moves, done toggle, and prefs", () => {
     const added: CalendarEvent = {
-      id: "evt-new",
-      title: "Study Jam",
-      date: "2026-05-10",
-      endDate: "2026-05-12",
-      category: "club",
-      color: "violet",
-      status: "confirmed",
+      id: "evt-new", title: "Study Jam", date: "2026-05-10", endDate: "2026-05-12",
+      category: "club", color: "violet", status: "confirmed",
     };
 
     upsertEvent(added);
@@ -209,14 +185,8 @@ describe("workspaceStore", () => {
     if (mailWithSuggestion) {
       const draft = buildEventDraftFromMail(mailWithSuggestion);
       expect(draft).toMatchObject({
-        title: "Rover Demo Night",
-        startTime: "18:00",
-        endTime: "19:30",
-        location: "Engineering Atrium",
-        category: "club",
-        color: "violet",
-        status: "confirmed",
-        sourceMailId: mailWithSuggestion.id,
+        title: "Rover Demo Night", startTime: "18:00", endTime: "19:30", location: "Engineering Atrium",
+        category: "club", color: "violet", status: "confirmed", sourceMailId: mailWithSuggestion.id,
       });
     }
 
@@ -267,5 +237,51 @@ describe("workspaceStore", () => {
     expect(state.calendarPrefs).toEqual({ weekStartsOn: 1, showWeekends: true });
     expect(state.events.some((e) => e.id === "evt-cs201-lecture")).toBe(true);
     expect(state.messages.some((m) => m.id === "mail-library-notice")).toBe(true);
+  });
+
+  it("recomputes note/pdf excerpt on content edits and ignores unknown IDs without committing", () => {
+    const note = addResource({
+      title: "Blank", kind: "note", folder: "General", tags: [], isFavorite: false,
+      excerpt: "Blank note.", content: "# Blank\n\n",
+    });
+    const edited = updateResource(note.id, { content: "# Study Plan\n\n- **Focus** on `BFS` and *heaps*." });
+    expect(edited?.excerpt).toBe("Focus on BFS and heaps.");
+    expect(updateResource(note.id, { content: "## Heading Only" })?.excerpt).toBe("Heading Only");
+    const pdf = getState().resources.find((r) => r.kind === "pdf");
+    if (pdf) expect(updateResource(pdf.id, { content: "NEW PDF SUMMARY\nDetails" })?.excerpt).toBe("NEW PDF SUMMARY");
+
+    const listener = vi.fn();
+    const unsub = subscribe(listener);
+    expect(updateResource("missing", { title: "X" })).toBeNull();
+    toggleResourceFavorite("missing"); toggleMailRead("missing"); toggleMailStar("missing");
+    archiveMail("missing"); unarchiveMail("missing"); toggleEventDone("missing");
+    moveEventDate("missing", "2026-06-01"); moveTimedEvent("missing", "2026-06-01", "09:00", "10:00");
+    expect(listener).not.toHaveBeenCalled();
+    unsub();
+  });
+
+  it("dispatches folio:storage-error on QuotaExceededError and resets on cross-tab localStorage.clear()", () => {
+    const storageListeners = new Set<(e: StorageEvent) => void>();
+    const dispatched: Event[] = [];
+    const fakeLocal = {
+      getItem: () => null, removeItem: () => {}, clear: () => {}, key: () => null, length: 0,
+      setItem: () => { throw new DOMException("Quota exceeded", "QuotaExceededError"); },
+    } as Storage;
+    const fakeSession = { ...fakeLocal } as Storage;
+    vi.stubGlobal("window", {
+      localStorage: fakeLocal,
+      dispatchEvent: (ev: Event) => { dispatched.push(ev); return true; },
+      addEventListener: (t: string, cb: EventListenerOrEventListenerObject) => { if (t === "storage" && typeof cb === "function") storageListeners.add(cb as (e: StorageEvent) => void); },
+      removeEventListener: (t: string, cb: EventListenerOrEventListenerObject) => { if (t === "storage" && typeof cb === "function") storageListeners.delete(cb as (e: StorageEvent) => void); },
+    });
+    const notify = vi.fn();
+    const unsub = subscribe(notify);
+    updateCalendarPrefs({ weekStartsOn: 0, showWeekends: false });
+    expect(dispatched.some((e) => e.type === "folio:storage-error")).toBe(true);
+    for (const fn of storageListeners) fn({ key: null, newValue: null, storageArea: fakeSession } as StorageEvent);
+    expect(getState().calendarPrefs.weekStartsOn).toBe(0);
+    for (const fn of storageListeners) fn({ key: null, newValue: null, storageArea: fakeLocal } as StorageEvent);
+    expect(getState().calendarPrefs).toEqual({ weekStartsOn: 1, showWeekends: true });
+    unsub();
   });
 });

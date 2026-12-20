@@ -3,8 +3,9 @@ import { SEED_CALENDAR_PREFS, SEED_EVENTS } from "../data/seedCalendar";
 import { SEED_MAIL_ACCOUNTS, SEED_MESSAGES } from "../data/seedMail";
 import { SEED_RESOURCES } from "../data/seedResources";
 import type { WorkspaceState } from "../types";
-import { safeImageDataUrl, themeAwareSvgUrl } from "./themedSvg";
+import { safeImageDataUrl, sanitizeSvgForDownload, themeAwareSvgUrl } from "./themedSvg";
 import {
+  isValidWorkspaceState,
   parseWorkspaceBackup,
   resolveImageExtension,
   serializeSheetToCsv,
@@ -127,5 +128,52 @@ describe("workspaceBackup", () => {
     const dark = decodeURIComponent((themeAwareSvgUrl(svg, true) ?? "").replace("data:image/svg+xml;utf8,", ""));
     expect(dark).toContain("#000000");
     expect(dark).toContain("#f5f5f7");
+  });
+
+  it("rejects invalid HH:MM times and endDate < date in isValidWorkspaceState", () => {
+    const valid = makeState();
+    valid.events[0].date = "2026-05-12";
+    valid.events[0].endDate = "2026-05-12";
+    valid.events[0].startTime = "00:00";
+    valid.events[0].endTime = "23:59";
+    expect(isValidWorkspaceState(valid)).toBe(true);
+
+    const badStart = makeState();
+    badStart.events[0].startTime = "25:00";
+    expect(isValidWorkspaceState(badStart)).toBe(false);
+
+    const shortStart = makeState();
+    shortStart.events[0].startTime = "9:00";
+    expect(isValidWorkspaceState(shortStart)).toBe(false);
+
+    const badEnd = makeState();
+    badEnd.events[0].endTime = "12:60";
+    expect(isValidWorkspaceState(badEnd)).toBe(false);
+
+    const reversedDates = makeState();
+    reversedDates.events[0].date = "2026-05-12";
+    reversedDates.events[0].endDate = "2026-05-10";
+    expect(isValidWorkspaceState(reversedDates)).toBe(false);
+
+    const badSuggestedTime = makeState();
+    const withSuggestion = badSuggestedTime.messages.find((m) => m.suggestedEvent);
+    if (withSuggestion?.suggestedEvent) withSuggestion.suggestedEvent.startTime = "24:00";
+    expect(isValidWorkspaceState(badSuggestedTime)).toBe(false);
+  });
+
+  it("strips script tags, inline event handlers, and unsafe hrefs in sanitizeSvgForDownload", () => {
+    const dirtySvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(2)</script><a xlink:href="javascript:alert(3)" onclick=\'evil()\'><rect width="10" height="10"/></a></svg>';
+    const utf8Url = `data:image/svg+xml;utf8,${encodeURIComponent(dirtySvg)}`;
+    const b64Url = `data:image/svg+xml;base64,${btoa(dirtySvg)}`;
+
+    for (const cleaned of [sanitizeSvgForDownload(utf8Url), sanitizeSvgForDownload(b64Url), sanitizeSvgForDownload(dirtySvg)]) {
+      expect(cleaned).not.toMatch(/<script/i);
+      expect(cleaned).not.toMatch(/onload\s*=/i);
+      expect(cleaned).not.toMatch(/onclick\s*=/i);
+      expect(cleaned).not.toMatch(/javascript:/i);
+      expect(cleaned).toContain("<svg");
+      expect(cleaned).toContain('<rect width="10" height="10"/>');
+    }
   });
 });

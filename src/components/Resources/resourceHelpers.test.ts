@@ -1,28 +1,31 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { serializeSheetToCsv } from "../../lib/workspaceBackup";
 import type { ResourceItem, ResourceKind } from "../../types";
 import {
+  MAX_RASTER_IMPORT_BYTES,
   classifySection,
   collectFolders,
   computeSectionCounts,
   filterAndSortResources,
   formatResourceKindLabel,
   isPdfMastheadLine,
+  parseCsvText,
   parseDroppedFileText,
+  readDroppedFileAsResource,
 } from "./resourceHelpers";
 
 function makeResource(overrides: Partial<ResourceItem> & { id: string }): ResourceItem {
   return {
-    title: "Untitled",
-    kind: "note",
-    folder: "General",
-    tags: [],
-    isFavorite: false,
-    updatedAt: "2026-12-10T10:00:00.000Z",
-    createdAt: "2026-12-01T10:00:00.000Z",
-    excerpt: "Short excerpt",
-    content: "Body content",
-    ...overrides,
+    title: "Untitled", kind: "note", folder: "General", tags: [], isFavorite: false,
+    updatedAt: "2026-12-10T10:00:00.000Z", createdAt: "2026-12-01T10:00:00.000Z",
+    excerpt: "Short excerpt", content: "Body content", ...overrides,
   };
+}
+
+function parseOrThrow(name: string, mime: string, text: string, folder?: string) {
+  const result = parseDroppedFileText(name, mime, text, folder);
+  if (!result) throw new Error(`Expected resource for ${name}`);
+  return result;
 }
 
 describe("resourceHelpers", () => {
@@ -78,89 +81,30 @@ describe("resourceHelpers", () => {
 
     it("counts all sections with no active filters", () => {
       expect(computeSectionCounts(fixtures, "all", "", false)).toEqual({
-        all: 5,
-        notes: 1,
-        docs: 1,
-        slides: 1,
-        spreadsheets: 1,
-        images: 1,
+        all: 5, notes: 1, docs: 1, slides: 1, spreadsheets: 1, images: 1,
       });
     });
 
     it("respects folderFilter, searchQuery, and favoritesOnly", () => {
       expect(computeSectionCounts(fixtures, "Physics", "", false)).toEqual({
-        all: 2,
-        notes: 1,
-        docs: 1,
-        slides: 0,
-        spreadsheets: 0,
-        images: 0,
+        all: 2, notes: 1, docs: 1, slides: 0, spreadsheets: 0, images: 0,
       });
       expect(computeSectionCounts(fixtures, "", "  SPREADSHEET ", false)).toEqual({
-        all: 1,
-        notes: 0,
-        docs: 0,
-        slides: 0,
-        spreadsheets: 1,
-        images: 0,
+        all: 1, notes: 0, docs: 0, slides: 0, spreadsheets: 1, images: 0,
       });
       expect(computeSectionCounts(fixtures, "all", "", true)).toEqual({
-        all: 2,
-        notes: 1,
-        docs: 0,
-        slides: 1,
-        spreadsheets: 0,
-        images: 0,
+        all: 2, notes: 1, docs: 0, slides: 1, spreadsheets: 0, images: 0,
       });
     });
   });
 
   describe("filterAndSortResources", () => {
     const fixtures = [
-      makeResource({
-        id: "a",
-        title: "zeta Guide",
-        kind: "image",
-        folder: "Campus",
-        tags: ["diagram"],
-        isFavorite: false,
-        updatedAt: "2026-12-18T12:00:00.000Z",
-      }),
-      makeResource({
-        id: "b",
-        title: "Alpha Notes",
-        kind: "note",
-        folder: "Physics",
-        tags: ["exam"],
-        isFavorite: true,
-        updatedAt: "2026-12-12T12:00:00.000Z",
-      }),
-      makeResource({
-        id: "c",
-        title: "beta Slides",
-        kind: "slides",
-        folder: "Campus",
-        excerpt: "Pitch deck overview",
-        isFavorite: true,
-        updatedAt: "2026-12-18T12:00:00.000Z",
-      }),
-      makeResource({
-        id: "d",
-        title: "Delta PDF",
-        kind: "pdf",
-        folder: "Physics",
-        content: "thermodynamics formulas",
-        isFavorite: false,
-        updatedAt: "invalid-date",
-      }),
-      makeResource({
-        id: "e",
-        title: "Gamma Sheet",
-        kind: "spreadsheet",
-        folder: "Club",
-        isFavorite: true,
-        updatedAt: "2026-12-15T12:00:00.000Z",
-      }),
+      makeResource({ id: "a", title: "zeta Guide", kind: "image", folder: "Campus", tags: ["diagram"], updatedAt: "2026-12-18T12:00:00.000Z" }),
+      makeResource({ id: "b", title: "Alpha Notes", kind: "note", folder: "Physics", tags: ["exam"], isFavorite: true, updatedAt: "2026-12-12T12:00:00.000Z" }),
+      makeResource({ id: "c", title: "beta Slides", kind: "slides", folder: "Campus", excerpt: "Pitch deck overview", isFavorite: true, updatedAt: "2026-12-18T12:00:00.000Z" }),
+      makeResource({ id: "d", title: "Delta PDF", kind: "pdf", folder: "Physics", content: "thermodynamics formulas", updatedAt: "invalid-date" }),
+      makeResource({ id: "e", title: "Gamma Sheet", kind: "spreadsheet", folder: "Club", isFavorite: true, updatedAt: "2026-12-15T12:00:00.000Z" }),
     ];
 
     it("filters by section, folder, search query, and favoritesOnly", () => {
@@ -191,10 +135,12 @@ describe("resourceHelpers", () => {
     });
   });
 
-  describe("parseDroppedFileText", () => {
+  describe("parseDroppedFileText & readDroppedFileAsResource", () => {
+    afterEach(() => { vi.unstubAllGlobals(); });
+
     it("parses markdown notes with cleaned titles, tags, CRLF normalization, and stripped excerpt", () => {
       const md = "# Heading\r\n---\r\n```ts\r\n- **Bold** [guide](https://example.org) `code` note\r\n";
-      const result = parseDroppedFileText("study-guide_v2.md", "", md, "  CS 201 ");
+      const result = parseOrThrow("study-guide_v2.md", "", md, "  CS 201 ");
       expect(result.title).toBe("study guide v2");
       expect(result.kind).toBe("note");
       expect(result.folder).toBe("CS 201");
@@ -207,7 +153,7 @@ describe("resourceHelpers", () => {
 
     it("parses plain text files, truncating long excerpts and falling back to default folder", () => {
       const longLine = "A".repeat(160);
-      const result = parseDroppedFileText("notes.txt", "text/plain", longLine, "   ");
+      const result = parseOrThrow("notes.txt", "text/plain", longLine, "   ");
       expect(result.kind).toBe("note");
       expect(result.folder).toBe("Imported");
       expect(result.tags).toEqual(["imported"]);
@@ -215,18 +161,18 @@ describe("resourceHelpers", () => {
       expect(result.excerpt.length).toBeLessThanOrEqual(140);
       expect(result.excerpt.endsWith("…")).toBe(true);
 
-      const empty = parseDroppedFileText("blank.txt", "", "   ");
+      const empty = parseOrThrow("blank.txt", "", "   ");
       expect(empty.content).toBe("# blank");
       expect(empty.excerpt).toBe("blank");
     });
 
-    it("parses quote-aware CSV files including commas inside quotes, escaped quotes, BOM, and ragged rows", () => {
+    it("parses quote-aware CSV files including commas, escaped quotes, BOM, ragged rows, and multiline round-trips", () => {
       const csv = [
         '\uFEFFName, Location, Notes, ',
         '"Rivera, Alex", "Hall ""B"", North", Active',
         '"Chen, Maya", Lab 3',
       ].join("\r\n");
-      const result = parseDroppedFileText("club-roster.csv", "", csv, "Club");
+      const result = parseOrThrow("club-roster.csv", "", csv, "Club");
       expect(result.kind).toBe("spreadsheet");
       expect(result.tags).toEqual(["imported", "csv"]);
       expect(result.mimeType).toBe("text/csv");
@@ -238,20 +184,29 @@ describe("resourceHelpers", () => {
           ["Chen, Maya", "Lab 3", "", ""],
         ],
       });
+
+      const multilineSheet = {
+        columns: ["Item", "Notes", "Qty"],
+        rows: [
+          ["Oats, Rolled", 'Labeled "GF"', "4"],
+          ["Rice", "Line 1\nLine 2\n\nLine 4", ""],
+        ],
+      };
+      expect(parseCsvText(serializeSheetToCsv(multilineSheet))).toEqual(multilineSheet);
     });
 
     it("handles empty CSV files and singular row labels", () => {
-      const emptyCsv = parseDroppedFileText("empty.csv", "text/csv", "  \n  ");
+      const emptyCsv = parseOrThrow("empty.csv", "text/csv", "  \n  ");
       expect(emptyCsv.sheet).toEqual({ columns: ["Column 1"], rows: [] });
       expect(emptyCsv.excerpt).toBe("0 rows · Column 1");
 
-      const singleRow = parseDroppedFileText("one.csv", "", "Item,Count\nBooks,3");
+      const singleRow = parseOrThrow("one.csv", "", "Item,Count\nBooks,3");
       expect(singleRow.excerpt).toBe("1 row · Item, Count");
     });
 
-    it("parses SVG text into an encoded data URI and preserves existing SVG data URIs", () => {
+    it("parses valid SVGs and rejects malformed SVG data URIs or unsupported/oversized raster images", async () => {
       const rawSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>';
-      const encoded = parseDroppedFileText("flow-chart.svg", "", `  ${rawSvg}  `);
+      const encoded = parseOrThrow("flow-chart.svg", "", `  ${rawSvg}  `);
       expect(encoded.kind).toBe("image");
       expect(encoded.title).toBe("flow chart");
       expect(encoded.tags).toEqual(["imported", "svg"]);
@@ -260,8 +215,31 @@ describe("resourceHelpers", () => {
       expect(encoded.imageDataUrl).toBe(`data:image/svg+xml;utf8,${encodeURIComponent(rawSvg)}`);
 
       const alreadyDataUri = `data:image/svg+xml;utf8,${encodeURIComponent(rawSvg)}`;
-      const preserved = parseDroppedFileText("icon.svg", "image/svg+xml", alreadyDataUri);
-      expect(preserved.imageDataUrl).toBe(alreadyDataUri);
+      expect(parseOrThrow("icon.svg", "image/svg+xml", alreadyDataUri).imageDataUrl).toBe(alreadyDataUri);
+      expect(parseDroppedFileText("bad.svg", "image/svg+xml", "data:image/svg+xml,<svg/>")).toBeNull();
+      expect(parseDroppedFileText("bad2.svg", "image/svg+xml", "data:text/html;base64,abc")).toBeNull();
+      expect(parseDroppedFileText("empty.svg", "image/svg+xml", "   ")).toBeNull();
+
+      const avif = new File(["avif"], "photo.avif", { type: "image/avif" });
+      const bmp = new File(["bmp"], "scan.bmp", { type: "image/bmp" });
+      const tooBigPng = new File([new Uint8Array(MAX_RASTER_IMPORT_BYTES + 1)], "huge.png", { type: "image/png" });
+      expect(await readDroppedFileAsResource(avif, "Inbox")).toBeNull();
+      expect(await readDroppedFileAsResource(bmp, "Inbox")).toBeNull();
+      expect(await readDroppedFileAsResource(tooBigPng, "Inbox")).toBeNull();
+
+      let nextResult = "data:application/octet-stream;base64,AA==";
+      class StubFileReader {
+        result: string | null = null;
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        readAsDataURL(): void { this.result = nextResult; this.onload?.(); }
+      }
+      vi.stubGlobal("FileReader", StubFileReader);
+      const png = new File(["png"], "diagram.png", { type: "image/png" });
+      expect(await readDroppedFileAsResource(png, "Inbox")).toBeNull();
+      nextResult = "data:image/png;base64,iVBOR";
+      const okPng = await readDroppedFileAsResource(png, "Inbox");
+      expect(okPng?.imageDataUrl).toBe("data:image/png;base64,iVBOR");
     });
   });
 

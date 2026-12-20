@@ -1,7 +1,19 @@
 import type { MailAccount, MailMessage } from "../types";
-import { offsetDateIso } from "./seedCalendar";
+import {
+  SEED_BIKE_CLINIC_DATE,
+  SEED_CS201_MIDTERM_DATE,
+  SEED_MATH210_QUIZ_DATE,
+  SEED_PANTRY_SHIFT_DATE,
+  SEED_ROBOTICS_DEMO_DATE,
+  formatSeedDate,
+  offsetDateIso,
+} from "./seedCalendar";
 
 export { offsetDateIso };
+
+const OFFICE_HOURS_DATE_LABEL = formatSeedDate(offsetDateIso(1));
+const MIDTERM_DATE_LABEL = formatSeedDate(SEED_CS201_MIDTERM_DATE);
+const BIKE_CLINIC_DATE_LABEL = formatSeedDate(SEED_BIKE_CLINIC_DATE);
 
 function mailTimestamp(daysOffset: number, hour: number, minute = 0): string {
   const d = new Date();
@@ -30,11 +42,11 @@ export const SEED_MESSAGES: MailMessage[] = [
     subject: "CS 201 Midterm Scope & Extra Office Hours",
     dateIso: mailTimestamp(0, 8, 40),
     preview: "Added extra office hours tomorrow in North Hall 318 before Problem Set 4 wraps up.",
-    body: "Hi everyone,\n\nI added an extra office hours slot tomorrow from 13:00 to 14:00 in North Hall 318 for anyone working through Problem Set 4 or heap runtime proofs.\n\nThe attached PDF covers every midterm topic through Dijkstra and binary heaps. One double-sided handwritten sheet is allowed.\n\nBest,\nProf. Brooks",
+    body: `Hi everyone,\n\nI added an extra office hours slot tomorrow from 13:00 to 14:00 in North Hall 318 for anyone working through Problem Set 4 or heap runtime proofs.\n\nThe CS 201 Midterm Exam is on ${MIDTERM_DATE_LABEL} (09:00–11:00, Grand Lecture Hall A). The attached PDF covers every midterm topic through Dijkstra and binary heaps — one double-sided handwritten sheet is allowed.\n\nBest,\nProf. Brooks`,
     isUnread: true, isStarred: true, isArchived: false, labels: ["CS 201 Algorithms", "Exam"],
     attachments: [{
       id: "att-cs201-midterm-pdf", filename: "CS201-Midterm-Guide.pdf", mimeType: "application/pdf", sizeLabel: "310 KB", resourceKind: "pdf",
-      previewText: "CS 201 MIDTERM SCOPE\n\nIncluded:\n- Asymptotics & recurrences (Master Theorem)\n- BFS, DFS, topological sort, Dijkstra\n- Binary min/max heaps and O(n) build-heap\n\nExcluded:\n- Red-black trees and amortized splay analysis",
+      previewText: `CS 201 MIDTERM SCOPE\n\nExam: ${MIDTERM_DATE_LABEL} · 09:00–11:00 · Grand Lecture Hall A\nExtra office hours: ${OFFICE_HOURS_DATE_LABEL} · 13:00–14:00 · North Hall 318\n\nIncluded:\n- Asymptotics & recurrences (Master Theorem)\n- BFS, DFS, topological sort, Dijkstra\n- Binary min/max heaps and O(n) build-heap\n\nExcluded:\n- Red-black trees and amortized splay analysis`,
     }],
     thread: [{
       id: "rep-cs201-1", fromName: "Alex Chen", fromEmail: "alex.chen@oakridge.edu", dateIso: mailTimestamp(0, 9, 5), isSelf: true,
@@ -61,7 +73,7 @@ export const SEED_MESSAGES: MailMessage[] = [
       id: "rep-aid-1", fromName: "Maya Patel", fromEmail: "maya@oakridge-aid.org", dateIso: mailTimestamp(0, 8, 12),
       body: "Update: bakery crate pickup is confirmed for 08:30.",
     }],
-    suggestedEvent: { title: "Neighborhood Pantry Shift", date: offsetDateIso(4), startTime: "09:00", endTime: "12:30", location: "Oakridge Community Hub", category: "community" },
+    suggestedEvent: { title: "Neighborhood Pantry Shift", date: SEED_PANTRY_SHIFT_DATE, startTime: "09:00", endTime: "12:30", location: "Oakridge Community Hub", category: "community" },
   },
   {
     id: "mail-robotics-demo",
@@ -85,7 +97,7 @@ export const SEED_MESSAGES: MailMessage[] = [
       ],
     }],
     thread: [],
-    suggestedEvent: { title: "Rover Demo Night", date: offsetDateIso(11), startTime: "18:00", endTime: "19:30", location: "Engineering Atrium", category: "club" },
+    suggestedEvent: { title: "Rover Demo Night", date: SEED_ROBOTICS_DEMO_DATE, startTime: "18:00", endTime: "19:30", location: "Engineering Atrium", category: "club" },
   },
   {
     id: "mail-aid-inventory",
@@ -129,7 +141,7 @@ export const SEED_MESSAGES: MailMessage[] = [
       previewText: "# Quiz 3 Checklist\n\n- Cofactor expansion & row reduction\n- Characteristic polynomial roots\n- Verifying diagonalizability\n- Gram-Schmidt on 2-vector basis",
     }],
     thread: [],
-    suggestedEvent: { title: "MATH 210 Quiz 3", date: offsetDateIso(5), startTime: "11:00", endTime: "11:50", location: "North Hall 102", category: "exam" },
+    suggestedEvent: { title: "MATH 210 Quiz 3", date: SEED_MATH210_QUIZ_DATE, startTime: "11:00", endTime: "11:50", location: "North Hall 102", category: "exam" },
   },
   {
     id: "mail-campus-flyer",
@@ -140,7 +152,7 @@ export const SEED_MESSAGES: MailMessage[] = [
     subject: "Weekend Bike Repair Pop-Up Flyer",
     dateIso: mailTimestamp(-2, 11, 20),
     preview: "Shareable flyer for the free courtyard tune-up clinic — feel free to print or post.",
-    body: "Hi volunteers,\n\nWe finalized the flyer for our free Bike Repair Clinic in the Community Hub West Courtyard (10:00–14:00). Spare tubes and patch kits are stocked.\n\nLet us know if you can spare an hour welcoming riders.\n\nCheers,\nCommons Team",
+    body: `Hi volunteers,\n\nWe finalized the flyer for our free Bike Repair Clinic on ${BIKE_CLINIC_DATE_LABEL} from 10:00 to 14:00 at Community Hub West Courtyard. Spare tubes and patch kits are stocked.\n\nLet us know if you can spare an hour welcoming riders.\n\nCheers,\nCommons Team`,
     isUnread: true, isStarred: false, isArchived: false, labels: ["Mutual Aid"],
     attachments: [{
       id: "att-bike-flyer", filename: "Bike-Repair-Flyer.svg", mimeType: "image/svg+xml", sizeLabel: "8 KB", resourceKind: "image",

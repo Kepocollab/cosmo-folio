@@ -7,7 +7,7 @@ import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { AppSelect, type AppSelectOption } from "../shared/AppSelect";
 import { ModalShell } from "../shared/ModalShell";
 import { SlidingSegmentedControl, type SegmentedOption } from "../shared/SlidingSegmentedControl";
-import { cleanFileTitle, formatByteSize, parseDroppedFileText } from "./resourceHelpers";
+import { cleanFileTitle, formatByteSize, MAX_RESOURCE_IMPORT_BYTES, parseDroppedFileText } from "./resourceHelpers";
 
 export interface NewResourceModalProps {
   open: boolean;
@@ -24,7 +24,6 @@ interface ImportedPayload {
   data: Omit<ResourceItem, "id" | "createdAt" | "updatedAt">;
 }
 
-const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 const REDUCED_PILL: Variants = {
   initial: { opacity: 0 },
   animate: { opacity: 1, transition: { duration: 0.11 } },
@@ -74,13 +73,14 @@ export function NewResourceModal({ open, folders, onClose, onCreate }: NewResour
     e.target.value = "";
     if (!file) return;
     setFileError(null);
-    if (file.size > MAX_IMPORT_BYTES) { setFileError("File exceeds 2 MB."); return; }
+    if (file.size > MAX_RESOURCE_IMPORT_BYTES) { setFileError("File exceeds 2 MB."); return; }
 
     const reader = new FileReader();
     reader.onload = () => {
       const result = typeof reader.result === "string" ? reader.result : "";
       if (!result) { setFileError("Could not read file."); return; }
       const parsed = parseDroppedFileText(file.name, file.type, result, folder);
+      if (!parsed) { setFileError("Unsupported or invalid SVG file."); return; }
       if (parsed.kind === "spreadsheet") setKind("spreadsheet");
       else if (parsed.kind === "note") setKind("note");
       setImported({ name: file.name, sizeLabel: formatByteSize(file.size), data: parsed });

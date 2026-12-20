@@ -213,6 +213,7 @@ export const SEED_RESOURCES: ResourceItem[] = [
         ["Oat Milk (Shelf)", "16", "32", "cartons", "Low"],
         ["Peanut Butter", "31", "30", "jars", "Stocked"],
         ["Pasta Sauce", "22", "36", "jars", "Restock"],
+        ["Lentils", "22", "30", "bags", "Restock"],
         ["Fresh Apples", "55", "50", "lb", "Stocked"],
       ],
     },

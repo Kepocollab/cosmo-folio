@@ -13,7 +13,6 @@ const LIGHT_TO_DARK_HEX: Record<string, string> = {
   "#1d1d1f": "#f5f5f7",
   "#5e5e63": "#98989f",
   "#0066cc": "#2997ff",
-  "#ebF3fc": "#13263b",
   "#ebf3fc": "#13263b",
   "#42678c": "#8cc2ff",
   "#0b6e4b": "#30d158",
@@ -41,6 +40,54 @@ export function themeAwareSvgUrl(url: string | undefined, isDark: boolean): stri
   } catch {
     return safe;
   }
+}
+
+const UNSAFE_HREF_RE = /^\s*(?:javascript|vbscript|data\s*:\s*text\/html)\s*:/i;
+
+function decodeSvgSource(input: string): string {
+  const trimmed = input.trim();
+  const utf8Match = /^data:image\/svg\+xml;utf8,/i.exec(trimmed);
+  if (utf8Match) {
+    const payload = trimmed.slice(utf8Match[0].length);
+    try { return decodeURIComponent(payload); } catch { return payload; }
+  }
+  const b64Match = /^data:image\/svg\+xml;base64,/i.exec(trimmed);
+  if (b64Match) {
+    const payload = trimmed.slice(b64Match[0].length);
+    try {
+      const bin = atob(payload);
+      const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+      return typeof TextDecoder !== "undefined" ? new TextDecoder().decode(bytes) : bin;
+    } catch {
+      return "";
+    }
+  }
+  return trimmed;
+}
+
+export function sanitizeSvgForDownload(svgInput: string): string {
+  let svg = decodeSvgSource(svgInput);
+  let prev = "";
+  while (svg !== prev) {
+    prev = svg;
+    svg = svg
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
+      .replace(/<script\b[^>]*\/?>/gi, "")
+      .replace(/<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject\s*>/gi, "");
+  }
+  return svg.replace(
+    /<([a-zA-Z][\w:-]*)((?:\s+(?:"[^"]*"|'[^']*'|[^<>"'/]|\/(?!>))*)?)\s*(\/?)>/g,
+    (_full, tag: string, attrs: string, close: string) => {
+      const cleanAttrs = (attrs || "")
+        .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi, "")
+        .replace(
+          /\s+((?:xlink:)?href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi,
+          (match, _name: string, dq?: string, sq?: string, bare?: string) =>
+            UNSAFE_HREF_RE.test(dq ?? sq ?? bare ?? "") ? "" : match,
+        );
+      return `<${tag}${cleanAttrs}${close}>`;
+    },
+  );
 }
 
 export function useIsDarkTheme(): boolean {

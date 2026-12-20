@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, FolderPlus } from "lucide-react";
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, FolderPlus, Image as ImageIcon } from "lucide-react";
 import { themeAwareSvgUrl, useIsDarkTheme } from "../../lib/themedSvg";
 import type { MailAttachment } from "../../types";
 import { AnimatedTabPanel } from "../shared/AnimatedTabPanel";
 import { ModalShell } from "../shared/ModalShell";
+import { renderInline } from "../Resources/markdownHelpers";
 import { isPdfMastheadLine } from "../Resources/resourceHelpers";
 import { MAIL_SAVED_PILL_CLASS } from "./MailSuggestedEventCard";
 
@@ -14,9 +15,7 @@ function renderPreviewBlocks(text: string, isPdf = false): ReactNode[] {
     if (bullets.length === 0) return;
     blocks.push(
       <ul key={key} className="list-disc space-y-1 pl-5 text-[14.5px] text-[var(--fg)]/90">
-        {bullets.map((item, i) => (
-          <li key={i}>{item}</li>
-        ))}
+        {bullets.map((item, i) => <li key={i}>{renderInline(item, `${key}-${i}`)}</li>)}
       </ul>,
     );
     bullets = [];
@@ -46,13 +45,13 @@ function renderPreviewBlocks(text: string, isPdf = false): ReactNode[] {
     } else if (trimmed.startsWith("#")) {
       blocks.push(
         <h3 key={`h-${idx}`} className="font-display text-[17px] font-semibold tracking-[-0.015em] text-[var(--fg)]">
-          {trimmed.replace(/^#+\s*/, "")}
+          {renderInline(trimmed.replace(/^#+\s*/, ""), `h-${idx}`)}
         </h3>,
       );
     } else {
       blocks.push(
         <p key={`p-${idx}`} className="text-[14.5px] text-[var(--fg)]/90">
-          {trimmed}
+          {renderInline(trimmed, `p-${idx}`)}
         </p>,
       );
     }
@@ -90,6 +89,7 @@ export function MailAttachmentPreviewModal({
 
   const [slideIndex, setSlideIndex] = useState(0);
   const [slideDir, setSlideDir] = useState(0);
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const isDark = useIsDarkTheme();
 
   useEffect(() => {
@@ -173,23 +173,27 @@ export function MailAttachmentPreviewModal({
     >
       {displayAtt && (
         <div className="space-y-4">
-          <p className="tabular-nums text-[12px] text-[var(--muted)]">
-            {KIND_LABELS[displayAtt.resourceKind]} · {displayAtt.sizeLabel}
-          </p>
+          <p className="tabular-nums text-[12px] text-[var(--muted)]">{KIND_LABELS[displayAtt.resourceKind]} · {displayAtt.sizeLabel}</p>
 
           {displayAtt.resourceKind === "image" && displayAtt.imageDataUrl ? (
             <div className="space-y-3">
               <div className="flex items-center justify-center rounded-[14px] bg-[var(--surface-alt)] p-4">
-                <img
-                  src={themeAwareSvgUrl(displayAtt.imageDataUrl, isDark)}
-                  alt={displayAtt.filename}
-                  className="max-h-[420px] max-w-full rounded-lg object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
-                />
+                {failedImageUrl !== displayAtt.imageDataUrl ? (
+                  <img
+                    src={themeAwareSvgUrl(displayAtt.imageDataUrl, isDark)}
+                    alt={displayAtt.filename}
+                    onError={() => setFailedImageUrl(displayAtt.imageDataUrl ?? null)}
+                    className="max-h-[420px] max-w-full rounded-lg object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
+                  />
+                ) : (
+                  <div className="flex h-48 w-full flex-col items-center justify-center gap-2 rounded-lg bg-[var(--surface-alt)] text-[14px] text-[var(--muted)]">
+                    <ImageIcon className="h-6 w-6 text-[var(--muted)]/80" strokeWidth={1.65} />
+                    <span>Could not load image preview.</span>
+                  </div>
+                )}
               </div>
               {displayAtt.previewText && (
-                <p className="text-[13.5px] leading-relaxed text-[var(--muted)]">
-                  {displayAtt.previewText}
-                </p>
+                <p className="text-[13.5px] leading-relaxed text-[var(--muted)]">{displayAtt.previewText}</p>
               )}
             </div>
           ) : displayAtt.resourceKind === "spreadsheet" && displayAtt.sheet ? (
@@ -197,10 +201,8 @@ export function MailAttachmentPreviewModal({
               <table className="w-full border-collapse text-left text-[13px] tabular-nums">
                 <thead>
                   <tr className="border-b border-[var(--line)] bg-[var(--surface-alt)] text-[var(--muted)]">
-                    {displayAtt.sheet.columns.map((col) => (
-                      <th key={col} className="whitespace-nowrap px-3.5 py-2 font-medium">
-                        {col}
-                      </th>
+                    {displayAtt.sheet.columns.map((col, cIdx) => (
+                      <th key={`${cIdx}-${col}`} className="whitespace-nowrap px-3.5 py-2 font-medium">{col}</th>
                     ))}
                   </tr>
                 </thead>
@@ -208,9 +210,7 @@ export function MailAttachmentPreviewModal({
                   {displayAtt.sheet.rows.map((row, rIdx) => (
                     <tr key={rIdx} className="hover:bg-[var(--surface)]/60">
                       {displayAtt.sheet?.columns.map((col, cIdx) => (
-                        <td key={`${rIdx}-${col}`} className="whitespace-nowrap px-3.5 py-2">
-                          {row[cIdx] ?? ""}
-                        </td>
+                        <td key={`${rIdx}-${cIdx}-${col}`} className="whitespace-nowrap px-3.5 py-2">{row[cIdx] ?? ""}</td>
                       ))}
                     </tr>
                   ))}

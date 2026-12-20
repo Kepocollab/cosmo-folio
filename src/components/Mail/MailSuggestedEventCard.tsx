@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { ArrowUpRight, Calendar, CalendarPlus, Check, MapPin } from "lucide-react";
-import type { CalendarEvent, MailMessage } from "../../types";
-import { formatEventDateLabel } from "./mailHelpers";
+import type { CalendarEvent, MailMessage, MailSuggestedEvent } from "../../types";
+import { formatEventDateLabel, resolveMailSuggestedEvent } from "./mailHelpers";
 
 /** Shared saved-bridge pill styling across Mail suggested events, gallery cards, and preview modal. */
 export const MAIL_SAVED_PILL_CLASS =
@@ -9,6 +9,7 @@ export const MAIL_SAVED_PILL_CLASS =
 
 export interface MailSuggestedEventCardProps {
   message: MailMessage;
+  suggestedEvent?: MailSuggestedEvent | null;
   scheduledEvent?: CalendarEvent;
   onAddToCalendar: (mail: MailMessage) => void;
   onJumpToCalendar?: (dateIso: string, eventId?: string) => void;
@@ -16,12 +17,14 @@ export interface MailSuggestedEventCardProps {
 
 export const MailSuggestedEventCard = memo(function MailSuggestedEventCard({
   message,
+  suggestedEvent,
   scheduledEvent,
   onAddToCalendar,
   onJumpToCalendar,
 }: MailSuggestedEventCardProps) {
-  const suggested = message.suggestedEvent;
-  const display = scheduledEvent ?? suggested;
+  const display =
+    scheduledEvent ??
+    (suggestedEvent !== undefined ? suggestedEvent : resolveMailSuggestedEvent(message));
   if (!display) return null;
 
   return (

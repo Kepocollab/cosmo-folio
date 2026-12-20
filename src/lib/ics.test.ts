@@ -273,4 +273,25 @@ describe("ics export and parse", () => {
     expect(exported).toContain("DTSTART:20260512T140000\r\nDTEND:20260512T150000");
     expect(exported).toContain("DTSTART;VALUE=DATE:20260512\r\nDTEND;VALUE=DATE:20260513");
   });
+
+  it("parses RFC 5545 DURATION and preserves STATUS:COMPLETED round-trip", () => {
+    const doneIcs = exportEventsToIcs([{ id: "d1", title: "Done", date: "2026-05-12", category: "course", color: "blue", status: "done" }]);
+    expect(doneIcs).toContain("STATUS:COMPLETED");
+    expect(parseIcsToEvents(doneIcs)[0].status).toBe("done");
+    const durIcs = [
+      "BEGIN:VCALENDAR", "VERSION:2.0",
+      "BEGIN:VEVENT", "UID:dur-timed", "DTSTART:20260512T093000", "DURATION:PT1H30M", "SUMMARY:Lab", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:dur-night", "DTSTART:20260512T233000", "DURATION:PT1H", "SUMMARY:Watch", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:dur-allday", "DTSTART;VALUE=DATE:20260601", "DURATION:P3D", "SUMMARY:Retreat", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:dur-bad", "DTSTART:20260512T100000", "DURATION:-PT1H", "SUMMARY:Neg", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:dur-empty", "DTSTART:20260512T100000", "DURATION:PT", "SUMMARY:Empty", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:dur-huge", "DTSTART:20260512T100000", "DURATION:P999999999W", "SUMMARY:Huge", "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+    const parsed = parseIcsToEvents(durIcs);
+    expect(parsed[0]).toMatchObject({ id: "dur-timed", startTime: "09:30", endTime: "11:00" });
+    expect(parsed[1]).toMatchObject({ id: "dur-night", date: "2026-05-12", startTime: "23:30", endDate: "2026-05-13", endTime: "00:30" });
+    expect(parsed[2]).toMatchObject({ id: "dur-allday", date: "2026-06-01", endDate: "2026-06-03" });
+    expect([parsed[3].endTime, parsed[4].endTime, parsed[5].endTime]).toEqual([undefined, undefined, undefined]);
+  });
 });

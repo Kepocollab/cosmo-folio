@@ -83,17 +83,17 @@ Transparently disclosing AI assistance per **Cosmo Hacks 2026** rules: AI coding
 
 ## Workshop Bonus & Timezone Replay Summary
 
-> Per **Cosmo Hacks 2026** rules, each validated workshop adds **+3 team points** (not per person). If a timezone prevented live attendance, explain that constraint in the Devpost form, watch the official replay, and summarize key takeaways below before submitting.
+> Per **Cosmo Hacks 2026** rules, each validated workshop adds **+3 team points** (not per person). If a timezone prevented live attendance, explain that constraint in the Devpost form, watch the official replay, and summarize key takeaways below. **Replace every `[...]` placeholder below — fill before submitting.**
 
-- **Timezone constraint (edit before submitting):** `[State team timezone vs. live workshop schedule, or note live attendance.]`
-- **Workshop 1 — Replay / Attendance Summary:** `[Workshop title] — [2–3 concrete takeaways and how they shaped CosmoFolio, e.g. scope, UX clarity, or testing.]`
-- **Workshop 2 — Replay / Attendance Summary:** `[Optional: Workshop title] — [2–3 concrete takeaways.]`
+- **Timezone constraint *(fill before submitting)*:** `[State team timezone vs. live workshop schedule, or note live attendance.]`
+- **Workshop 1 — Replay / Attendance Summary *(fill before submitting)*:** `[Workshop title] — [2–3 concrete takeaways and how they shaped CosmoFolio, e.g. scope, UX clarity, or testing.]`
+- **Workshop 2 — Replay / Attendance Summary *(fill before submitting)*:** `[Optional: Workshop title] — [2–3 concrete takeaways.]`
 
 ## Submission Eligibility Checklist
 
-- **Created during Cosmo Hacks 2026:** `[Confirm commit window matches hackathon dates.]`
+- **Created during Cosmo Hacks 2026 *(fill before submitting)*:** `[Confirm commit window matches official hackathon start/end dates.]`
 - **Public GitHub repository:** https://github.com/Kepocollab/cosmo-folio
-- **Demo video length:** **2–3 minutes** (script below targets **2:30**).
+- **Demo video length:** **2–3 minutes** (script below targets **2:30**) — `[Insert final uploaded demo video URL — fill before submitting.]`
 - **AI tool disclosure:** Included above and in `README.md`.
 - **Tie-breaker order (official rubric):** Impact & Theme Fit → Functionality → Technical Implementation.
 
@@ -111,8 +111,8 @@ Transparently disclosing AI assistance per **Cosmo Hacks 2026** rules: AI coding
 
 | Time | Scene | Action on Screen | Voiceover / Caption Focus |
 | :--- | :--- | :--- | :--- |
-| **0:00–0:15** | Cold open on the real problem | Open directly in Folio's live **Mail** view on *"CS 201 Midterm Scope & Extra Office Hours"* (a course email containing both an extra office-hours slot before the midterm and `CS201-Midterm-Guide.pdf`). | **Explicit division statement:** *"We are competing in the College / University Division."* Frame the problem in one sentence: a single course email scatters exam prep dates and PDFs across disconnected tabs. |
-| **0:15–0:45** | Step 1 — Add date to Calendar | Point out the suggested event card (`Prof. Brooks Extra Office Hours` — tomorrow, 13:00–14:00, North Hall 318). Click **Add to Calendar** to open the pre-filled event modal, click **Create**, and hold on **Mail** as the card flips live to **In Calendar · View**. | *"One click turns the email into a scheduled slot—without leaving the message."* Show `sourceMailId` keeps the banner synced. |
+| **0:00–0:15** | Cold open on the real problem | Open directly in Folio's live **Mail** view on *"CS 201 Midterm Scope & Extra Office Hours"* (wait for the inbox list stagger to settle at `0:00` before starting action). The message contains both an extra office-hours slot before the midterm and `CS201-Midterm-Guide.pdf`. | **Explicit division statement:** *"We are competing in the College / University Division."* Frame the problem in one sentence: a single course email scatters exam prep dates and PDFs across disconnected tabs. |
+| **0:15–0:45** | Step 1 — Add date to Calendar | Point out the suggested event card (`Prof. Brooks Extra Office Hours` — tomorrow, 13:00–14:00, North Hall 318). Click **Add to Calendar** on the suggested event card to open the pre-filled event modal, click **Create**, and hold on **Mail** as the card flips live to **In Calendar · View**. | *"One click turns the email into a scheduled slot—without leaving the message."* Show `sourceMailId` keeps the banner synced. |
 | **0:45–1:12** | Step 2 — Save PDF to Resources | Scroll slightly to `CS201-Midterm-Guide.pdf` inside the same email. Optionally flash **Preview** briefly, then click **Save to Resources** and hold on the green **Saved · Open** pill. | *"Same email, one click to archive the midterm PDF into course resources."* |
 | **1:12–1:48** | Step 3 — Open BOTH to prove it worked | Click **In Calendar · View** on the email card → `Event details` opens automatically showing **both** `CS201 Midterm Guide` and the source email link. Click **`CS201 Midterm Guide`** right from Event details → the PDF reader opens showing the `CS 201 MIDTERM SCOPE` masthead with **both** the source email chip and the linked event chip in the header. Click the email chip once to land back on the original message. | *"Open either one and the whole thread stays connected—schedule, study guide, and source email."* |
 | **1:48–2:08** | Reliability & Dark mode | Toggle Light → Dark mode once to prove readability (`85 / 12 / 3` obsidian theme), then press **`⌘R`** to reload the browser completely. Re-open `CS201 Midterm Guide` and briefly check Calendar to prove both items and their bidirectional links survived reload from `localStorage`. | *"Zero backend, zero login—everything stays linked right in your browser."* |

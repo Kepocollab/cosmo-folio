@@ -1,4 +1,12 @@
-import type { MailAccount, MailAttachment, MailFilter, MailMessage, ResourceItem } from "../../types";
+import type {
+  MailAccount,
+  MailAttachment,
+  MailFilter,
+  MailMessage,
+  MailSuggestedEvent,
+  ResourceItem,
+} from "../../types";
+import { parseMailEventDraft } from "../../store/mailDraftParser";
 import { attachmentResourceTitle, matchesSavedMailAttachment } from "../../store/workspaceLinks";
 
 export interface FilterMailOptions {
@@ -158,6 +166,24 @@ export function isMailEventLikely(mail: MailMessage): boolean {
     ISO_DATE_RE.test(text) ||
     MONTH_DAY_RE.test(text)
   );
+}
+
+/** Return the mail's explicit suggested event, or derive one live via NLP when dates/times appear. */
+export function resolveMailSuggestedEvent(mail: MailMessage): MailSuggestedEvent | null {
+  if (mail.suggestedEvent) return mail.suggestedEvent;
+  if (!isMailEventLikely(mail)) return null;
+  const draft = parseMailEventDraft(mail, [], "mail-suggested-preview");
+  const title = draft.title.trim();
+  if (!title) return null;
+  const location = draft.location?.trim() || undefined;
+  return {
+    title,
+    date: draft.date,
+    startTime: draft.startTime,
+    endTime: draft.endTime,
+    location,
+    category: draft.category,
+  };
 }
 
 export { attachmentResourceTitle };

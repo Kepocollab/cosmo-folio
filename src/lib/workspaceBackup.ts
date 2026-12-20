@@ -1,5 +1,5 @@
 import type { ResourceItem, ResourceKind, SpreadsheetData, WorkspaceState } from "../types";
-import { safeImageDataUrl } from "./themedSvg";
+import { safeImageDataUrl, sanitizeSvgForDownload } from "./themedSvg";
 
 export interface WorkspaceBackupEnvelope {
   app: "Folio";
@@ -11,8 +11,10 @@ const VALID_KINDS = new Set<ResourceKind>(["note", "pdf", "slides", "spreadsheet
 const VALID_CATS = new Set(["course", "exam", "deadline", "club", "community", "personal"]);
 const VALID_COLORS = new Set(["blue", "green", "amber", "red", "violet", "ink"]);
 const VALID_STATUSES = new Set(["confirmed", "provisional", "done"]);
+const TIME_HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const isObj = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 const isStr = (v: unknown): v is string => typeof v === "string";
+const isValidOptionalTime = (v: unknown): boolean => v === undefined || (isStr(v) && TIME_HHMM_RE.test(v));
 
 function isValidIsoDate(v: unknown): v is string {
   if (!isStr(v)) return false;
@@ -52,11 +54,7 @@ function isValidSheet(v: unknown): boolean {
 function isValidSuggestedEvent(v: unknown): boolean {
   if (!isObj(v) || !isStr(v.title) || !isValidIsoDate(v.date)) return false;
   if (!isStr(v.category) || !VALID_CATS.has(v.category)) return false;
-  return (
-    (v.startTime === undefined || isStr(v.startTime)) &&
-    (v.endTime === undefined || isStr(v.endTime)) &&
-    (v.location === undefined || isStr(v.location))
-  );
+  return isValidOptionalTime(v.startTime) && isValidOptionalTime(v.endTime) && (v.location === undefined || isStr(v.location));
 }
 
 function isValidResource(v: unknown): boolean {
@@ -78,11 +76,12 @@ function isValidResource(v: unknown): boolean {
 
 function isValidEvent(v: unknown): boolean {
   if (!isObj(v) || !isStr(v.id) || !isStr(v.title) || !isValidIsoDate(v.date)) return false;
-  if (v.endDate !== undefined && !isValidIsoDate(v.endDate)) return false;
+  if (v.endDate !== undefined && (!isValidIsoDate(v.endDate) || v.endDate < v.date)) return false;
   if (!isStr(v.category) || !VALID_CATS.has(v.category)) return false;
   if (!isStr(v.color) || !VALID_COLORS.has(v.color)) return false;
   if (!isStr(v.status) || !VALID_STATUSES.has(v.status)) return false;
-  for (const key of ["startTime", "endTime", "location", "notes", "linkedResourceId", "sourceMailId"] as const) {
+  if (!isValidOptionalTime(v.startTime) || !isValidOptionalTime(v.endTime)) return false;
+  for (const key of ["location", "notes", "linkedResourceId", "sourceMailId"] as const) {
     if (v[key] !== undefined && !isStr(v[key])) return false;
   }
   return true;
@@ -223,20 +222,18 @@ export function downloadResourceFile(resource: ResourceItem): void {
   if (resource.kind === "image" && resource.imageDataUrl) {
     const safeUrl = safeImageDataUrl(resource.imageDataUrl);
     if (!safeUrl) return;
-    const svgPrefix = "data:image/svg+xml;utf8,";
-    if (safeUrl.startsWith(svgPrefix)) {
-      try {
-        const svgText = decodeURIComponent(safeUrl.slice(svgPrefix.length));
-        downloadBlobFile(`${base}.svg`, svgText, "image/svg+xml;charset=utf-8");
-      } catch {
-        downloadBlobFile(`${base}.svg`, safeUrl.slice(svgPrefix.length), "image/svg+xml;charset=utf-8");
-      }
+    if (/^data:image\/svg\+xml;/i.test(safeUrl)) {
+      downloadBlobFile(`${base}.svg`, sanitizeSvgForDownload(safeUrl), "image/svg+xml;charset=utf-8");
       return;
     }
+    if (typeof document === "undefined") return;
     const anchor = document.createElement("a");
     anchor.href = safeUrl;
     anchor.download = `${base}.${resolveImageExtension(safeUrl, resource.mimeType)}`;
+    anchor.style.display = "none";
+    document.body.appendChild(anchor);
     anchor.click();
+    anchor.remove();
     return;
   }
   if (resource.kind === "note") {

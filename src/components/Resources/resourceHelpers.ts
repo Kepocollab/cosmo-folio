@@ -1,3 +1,4 @@
+import { safeImageDataUrl } from "../../lib/themedSvg";
 import type {
   ResourceItem,
   ResourceKind,
@@ -41,7 +42,9 @@ const KIND_LABELS: Record<ResourceKind, string> = {
 
 const TEXT_IMPORT_EXT = /\.(?:md|markdown|txt|csv|svg)$/i;
 const IMAGE_IMPORT_EXT = /\.(?:png|jpe?g|webp|gif)$/i;
+const SUPPORTED_RASTER_MIME = /^image\/(?:png|jpeg|jpg|webp|gif)$/;
 export const MAX_RESOURCE_IMPORT_BYTES = 2 * 1024 * 1024;
+export const MAX_RASTER_IMPORT_BYTES = 1_000_000;
 
 export function classifySection(item: ResourceItem): Exclude<ResourceSectionId, "all"> {
   return KIND_TO_SECTION[item.kind];
@@ -161,47 +164,54 @@ export function formatResourceShortDate(iso: string): string {
   return Number.isNaN(ms) ? "—" : new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-function parseCsvLine(line: string): string[] {
-  const cells: string[] = [];
+export function parseCsvText(raw: string): SpreadsheetData {
+  const src = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  const records: string[][] = [];
+  let row: string[] = [];
   let cur = "";
   let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
+  const pushRow = () => {
+    row.push(cur.trim());
+    if (row.some((cell) => cell !== "")) records.push(row);
+    row = [];
+    cur = "";
+  };
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i];
     if (inQuotes) {
-      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i += 1; }
+      if (ch === '"' && src[i + 1] === '"') { cur += '"'; i += 1; }
       else if (ch === '"') inQuotes = false;
       else cur += ch;
     } else if (ch === '"') {
+      if (cur.trim() === "") cur = "";
       inQuotes = true;
-    } else if (ch === ",") {
-      cells.push(cur.trim());
-      cur = "";
-    } else {
-      cur += ch;
-    }
+    } else if (ch === ",") { row.push(cur.trim()); cur = ""; }
+    else if (ch === "\n") pushRow();
+    else cur += ch;
   }
-  cells.push(cur.trim());
-  return cells;
-}
-
-function parseCsvText(raw: string): SpreadsheetData {
-  const lines = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n").map((l) => l.trim()).filter(Boolean);
-  if (lines.length === 0) return { columns: ["Column 1"], rows: [] };
-  const parsed = lines.map(parseCsvLine);
-  const maxCols = Math.max(1, ...parsed.map((r) => r.length));
-  const columns = Array.from({ length: maxCols }, (_, i) => parsed[0][i] || `Column ${i + 1}`);
-  const rows = parsed.slice(1).map((r) => Array.from({ length: maxCols }, (_, i) => r[i] ?? ""));
+  if (cur.length > 0 || row.length > 0) pushRow();
+  if (records.length === 0) return { columns: ["Column 1"], rows: [] };
+  const maxCols = Math.max(1, ...records.map((r) => r.length));
+  const columns = Array.from({ length: maxCols }, (_, i) => records[0][i] || `Column ${i + 1}`);
+  const rows = records.slice(1).map((r) => Array.from({ length: maxCols }, (_, i) => r[i] ?? ""));
   return { columns, rows };
 }
 
-function extractNoteExcerpt(text: string, fallbackTitle: string): string {
-  for (const rawLine of text.replace(/\r\n?/g, "\n").split("\n")) {
+const trimExcerpt = (text: string): string => (text.length > 140 ? `${text.slice(0, 137).trimEnd()}…` : text);
+
+export function computeExcerpt(content: string, fallback = ""): string {
+  let heading = "";
+  for (const rawLine of content.replace(/\r\n?/g, "\n").split("\n")) {
     const t = rawLine.trim();
-    if (!t || t.startsWith("#") || /^[-*_]{3,}$/.test(t) || t.startsWith("```")) continue;
-    const clean = stripInlineMarkdown(t.replace(/^(?:[-*+]|\d+\.|>)\s+/, ""));
-    if (clean) return clean.length > 140 ? `${clean.slice(0, 137).trimEnd()}…` : clean;
+    if (!t || /^[-*_]{3,}$/.test(t) || t.startsWith("```")) continue;
+    if (t.startsWith("#")) {
+      if (!heading) heading = stripInlineMarkdown(t.replace(/^#+\s*/, "")).replace(/[`#*]+/g, "").trim();
+      continue;
+    }
+    const clean = stripInlineMarkdown(t.replace(/^(?:[-*+]|\d+\.|>)\s+/, "")).replace(/[`*]+/g, "").trim();
+    if (clean) return trimExcerpt(clean);
   }
-  return fallbackTitle;
+  return heading ? trimExcerpt(heading) : fallback;
 }
 
 export function parseDroppedFileText(
@@ -209,7 +219,7 @@ export function parseDroppedFileText(
   mimeType: string,
   text: string,
   folder = "Imported"
-): Omit<ResourceItem, "id" | "createdAt" | "updatedAt"> {
+): Omit<ResourceItem, "id" | "createdAt" | "updatedAt"> | null {
   const title = cleanFileTitle(name);
   const lowerName = name.trim().toLowerCase();
   const lowerMime = mimeType.trim().toLowerCase();
@@ -230,9 +240,10 @@ export function parseDroppedFileText(
 
   if (lowerName.endsWith(".svg") || lowerMime.includes("svg")) {
     const svgText = text.trim();
-    const imageDataUrl = svgText.startsWith("data:image/svg+xml")
-      ? svgText
-      : `data:image/svg+xml;utf8,${encodeURIComponent(svgText)}`;
+    if (!svgText) return null;
+    const candidateUrl = /^data:/i.test(svgText) ? svgText : `data:image/svg+xml;utf8,${encodeURIComponent(svgText)}`;
+    const imageDataUrl = safeImageDataUrl(candidateUrl);
+    if (!imageDataUrl) return null;
     return {
       title, kind: "image", folder: targetFolder, tags: ["imported", "svg"], isFavorite: false,
       excerpt: "Imported SVG diagram.", content: svgText, imageDataUrl, fileSizeLabel,
@@ -244,7 +255,7 @@ export function parseDroppedFileText(
   const isMd = lowerName.endsWith(".md") || lowerName.endsWith(".markdown") || lowerMime.includes("markdown");
   return {
     title, kind: "note", folder: targetFolder, tags: isMd ? ["imported", "markdown"] : ["imported"],
-    isFavorite: false, excerpt: extractNoteExcerpt(content, title), content: content || `# ${title}`,
+    isFavorite: false, excerpt: computeExcerpt(content, title), content: content || `# ${title}`,
     fileSizeLabel, mimeType: mimeType || (isMd ? "text/markdown" : "text/plain"),
   };
 }
@@ -253,18 +264,20 @@ export async function readDroppedFileAsResource(
   file: File,
   targetFolder: string
 ): Promise<Omit<ResourceItem, "id" | "createdAt" | "updatedAt"> | null> {
-  if (file.size > MAX_RESOURCE_IMPORT_BYTES) return null;
   const mime = file.type.toLowerCase();
   if (TEXT_IMPORT_EXT.test(file.name) || mime.startsWith("text/") || mime.includes("svg") || mime.includes("csv")) {
+    if (file.size > MAX_RESOURCE_IMPORT_BYTES) return null;
     return parseDroppedFileText(file.name, file.type, await file.text(), targetFolder);
   }
-  if (IMAGE_IMPORT_EXT.test(file.name) || mime.startsWith("image/")) {
-    const imageDataUrl = await new Promise<string>((resolve, reject) => {
+  if (IMAGE_IMPORT_EXT.test(file.name) || SUPPORTED_RASTER_MIME.test(mime)) {
+    if (file.size > MAX_RASTER_IMPORT_BYTES) return null;
+    const rawUrl = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
       reader.onerror = () => reject(new Error("Image read failed"));
       reader.readAsDataURL(file);
     });
+    const imageDataUrl = safeImageDataUrl(rawUrl);
     if (!imageDataUrl) return null;
     return {
       title: cleanFileTitle(file.name), kind: "image", folder: targetFolder, tags: ["imported", "image"],

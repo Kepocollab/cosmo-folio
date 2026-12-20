@@ -137,6 +137,27 @@ export function exportEventsToIcs(events: CalendarEvent[]): string {
 
 interface ParsedDt { date: string; time?: string; isAllDay: boolean; }
 
+function parseIcsDurationSeconds(raw: string): number | null {
+  const m = /^\+?P(?:(\d+)W|(?:(\d+)D)?(?:T(?=\d)(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?)$/i.exec(raw.trim());
+  if (!m) return null;
+  const [, w, d, h, mi, s] = m;
+  if (!w && !d && !h && !mi && !s) return null;
+  const total = Number(w ?? 0) * 604800 + Number(d ?? 0) * 86400 + Number(h ?? 0) * 3600 + Number(mi ?? 0) * 60 + Number(s ?? 0);
+  return Number.isSafeInteger(total) && total > 0 ? total : null;
+}
+
+function addDurationToTimed(start: ParsedDt, durationSec: number): ParsedDt | null {
+  const base = parseIsoDate(start.date);
+  const tm = start.time ? /^(\d{2}):(\d{2})$/.exec(start.time) : null;
+  if (!base || !tm) return null;
+  const days = Math.floor(durationSec / 86400);
+  const rem = durationSec % 86400;
+  base.setDate(base.getDate() + days);
+  base.setHours(Number(tm[1]) + Math.floor(rem / 3600), Number(tm[2]) + Math.floor((rem % 3600) / 60), rem % 60, 0);
+  if (Number.isNaN(base.getTime()) || base.getFullYear() > 9999) return null;
+  return { date: formatIsoFromDate(base), time: `${pad2(base.getHours())}:${pad2(base.getMinutes())}`, isAllDay: false };
+}
+
 function parseIcsDateValue(rawValue: string, params: string): ParsedDt | null {
   const value = rawValue.trim();
   if (/^\d{8}$/.test(value) || (/VALUE=DATE\b/i.test(params) && /^\d{8}/.test(value))) {
@@ -208,7 +229,12 @@ export function parseIcsToEvents(icsText: string): CalendarEvent[] {
         if (rawStatus === "CANCELLED") {
           inEvent = false; subDepth = 0; fields = {}; continue;
         }
-        const end = fields.DTEND ? parseIcsDateValue(fields.DTEND.value, fields.DTEND.params) : null;
+        const durSec = !fields.DTEND && fields.DURATION ? parseIcsDurationSeconds(fields.DURATION.value) : null;
+        const end = fields.DTEND
+          ? parseIcsDateValue(fields.DTEND.value, fields.DTEND.params)
+          : !start.isAllDay && durSec !== null
+            ? addDurationToTimed(start, durSec)
+            : null;
         const category = mapCategory(fields.CATEGORIES?.value);
         const status: CalendarEvent["status"] =
           rawStatus === "TENTATIVE" ? "provisional" : rawStatus === "COMPLETED" ? "done" : "confirmed";
@@ -221,7 +247,12 @@ export function parseIcsToEvents(icsText: string): CalendarEvent[] {
           status,
         };
         if (start.isAllDay) {
-          const inclusiveEnd = end?.isAllDay ? addDays(end.date, -1) : null;
+          const daySpan = durSec !== null ? Math.floor(durSec / 86400) : 0;
+          const inclusiveEnd = end?.isAllDay
+            ? addDays(end.date, -1)
+            : daySpan >= 2 && daySpan <= 365000
+              ? addDays(start.date, daySpan - 1)
+              : null;
           if (inclusiveEnd && inclusiveEnd > start.date) event.endDate = inclusiveEnd;
         } else {
           event.startTime = start.time;

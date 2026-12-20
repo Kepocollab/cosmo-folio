@@ -45,6 +45,18 @@ export function App() {
     if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
   }, []);
 
+  useEffect(() => {
+    const onStorageError = (event: Event) => {
+      const detail =
+        event instanceof CustomEvent && typeof event.detail === "string" && event.detail.trim()
+          ? event.detail.trim()
+          : "Could not save changes locally.";
+      showToast(detail, { tone: "danger" });
+    };
+    window.addEventListener("folio:storage-error", onStorageError);
+    return () => window.removeEventListener("folio:storage-error", onStorageError);
+  }, [showToast]);
+
   const handleNavigateTab = useCallback((next: MainTab) => {
     const prev = activeTabRef.current;
     if (prev === next) return;

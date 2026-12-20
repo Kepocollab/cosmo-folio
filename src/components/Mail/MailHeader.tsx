@@ -67,6 +67,13 @@ export const MailHeader = memo(function MailHeader({
             </span>
           )}
         </button>
+
+        <span
+          title="Sample inbox stored locally in your browser — no external email is sent."
+          className="hidden select-none whitespace-nowrap pl-1 text-[11.5px] text-[var(--muted)] sm:inline"
+        >
+          Local demo
+        </span>
       </div>
 
       <AnimatedBanner

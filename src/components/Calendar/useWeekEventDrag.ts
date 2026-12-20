@@ -102,18 +102,39 @@ export function useWeekEventDrag({
 
       const maxEndHour = 24;
       const colTop = colEl.getBoundingClientRect().top;
+      let next: WeekDragState;
       if (mode === "resize") {
         const rawMin = snapQuarterMinutes(me.clientY, colTop, startHour, maxEndHour, true);
         const nextEnd = Math.max(oldStart + 15, Math.min(maxEndHour * 60, rawMin));
-        latest = { mode, ev, iso, startMin: oldStart, durMin: nextEnd - oldStart };
+        next = { mode, ev, iso, startMin: oldStart, durMin: nextEnd - oldStart };
       } else {
         const pointerMin = startHour * 60 + ((me.clientY - colTop) / ROW_HEIGHT) * 60 - grabOffsetMin;
         const snappedStart = Math.round(pointerMin / 15) * 15;
         const maxStart = Math.max(startHour * 60, Math.floor((maxEndHour * 60 - baseDur) / 15) * 15);
         const startMin = Math.min(Math.max(startHour * 60, snappedStart), maxStart);
-        latest = { mode, ev, iso, startMin, durMin: baseDur };
+        next = { mode, ev, iso, startMin, durMin: baseDur };
       }
-      setDragState(latest);
+      if (
+        latest &&
+        latest.mode === next.mode &&
+        latest.ev.id === next.ev.id &&
+        latest.iso === next.iso &&
+        latest.startMin === next.startMin &&
+        latest.durMin === next.durMin
+      ) {
+        return;
+      }
+      latest = next;
+      setDragState((prev) =>
+        prev &&
+        prev.mode === next.mode &&
+        prev.ev.id === next.ev.id &&
+        prev.iso === next.iso &&
+        prev.startMin === next.startMin &&
+        prev.durMin === next.durMin
+          ? prev
+          : next,
+      );
     };
 
     const cleanup = () => {

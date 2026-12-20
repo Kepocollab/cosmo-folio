@@ -1,3 +1,4 @@
+import { computeExcerpt } from "../components/Resources/resourceHelpers";
 import { SEED_CALENDAR_PREFS, SEED_EVENTS } from "../data/seedCalendar";
 import { SEED_MAIL_ACCOUNTS, SEED_MESSAGES } from "../data/seedMail";
 import { SEED_RESOURCES } from "../data/seedResources";
@@ -8,13 +9,8 @@ import type {
 } from "../types";
 import { parseMailEventDraft } from "./mailDraftParser";
 import {
-  restoreEventLinks,
-  restoreResourceLinks,
-  saveMailAttachmentIntoState,
-  syncResourceEventLinks,
-  syncResourceEventLinksBatch,
-  unlinkEventFromResources,
-  unlinkResourceFromEvents,
+  restoreEventLinks, restoreResourceLinks, saveMailAttachmentIntoState,
+  syncResourceEventLinks, syncResourceEventLinksBatch, unlinkEventFromResources, unlinkResourceFromEvents,
 } from "./workspaceLinks";
 
 export const WORKSPACE_STORAGE_KEY = "cosmo-folio.workspace.v1";
@@ -31,10 +27,8 @@ const getSafeStorage = (): Storage | null => {
 };
 const cloneSeedState = (): WorkspaceState => ({
   version: WORKSPACE_VERSION,
-  resources: structuredClone(SEED_RESOURCES),
-  events: structuredClone(SEED_EVENTS),
-  mailAccounts: structuredClone(SEED_MAIL_ACCOUNTS),
-  messages: structuredClone(SEED_MESSAGES),
+  resources: structuredClone(SEED_RESOURCES), events: structuredClone(SEED_EVENTS),
+  mailAccounts: structuredClone(SEED_MAIL_ACCOUNTS), messages: structuredClone(SEED_MESSAGES),
   calendarPrefs: structuredClone(SEED_CALENDAR_PREFS),
 });
 function loadState(): WorkspaceState {
@@ -48,23 +42,27 @@ function loadState(): WorkspaceState {
 }
 function commit(next: WorkspaceState): void {
   memoryState = next;
-  try { getSafeStorage()?.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore quota or serialization errors */ }
+  try {
+    getSafeStorage()?.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+      window.dispatchEvent(new CustomEvent("folio:storage-error", { detail: "Could not save changes locally (browser storage full)." }));
+    }
+  }
   for (const listener of listeners) listener();
 }
 function handleCrossTabStorage(event: StorageEvent): void {
   const storage = getSafeStorage();
-  if (event.storageArea && storage && event.storageArea !== storage) return;
-  if (event.key !== WORKSPACE_STORAGE_KEY) return;
-  if (!event.newValue) {
+  if (storage && event.storageArea !== storage) return;
+  if (event.key !== null && event.key !== WORKSPACE_STORAGE_KEY) return;
+  if (event.key === null || !event.newValue) {
     memoryState = cloneSeedState();
   } else {
     try {
       const parsed: unknown = JSON.parse(event.newValue);
       if (!isValidWorkspaceState(parsed)) return;
       memoryState = parsed;
-    } catch {
-      return;
-    }
+    } catch { return; }
   }
   for (const listener of listeners) listener();
 }
@@ -84,8 +82,15 @@ export const subscribe = (listener: Listener): (() => void) => {
   };
 };
 
-const mapById = <T extends { id: string }>(items: T[], id: string, fn: (x: T) => T): T[] =>
-  items.map((entry) => (entry.id === id ? fn(entry) : entry));
+function mapById<T extends { id: string }>(items: T[], id: string, fn: (x: T) => T): T[] {
+  let changed = false;
+  const next = items.map((entry) => {
+    if (entry.id !== id) return entry;
+    changed = true;
+    return fn(entry);
+  });
+  return changed ? next : items;
+}
 
 function insertAt<T extends { id: string }>(items: T[], item: T, index?: number): T[] {
   if (items.some((entry) => entry.id === item.id)) return items;
@@ -128,13 +133,19 @@ export function updateResource(id: string, patch: Partial<Omit<ResourceItem, "id
   const s = getState();
   const target = s.resources.find((r) => r.id === id);
   if (!target) return null;
-  const updated: ResourceItem = { ...target, ...patch, id: target.id, updatedAt: new Date().toISOString() };
+  const nextKind = patch.kind ?? target.kind;
+  const nextExcerpt =
+    patch.excerpt === undefined && typeof patch.content === "string" && (nextKind === "note" || nextKind === "pdf")
+      ? computeExcerpt(patch.content, (patch.title ?? target.title).trim() || target.excerpt)
+      : patch.excerpt ?? target.excerpt;
+  const updated: ResourceItem = { ...target, ...patch, excerpt: nextExcerpt, id: target.id, updatedAt: new Date().toISOString() };
   commit({ ...s, resources: mapById(s.resources, id, () => updated) });
   return updated;
 }
 export const toggleResourceFavorite = (id: string): void => {
   const s = getState();
-  commit({ ...s, resources: mapById(s.resources, id, (r) => ({ ...r, isFavorite: !r.isFavorite })) });
+  const resources = mapById(s.resources, id, (r) => ({ ...r, isFavorite: !r.isFavorite }));
+  if (resources !== s.resources) commit({ ...s, resources });
 };
 export const restoreResource = (item: ResourceItem, index?: number, extraEventIds?: ReadonlyArray<string>): void => {
   const s = getState();
@@ -159,25 +170,21 @@ export function upsertEventsBatch(incoming: CalendarEvent[]): number {
   commit({ ...s, events: Array.from(map.values()), resources });
   return incoming.length;
 }
-export const moveEventDate = (id: string, nextDate: string): void => {
+const patchEvent = (id: string, fn: (e: CalendarEvent) => CalendarEvent): void => {
   const s = getState();
-  commit({
-    ...s,
-    events: mapById(s.events, id, (e) => {
-      if (!e.endDate) return { ...e, date: nextDate };
-      const delta = diffIsoDays(e.date, nextDate);
-      return { ...e, date: nextDate, endDate: delta !== null ? shiftIsoDate(e.endDate, delta) ?? undefined : undefined };
-    }),
+  const events = mapById(s.events, id, fn);
+  if (events !== s.events) commit({ ...s, events });
+};
+export const moveEventDate = (id: string, nextDate: string): void =>
+  patchEvent(id, (e) => {
+    if (!e.endDate) return { ...e, date: nextDate };
+    const delta = diffIsoDays(e.date, nextDate);
+    return { ...e, date: nextDate, endDate: delta !== null ? shiftIsoDate(e.endDate, delta) ?? undefined : undefined };
   });
-};
-export const moveTimedEvent = (id: string, nextDate: string, startTime: string, endTime: string): void => {
-  const s = getState();
-  commit({ ...s, events: mapById(s.events, id, (e) => ({ ...e, date: nextDate, startTime, endTime, endDate: undefined })) });
-};
-export const toggleEventDone = (id: string): void => {
-  const s = getState();
-  commit({ ...s, events: mapById(s.events, id, (e) => ({ ...e, status: e.status === "done" ? "confirmed" : "done" })) });
-};
+export const moveTimedEvent = (id: string, nextDate: string, startTime: string, endTime: string): void =>
+  patchEvent(id, (e) => ({ ...e, date: nextDate, startTime, endTime, endDate: undefined }));
+export const toggleEventDone = (id: string): void =>
+  patchEvent(id, (e) => ({ ...e, status: e.status === "done" ? "confirmed" : "done" }));
 export const restoreEvent = (event: CalendarEvent, index?: number, extraResourceIds?: ReadonlyArray<string>): void => {
   const s = getState();
   const events = insertAt(s.events, event, index);
@@ -190,7 +197,8 @@ export const updateCalendarPrefs = (patch: Partial<CalendarPrefs>): void => {
 
 const patchMail = (id: string, fn: (m: MailMessage) => MailMessage): void => {
   const s = getState();
-  commit({ ...s, messages: mapById(s.messages, id, fn) });
+  const messages = mapById(s.messages, id, fn);
+  if (messages !== s.messages) commit({ ...s, messages });
 };
 export const toggleMailRead = (id: string, forceUnread?: boolean): void =>
   patchMail(id, (m) => ({ ...m, isUnread: typeof forceUnread === "boolean" ? forceUnread : !m.isUnread }));

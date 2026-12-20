@@ -91,6 +91,10 @@ export function ResourceOverflowEventsMenu({
 
   useLayoutEffect(() => {
     if (!open) return;
+    if (events.length === 0) {
+      closeMenu(false);
+      return;
+    }
     updatePos();
     const onResize = () => updatePos();
     const onScroll = (e: Event) => {
@@ -103,10 +107,14 @@ export function ResourceOverflowEventsMenu({
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll, true);
     };
-  }, [open, updatePos, closeMenu]);
+  }, [open, events.length, updatePos, closeMenu]);
 
   useEffect(() => {
     if (!open) return;
+    if (events.length === 0) {
+      closeMenu(false);
+      return;
+    }
     menuRef.current?.setAttribute("data-floating-overlay", "true");
     const raf = window.requestAnimationFrame(() => {
       menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true });
@@ -160,7 +168,7 @@ export function ResourceOverflowEventsMenu({
       window.removeEventListener("focusin", onFocusIn, true);
       menuRef.current?.removeAttribute("data-floating-overlay");
     };
-  }, [open, closeMenu]);
+  }, [open, events.length, closeMenu]);
 
   if (events.length === 0 || typeof document === "undefined") return null;
 

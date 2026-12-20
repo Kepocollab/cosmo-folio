@@ -1,12 +1,55 @@
 import type { CalendarEvent, CalendarPrefs } from "../types";
 
-export function offsetDateIso(days: number, base: Date = new Date()): string {
-  const target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + days);
-  const year = target.getFullYear();
-  const month = String(target.getMonth() + 1).padStart(2, "0");
-  const day = String(target.getDate()).padStart(2, "0");
+function toIsoLocal(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
+
+function isHolidaySkip(date: Date): boolean {
+  const month = date.getMonth();
+  const day = date.getDate();
+  return (month === 11 && day === 25) || (month === 0 && day === 1);
+}
+
+export function offsetDateIso(days: number, base: Date = new Date()): string {
+  return toIsoLocal(new Date(base.getFullYear(), base.getMonth(), base.getDate() + days));
+}
+
+/** Return the first date >= `minDaysAhead` days from `base` on `targetDay` (0=Sun..6=Sat), skipping Dec 25 and Jan 1. */
+export function nextWeekdayIso(minDaysAhead: number, targetDay: number, base: Date = new Date()): string {
+  const target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + minDaysAhead);
+  const delta = (targetDay - target.getDay() + 7) % 7;
+  target.setDate(target.getDate() + delta);
+  while (isHolidaySkip(target)) {
+    target.setDate(target.getDate() + 7);
+  }
+  return toIsoLocal(target);
+}
+
+/** Return the first Mon–Fri date >= `minDaysAhead` days from `base`, skipping Dec 25 and Jan 1. */
+export function nextBusinessDayIso(minDaysAhead: number, base: Date = new Date()): string {
+  const target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + minDaysAhead);
+  while (target.getDay() === 0 || target.getDay() === 6 || isHolidaySkip(target)) {
+    target.setDate(target.getDate() + 1);
+  }
+  return toIsoLocal(target);
+}
+
+/** Format a local `YYYY-MM-DD` seed date for human-readable copy (e.g. "Mon, Jan 4"). */
+export function formatSeedDate(isoDate: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!m) return isoDate;
+  const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+
+export const SEED_PANTRY_SHIFT_DATE = nextWeekdayIso(2, 6);
+export const SEED_BIKE_CLINIC_DATE = nextWeekdayIso(3, 0);
+export const SEED_MATH210_QUIZ_DATE = nextBusinessDayIso(5);
+export const SEED_ROBOTICS_DEMO_DATE = nextBusinessDayIso(10);
+export const SEED_CS201_MIDTERM_DATE = nextBusinessDayIso(14);
 
 export const SEED_CALENDAR_PREFS: CalendarPrefs = {
   weekStartsOn: 1,
@@ -120,7 +163,7 @@ export const SEED_EVENTS: CalendarEvent[] = [
   {
     id: "evt-hw4-deadline",
     title: "CS 201 Problem Set 4 Due",
-    date: offsetDateIso(3),
+    date: nextBusinessDayIso(3),
     location: "Campus Portal",
     category: "deadline",
     color: "red",
@@ -131,7 +174,7 @@ export const SEED_EVENTS: CalendarEvent[] = [
   {
     id: "evt-food-drive",
     title: "Neighborhood Pantry Shift",
-    date: offsetDateIso(4),
+    date: SEED_PANTRY_SHIFT_DATE,
     startTime: "09:00",
     endTime: "12:30",
     location: "Oakridge Community Hub",
@@ -140,12 +183,12 @@ export const SEED_EVENTS: CalendarEvent[] = [
     status: "confirmed",
     notes: "Packing dry goods crates and updating cold-storage counts.",
     linkedResourceId: "res-aid-checklist",
-    sourceMailId: "mail-aid-inventory",
+    sourceMailId: "mail-aid-briefing",
   },
   {
     id: "evt-math210-quiz",
     title: "MATH 210 Quiz 3",
-    date: offsetDateIso(5),
+    date: SEED_MATH210_QUIZ_DATE,
     startTime: "11:00",
     endTime: "11:50",
     location: "North Hall 102",
@@ -158,7 +201,7 @@ export const SEED_EVENTS: CalendarEvent[] = [
   {
     id: "evt-clinic-shift",
     title: "Eastside Homework Clinic",
-    date: offsetDateIso(6),
+    date: nextBusinessDayIso(6),
     startTime: "15:00",
     endTime: "17:00",
     location: "Eastside Tutoring Center",
@@ -181,7 +224,7 @@ export const SEED_EVENTS: CalendarEvent[] = [
   {
     id: "evt-robotics-demo",
     title: "Rover Demo Night",
-    date: offsetDateIso(11),
+    date: SEED_ROBOTICS_DEMO_DATE,
     startTime: "18:00",
     endTime: "19:30",
     location: "Engineering Atrium",
@@ -195,7 +238,7 @@ export const SEED_EVENTS: CalendarEvent[] = [
   {
     id: "evt-cs201-midterm",
     title: "CS 201 Midterm Exam",
-    date: offsetDateIso(14),
+    date: SEED_CS201_MIDTERM_DATE,
     startTime: "09:00",
     endTime: "11:00",
     location: "Grand Lecture Hall A",

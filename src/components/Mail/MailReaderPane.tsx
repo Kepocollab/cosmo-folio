@@ -1,7 +1,7 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Inbox } from "lucide-react";
 import type { CalendarEvent, MailAccount, MailAttachment, MailMessage, ResourceItem } from "../../types";
-import { formatMailFullDate } from "./mailHelpers";
+import { formatMailFullDate, resolveMailSuggestedEvent } from "./mailHelpers";
 import { MailAttachmentGallery } from "./MailAttachmentGallery";
 import { MailReaderToolbar } from "./MailReaderToolbar";
 import { MailReplyBox } from "./MailReplyBox";
@@ -66,6 +66,11 @@ export const MailReaderPane = memo(function MailReaderPane({
     if (replyTriggerRev > 0 && message) setReplyOpen(true);
   }, [replyTriggerRev, message]);
 
+  const suggested = useMemo(
+    () => (message ? resolveMailSuggestedEvent(message) : null),
+    [message],
+  );
+
   if (!message) {
     return (
       <section
@@ -98,14 +103,21 @@ export const MailReaderPane = memo(function MailReaderPane({
   };
 
   const paragraphs = message.body.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
-  const suggested = message.suggestedEvent;
+  const suggestedTitleKey = suggested?.title.trim().toLowerCase();
   const scheduledEvent =
+    (suggestedTitleKey
+      ? events?.find(
+          (ev) =>
+            ev.sourceMailId === message.id &&
+            ev.title.trim().toLowerCase() === suggestedTitleKey,
+        )
+      : undefined) ??
     events?.find((ev) => ev.sourceMailId === message.id) ??
-    (suggested
+    (suggested && suggestedTitleKey
       ? events?.find(
           (ev) =>
             ev.date === suggested.date &&
-            ev.title.trim().toLowerCase() === suggested.title.trim().toLowerCase(),
+            ev.title.trim().toLowerCase() === suggestedTitleKey,
         )
       : undefined);
   const metaLineItems = [
@@ -181,6 +193,7 @@ export const MailReaderPane = memo(function MailReaderPane({
 
           <MailSuggestedEventCard
             message={message}
+            suggestedEvent={suggested}
             scheduledEvent={scheduledEvent}
             onAddToCalendar={onAddToCalendar}
             onJumpToCalendar={onJumpToCalendar}
