@@ -113,6 +113,8 @@ export function DockMotionShell({
         ref={dockRef}
         data-dock-shell="true"
         data-dock-placement={isDocked ? "docked" : "floating"}
+        data-dock-expanded={expanded ? "true" : "false"}
+        data-dock-size={isDocked ? "docked" : isFull ? "full" : expanded ? "compact" : "pill"}
         data-dock-collapsed={isDocked && dockCollapsed ? "true" : "false"}
         data-dock-resizing={resize.resizing ? "true" : "false"}
         aria-hidden={!activeVisible || undefined}

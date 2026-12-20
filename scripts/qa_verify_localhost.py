@@ -2053,22 +2053,45 @@ def run_ai_workspace_e2e(browser: Browser, base_url: str, err_log: NetworkAndErr
             settle(page, 220)
             steps["sidebar_closed_cleanly"] = pinned_aside.count() == 0 or not pinned_aside.is_visible()
 
-            # 2) FolioAiDock: expand floating bar -> dock right -> retract to edge tab -> reopen
+            # 2) FolioAiDock: expand floating bar -> collapse via button -> re-expand -> dock right -> retract -> reopen
             dock_shell = page.locator('[data-dock-shell="true"]').first
             dock_shell.wait_for(state="visible")
-            page.locator('button[aria-label="Expand AI panel"]').click()
+            expand_pill = page.locator('button[aria-label="Expand AI panel"]')
+            expand_pill.click()
             collapse_pill = page.locator('button[aria-label="Collapse to floating bar"]')
             collapse_pill.wait_for(state="visible")
             settle(page, 240)
+            expanded_box = dock_shell.bounding_box() or {"height": 0}
             overflow_expanded = int(page.evaluate("() => Math.round(document.documentElement.scrollWidth - window.innerWidth)"))
+            collapse_pill.click()
+            expand_pill.wait_for(state="visible")
+            settle(page, 120)
+            collapsed_box = dock_shell.bounding_box() or {"height": 999}
+            collapsed_via_button = (
+                dock_shell.get_attribute("data-dock-placement") == "floating"
+                and dock_shell.get_attribute("data-dock-expanded") == "false"
+                and dock_shell.get_attribute("data-dock-size") == "pill"
+                and collapse_pill.count() == 0
+                and expand_pill.is_visible()
+                and float(collapsed_box["height"]) < 80
+                and float(expanded_box["height"]) > 240
+            )
+            expand_pill.click()
+            collapse_pill.wait_for(state="visible")
+            settle(page, 240)
             steps["dock_floating_expanded"] = (
                 dock_shell.get_attribute("data-dock-placement") == "floating"
+                and dock_shell.get_attribute("data-dock-expanded") == "true"
                 and collapse_pill.is_visible()
                 and page.locator('button:has-text("Fetch all emails & PDFs")').first.is_visible()
+                and collapsed_via_button
                 and overflow_expanded <= 0
             )
             if not steps["dock_floating_expanded"]:
-                errors.append(f"Floating AI dock expand check failed (overflow={overflow_expanded}).")
+                errors.append(
+                    f"Floating AI dock expand/collapse check failed (collapsed_via_button={collapsed_via_button}, "
+                    f"expanded_h={expanded_box['height']}, collapsed_h={collapsed_box['height']}, overflow={overflow_expanded})."
+                )
 
             dock_shell.locator('button[data-dock-placement-toggle="true"]').click()
             retract_btn = dock_shell.locator('button[data-dock-retract="true"]')
@@ -2203,8 +2226,37 @@ def run_ai_workspace_e2e(browser: Browser, base_url: str, err_log: NetworkAndErr
             if not steps["digest_schedule_all_undo_restores"]:
                 errors.append(f"Undo schedule all failed: expected={events_before}, got={events_undone}")
 
-            # 4) Verify New badge on filed PDFs + opening Digest mail clears incompatible Starred filter
-            new_badge_count = digest_section.locator('section[aria-label="Extracted PDFs and attachments"] span:text-is("New")').count()
+            # 4) Verify New badge on filed PDFs has zero overlap with card preview or sibling controls + opening Digest mail clears incompatible Starred filter
+            new_badge_check = page.evaluate(
+                """() => {
+                  const sec = document.querySelector('section[aria-label="Extracted PDFs and attachments"]');
+                  if (!sec) return { count: 0, overlaps: -1 };
+                  let count = 0;
+                  let overlaps = 0;
+                  for (const card of sec.querySelectorAll('article')) {
+                    const badge = card.querySelector('[data-digest-new-badge="true"]')
+                      || Array.from(card.querySelectorAll('span')).find((s) => s.textContent?.trim() === 'New');
+                    if (!badge) continue;
+                    count += 1;
+                    const br = badge.getBoundingClientRect();
+                    const cr = card.getBoundingClientRect();
+                    const preview = card.querySelector('button');
+                    const mailBtn = card.querySelectorAll('button')[2];
+                    if (preview) {
+                      const pr = preview.getBoundingClientRect();
+                      if (!(br.right <= pr.left || br.left >= pr.right || br.bottom <= pr.top || br.top >= pr.bottom)) overlaps += 1;
+                    }
+                    if (mailBtn) {
+                      const mr = mailBtn.getBoundingClientRect();
+                      if (!(br.right <= mr.left || br.left >= mr.right || br.bottom <= mr.top || br.top >= mr.bottom)) overlaps += 1;
+                    }
+                    if (br.right > cr.right + 0.5 || br.bottom > cr.bottom + 0.5) overlaps += 1;
+                  }
+                  return { count, overlaps };
+                }"""
+            )
+            new_badge_count = int(new_badge_check["count"])
+            new_badge_overlaps = int(new_badge_check["overlaps"])
             digest_section.locator('button:has-text("Back to inbox")').click()
             settle(page, 180)
             page.locator('button:has-text("Starred")').click()
@@ -2215,9 +2267,13 @@ def run_ai_workspace_e2e(browser: Browser, base_url: str, err_log: NetworkAndErr
             digest_section.locator('button:has-text("CS 201 Lecture 11")').first.click()
             settle(page, 220)
             reader_opened = page.locator('article h1:has-text("CS 201 Lecture 11")').count() > 0
-            steps["digest_new_badge_and_filter_override"] = new_badge_count > 0 and reader_opened
+            steps["digest_new_badge_and_filter_override"] = (
+                new_badge_count > 0 and new_badge_overlaps == 0 and reader_opened
+            )
             if not steps["digest_new_badge_and_filter_override"]:
-                errors.append(f"Digest New badge ({new_badge_count}) or filter-override open ({reader_opened}) failed.")
+                errors.append(
+                    f"Digest New badge (count={new_badge_count}, overlaps={new_badge_overlaps}) or filter-override open ({reader_opened}) failed."
+                )
 
         # 5) Mobile (420x844): Toggle AI assistant hides floating bar even when placement=docked, and expanded fetch toast clears MailHeader
         with open_context(browser, 420, 844, theme="light") as (_ctx, page):
@@ -2257,16 +2313,26 @@ def run_ai_workspace_e2e(browser: Browser, base_url: str, err_log: NetworkAndErr
                   const citedNew = Array.from(document.querySelectorAll('[data-dock-shell="true"] button')).some((b) =>
                     /Dynamic Programming|Problem Set 6|Grant|LiDAR/.test(b.textContent || "")
                   );
-                  return { hasToast: Boolean(toast), overlaps, citedNew };
+                  const collapseBtn = document.querySelector('button[aria-label="Collapse to floating bar"]');
+                  const collapseRect = collapseBtn?.getBoundingClientRect();
+                  const toastHitsCollapse = Boolean(
+                    toast && collapseRect && !(toast.right <= collapseRect.left || toast.left >= collapseRect.right || toast.bottom <= collapseRect.top || toast.top >= collapseRect.bottom)
+                  );
+                  return { hasToast: Boolean(toast), overlaps, citedNew, toastHitsCollapse };
                 }"""
             )
+            page.locator('button[aria-label="Collapse to floating bar"]').click()
+            settle(page, 120)
+            mobile_collapsed = dock_shell.get_attribute("data-dock-expanded") == "false"
             steps["mobile_toggle_docked_and_toast_clear"] = (
                 hid_on_mobile
                 and bool(mobile_check["hasToast"])
                 and int(mobile_check["overlaps"]) == 0
+                and not bool(mobile_check["toastHitsCollapse"])
+                and mobile_collapsed
                 and bool(mobile_check["citedNew"])
             )
-            notes.append(f"mobile_check={mobile_check}")
+            notes.append(f"mobile_check={mobile_check} mobile_collapsed={mobile_collapsed}")
             if not steps["mobile_toggle_docked_and_toast_clear"]:
                 errors.append(f"Mobile dock toggle/toast/citation check failed: hid={hid_on_mobile}, {mobile_check}")
     except Exception as exc:  # noqa: BLE001

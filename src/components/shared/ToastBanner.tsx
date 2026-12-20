@@ -57,7 +57,7 @@ export function ToastBanner({
   const positionClass = modalOpen
     ? "top-2.5"
     : liftForFloatingBar && floatingBarExpanded
-      ? "top-[146px] sm:top-[108px]"
+      ? "top-1.5"
       : liftForFloatingBar
         ? "bottom-5 pb-14"
         : "bottom-5";

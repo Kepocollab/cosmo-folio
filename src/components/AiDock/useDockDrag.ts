@@ -20,10 +20,10 @@ export function useDockDrag(sizeMode: DockSizeMode) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     if (mode === "full") {
-      return { w: Math.min(680, vw - VIEWPORT_MARGIN * 2), h: Math.min(540, vh - 130) + 64 };
+      return { w: Math.min(680, vw - VIEWPORT_MARGIN * 2), h: Math.min(520, Math.max(220, vh - 160)) + 80 };
     }
     if (mode === "compact") {
-      return { w: Math.min(600, vw - VIEWPORT_MARGIN * 2), h: Math.min(400, vh - 160) + 64 };
+      return { w: Math.min(600, vw - VIEWPORT_MARGIN * 2), h: Math.min(390, Math.max(200, vh - 180)) + 80 };
     }
     return { w: Math.min(540, vw - VIEWPORT_MARGIN * 2), h: 50 };
   }, []);
@@ -53,6 +53,13 @@ export function useDockDrag(sizeMode: DockSizeMode) {
 
   const startDrag = useCallback((e: React.PointerEvent) => {
     if (e.button !== 0) return;
+    const target = e.target as Element | null;
+    if (
+      target?.closest("button, a, input, textarea, select, [role='button'], [data-no-drag='true']") &&
+      !target.closest('[data-dock-drag-handle="true"]')
+    ) {
+      return;
+    }
     e.preventDefault();
     const el = dockRef.current;
     const rect = el?.getBoundingClientRect();

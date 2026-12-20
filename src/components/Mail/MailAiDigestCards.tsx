@@ -137,11 +137,6 @@ export const DigestAttachmentsSection = memo(function DigestAttachmentsSection({
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-[12px] text-[var(--muted)]">{att.filename}</div>
                 )}
-                {att.isNew && (
-                  <span className="absolute left-2.5 top-2.5 z-[2] rounded-full bg-[var(--accent)] px-2 py-0.5 text-[11.5px] font-semibold text-[var(--accent-fg)]">
-                    New
-                  </span>
-                )}
               </button>
               <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--surface)] px-3 py-2.5">
                 <div className="min-w-0 flex-1">
@@ -152,9 +147,19 @@ export const DigestAttachmentsSection = memo(function DigestAttachmentsSection({
                   >
                     {att.title}
                   </button>
-                  <p className="truncate text-[11.5px] text-[var(--muted)]">
-                    {att.folder} · {att.sizeLabel}
-                  </p>
+                  <div className="mt-0.5 flex min-h-[18px] items-center gap-1.5">
+                    <span className="min-w-0 truncate text-[11.5px] leading-[1.35] text-[var(--muted)]">
+                      {att.folder} · {att.sizeLabel}
+                    </span>
+                    {att.isNew && (
+                      <span
+                        data-digest-new-badge="true"
+                        className="shrink-0 rounded-full bg-[var(--accent-tint)] px-1.5 py-px text-[11.5px] font-semibold leading-[1.3] text-[var(--accent)]"
+                      >
+                        New
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <button
                   type="button"

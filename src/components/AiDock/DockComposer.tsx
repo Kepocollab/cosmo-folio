@@ -43,6 +43,10 @@ export function DockComposer({
   const attachBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
+    if (!expanded && !isDocked) setAttachOpen(false);
+  }, [expanded, isDocked]);
+
+  useEffect(() => {
     const el = inputRef.current;
     if (!el) return;
     if (!draft) {
@@ -69,43 +73,45 @@ export function DockComposer({
       />
 
       <div className={isDocked ? "js-dock-tray flex flex-col overflow-hidden rounded-[14px]" : expanded ? "js-dock-floating-composer flex flex-col" : "flex flex-col"}>
-        <CollapsibleRegion open={showChips}>
-          <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-2 pb-0.5">
-            {includeMail && (
-              <span className="js-dock-chip inline-flex h-7 max-w-[175px] items-center gap-1 rounded-[9px] ps-2 pe-0.5 text-[11.5px] font-medium text-[var(--fg)]">
-                <Mail className="h-3 w-3 shrink-0 text-[var(--accent)]" strokeWidth={1.85} />
-                <span className="truncate">{activeMailSubject ?? "All mail & PDFs"}</span>
-                <button
-                  type="button"
-                  onClick={onToggleIncludeMail}
-                  aria-label="Remove mail context"
-                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)]"
-                >
-                  <X className="h-3 w-3" strokeWidth={1.9} />
-                </button>
-              </span>
-            )}
-            {activeResource && (
-              <span className="js-dock-chip inline-flex h-7 max-w-[165px] items-center gap-1.5 rounded-[9px] px-2 text-[11.5px] font-medium text-[var(--fg)]">
-                <FileText className="h-3 w-3 shrink-0 text-[var(--muted)]" strokeWidth={1.8} />
-                <span className="truncate">{activeResource.title}</span>
-              </span>
-            )}
-            {pinnedResources.map((r) => (
-              <span key={r.id} className="js-dock-chip inline-flex h-7 max-w-[160px] items-center gap-1 rounded-[9px] ps-2 pe-0.5 text-[11.5px] font-medium text-[var(--fg)]">
-                <span className="truncate">{r.title}</span>
-                <button
-                  type="button"
-                  onClick={() => onRemovePinned(r.id)}
-                  aria-label={`Unpin ${r.title}`}
-                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)]"
-                >
-                  <X className="h-3 w-3" strokeWidth={1.9} />
-                </button>
-              </span>
-            ))}
-          </div>
-        </CollapsibleRegion>
+        {(expanded || isDocked) && (
+          <CollapsibleRegion open={showChips}>
+            <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-2 pb-0.5">
+              {includeMail && (
+                <span className="js-dock-chip inline-flex h-7 max-w-[175px] items-center gap-1 rounded-[9px] ps-2 pe-0.5 text-[11.5px] font-medium text-[var(--fg)]">
+                  <Mail className="h-3 w-3 shrink-0 text-[var(--accent)]" strokeWidth={1.85} />
+                  <span className="truncate">{activeMailSubject ?? "All mail & PDFs"}</span>
+                  <button
+                    type="button"
+                    onClick={onToggleIncludeMail}
+                    aria-label="Remove mail context"
+                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)]"
+                  >
+                    <X className="h-3 w-3" strokeWidth={1.9} />
+                  </button>
+                </span>
+              )}
+              {activeResource && (
+                <span className="js-dock-chip inline-flex h-7 max-w-[165px] items-center gap-1.5 rounded-[9px] px-2 text-[11.5px] font-medium text-[var(--fg)]">
+                  <FileText className="h-3 w-3 shrink-0 text-[var(--muted)]" strokeWidth={1.8} />
+                  <span className="truncate">{activeResource.title}</span>
+                </span>
+              )}
+              {pinnedResources.map((r) => (
+                <span key={r.id} className="js-dock-chip inline-flex h-7 max-w-[160px] items-center gap-1 rounded-[9px] ps-2 pe-0.5 text-[11.5px] font-medium text-[var(--fg)]">
+                  <span className="truncate">{r.title}</span>
+                  <button
+                    type="button"
+                    onClick={() => onRemovePinned(r.id)}
+                    aria-label={`Unpin ${r.title}`}
+                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)]"
+                  >
+                    <X className="h-3 w-3" strokeWidth={1.9} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </CollapsibleRegion>
+        )}
 
         <form
           onSubmit={(e) => { e.preventDefault(); onSend(); }}
@@ -115,11 +121,12 @@ export function DockComposer({
             {!isDocked && !expanded && (
               <button
                 type="button"
+                data-dock-drag-handle="true"
                 onPointerDown={onStartDrag}
                 onDoubleClick={onRecenter}
                 aria-label="Drag floating AI bar"
                 title="Drag to move (double-click to recenter)"
-                className="inline-flex h-7 w-7 shrink-0 cursor-grab items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)] active:cursor-grabbing"
+                className="inline-flex h-7 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)] active:cursor-grabbing"
               >
                 <GripVertical className="h-3.5 w-3.5" strokeWidth={1.85} />
               </button>

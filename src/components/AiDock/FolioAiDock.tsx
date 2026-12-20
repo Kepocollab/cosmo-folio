@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   AI_ENGINE_MODE_KEY, AI_GEMINI_KEY_STORAGE, persistAiThreads, readStoredAiThreads,
   type AiActionOffer, type AiChatMessage, type AiChatThread, type AiCitation, type AiEngineMode, type AiFetchSummary,
@@ -137,6 +137,10 @@ export const FolioAiDock = memo(function FolioAiDock({
     window.requestAnimationFrame(() => inputRef.current?.focus());
   }, [onChangeCollapsed]);
 
+  const handleCollapsePill = useCallback(() => {
+    setSizeMode("pill");
+  }, []);
+
   const handleToggleIncludeMail = useCallback(() => {
     setIncludeMail((prev) => {
       const next = !prev;
@@ -202,7 +206,7 @@ export const FolioAiDock = memo(function FolioAiDock({
 
   const sheetClass = isDocked
     ? "flex min-h-0 flex-1 flex-col"
-    : `flex flex-col ${isFull ? "h-[min(520px,calc(100vh-140px))] min-h-[300px]" : "h-[min(390px,calc(100vh-180px))] min-h-[240px]"}`;
+    : `flex flex-col ${isFull ? "h-[min(520px,calc(100vh-160px))] min-h-[220px]" : "h-[min(390px,calc(100vh-180px))] min-h-[200px]"}`;
 
   return (
     <DockMotionShell
@@ -211,43 +215,40 @@ export const FolioAiDock = memo(function FolioAiDock({
       dragging={dragging} busy={busy} anchor={anchor} anchorRef={anchorRef} resize={resize}
       flipTick={flipTick} flipOriginRectRef={flipOriginRectRef} onReopenDocked={handleReopenDocked}
     >
-      <AnimatePresence initial={false}>
-        {expanded && (
-          <motion.div
-            key="folio-ai-sheet"
-            variants={reduced ? REDUCED_FADE : undefined}
-            initial={reduced ? "initial" : { opacity: 0, y: 10 }}
-            animate={reduced ? "animate" : { opacity: 1, y: 0 }}
-            exit={reduced ? "exit" : { opacity: 0, y: 8 }}
-            transition={{ duration: reduced ? 0.15 : 0.22, ease: EASE_OUT }}
-            className={sheetClass}
-          >
-            <DockHeader
-              placement={effectivePlacement} canDock={canDock} isFull={isFull}
-              engineMode={engineMode} geminiApiKey={geminiApiKey}
-              activeThreadId={activeThreadId} threads={threads}
-              onChangeMode={(m) => { setEngineMode(m); try { window.localStorage.setItem(AI_ENGINE_MODE_KEY, m); } catch { /* ignore */ } }}
-              onChangeKey={(k) => { setGeminiApiKey(k); try { window.localStorage.setItem(AI_GEMINI_KEY_STORAGE, k); } catch { /* ignore */ } }}
-              onSelectThread={setActiveThreadId}
-              onDeleteThread={(id) => {
-                setThreads((prev) => prev.filter((t) => t.id !== id));
-                setActiveThreadId((cur) => (cur === id ? null : cur));
-              }}
-              onNewChat={() => { setActiveThreadId(null); window.requestAnimationFrame(() => inputRef.current?.focus()); }}
-              onTogglePlacement={handleTogglePlacement}
-              onRetractDocked={handleRetractDocked}
-              onToggleFull={() => setSizeMode((m) => (m === "full" ? "compact" : "full"))}
-              onCollapsePill={() => setSizeMode("pill")}
-              onStartDrag={startDrag}
-              onRecenter={recenterDock}
-            />
-            <DockMessages
-              messages={messages} busy={busy} activeMailCount={activeMailCount} attachmentCount={attachmentCount}
-              onSendPrompt={(p) => void handleSend(p)} onOpenCitation={handleOpenCitation} onRunAction={handleRunAction}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {expanded && (
+        <motion.div
+          key="folio-ai-sheet"
+          variants={reduced ? REDUCED_FADE : undefined}
+          initial={reduced ? "initial" : { opacity: 0, y: 10 }}
+          animate={reduced ? "animate" : { opacity: 1, y: 0 }}
+          transition={{ duration: reduced ? 0.15 : 0.22, ease: EASE_OUT }}
+          className={sheetClass}
+        >
+          <DockHeader
+            placement={effectivePlacement} canDock={canDock} isFull={isFull}
+            engineMode={engineMode} geminiApiKey={geminiApiKey}
+            activeThreadId={activeThreadId} threads={threads}
+            onChangeMode={(m) => { setEngineMode(m); try { window.localStorage.setItem(AI_ENGINE_MODE_KEY, m); } catch { /* ignore */ } }}
+            onChangeKey={(k) => { setGeminiApiKey(k); try { window.localStorage.setItem(AI_GEMINI_KEY_STORAGE, k); } catch { /* ignore */ } }}
+            onSelectThread={setActiveThreadId}
+            onDeleteThread={(id) => {
+              setThreads((prev) => prev.filter((t) => t.id !== id));
+              setActiveThreadId((cur) => (cur === id ? null : cur));
+            }}
+            onNewChat={() => { setActiveThreadId(null); window.requestAnimationFrame(() => inputRef.current?.focus()); }}
+            onTogglePlacement={handleTogglePlacement}
+            onRetractDocked={handleRetractDocked}
+            onToggleFull={() => setSizeMode((m) => (m === "full" ? "compact" : "full"))}
+            onCollapsePill={handleCollapsePill}
+            onStartDrag={startDrag}
+            onRecenter={recenterDock}
+          />
+          <DockMessages
+            messages={messages} busy={busy} activeMailCount={activeMailCount} attachmentCount={attachmentCount}
+            onSendPrompt={(p) => void handleSend(p)} onOpenCitation={handleOpenCitation} onRunAction={handleRunAction}
+          />
+        </motion.div>
+      )}
 
       <DockComposer
         inputRef={inputRef} placement={effectivePlacement} canDock={canDock} expanded={expanded}
