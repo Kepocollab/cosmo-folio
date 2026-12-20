@@ -6,6 +6,7 @@ import type { WorkspaceState } from "../types";
 import { safeImageDataUrl, themeAwareSvgUrl } from "./themedSvg";
 import {
   parseWorkspaceBackup,
+  resolveImageExtension,
   serializeSheetToCsv,
   serializeWorkspaceBackup,
   slugifyFilename,
@@ -88,6 +89,34 @@ describe("workspaceBackup", () => {
     const badEventTime = makeState();
     (badEventTime.events[0] as unknown as { startTime: number }).startTime = 900;
     expect(parseWorkspaceBackup(JSON.stringify(badEventTime))).toBeNull();
+    const badEventDate = makeState();
+    badEventDate.events[0].date = "2026-02-30";
+    expect(parseWorkspaceBackup(JSON.stringify(badEventDate))).toBeNull();
+    const badSlideBullet = makeState();
+    const slideRes = badSlideBullet.resources.find((r) => r.kind === "slides" && r.slides?.length);
+    if (slideRes?.slides?.[0]) (slideRes.slides[0].bullets as unknown[]).push(123);
+    expect(parseWorkspaceBackup(JSON.stringify(badSlideBullet))).toBeNull();
+    const badSheetRow = makeState();
+    const sheetRes = badSheetRow.resources.find((r) => r.kind === "spreadsheet" && r.sheet);
+    if (sheetRes?.sheet) (sheetRes.sheet.rows as unknown[]).push("not-a-row");
+    expect(parseWorkspaceBackup(JSON.stringify(badSheetRow))).toBeNull();
+    const badSuggested = makeState();
+    (badSuggested.messages[0] as unknown as { suggestedEvent: Record<string, unknown> }).suggestedEvent = { title: 42, date: "2026-05-01", category: "exam" };
+    expect(parseWorkspaceBackup(JSON.stringify(badSuggested))).toBeNull();
+    const badAttKind = makeState();
+    (badAttKind.messages[0].attachments[0] as unknown as { resourceKind: string }).resourceKind = "exe";
+    expect(parseWorkspaceBackup(JSON.stringify(badAttKind))).toBeNull();
+    const badThread = makeState();
+    (badThread.messages[0].thread[0] as unknown as { fromEmail?: unknown }).fromEmail = undefined;
+    expect(parseWorkspaceBackup(JSON.stringify(badThread))).toBeNull();
+  });
+
+  it("infers image download extensions from MIME type or data URL", () => {
+    expect(resolveImageExtension("data:image/jpeg;base64,abc")).toBe("jpg");
+    expect(resolveImageExtension("data:image/webp;base64,abc")).toBe("webp");
+    expect(resolveImageExtension("data:image/gif;base64,abc")).toBe("gif");
+    expect(resolveImageExtension("data:image/png;base64,abc")).toBe("png");
+    expect(resolveImageExtension("data:image/png;base64,abc", "image/jpeg")).toBe("jpg");
   });
 
   it("validates image data URLs and themes built-in SVGs for Dark mode", () => {

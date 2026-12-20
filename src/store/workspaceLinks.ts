@@ -49,18 +49,38 @@ export function syncResourceEventLinks(
   });
 }
 
+export function mergeImportedIcsEvents(
+  existing: ReadonlyArray<CalendarEvent>,
+  imported: ReadonlyArray<CalendarEvent>,
+): CalendarEvent[] {
+  const prevById = new Map(existing.map((ev) => [ev.id, ev]));
+  return imported.map((ev) => {
+    const prev = prevById.get(ev.id);
+    const merged: CalendarEvent = prev
+      ? {
+          ...ev,
+          linkedResourceId: ev.linkedResourceId ?? prev.linkedResourceId,
+          sourceMailId: ev.sourceMailId ?? prev.sourceMailId,
+        }
+      : ev;
+    prevById.set(merged.id, merged);
+    return merged;
+  });
+}
+
 export function syncResourceEventLinksBatch(
   resources: ResourceItem[],
   prevEvents: ReadonlyArray<CalendarEvent>,
   incoming: ReadonlyArray<CalendarEvent>,
 ): ResourceItem[] {
-  const prevById = new Map(prevEvents.map((ev) => [ev.id, ev]));
+  const currentById = new Map(prevEvents.map((ev) => [ev.id, ev]));
   let next = resources;
   for (const ev of incoming) {
-    const prev = prevById.get(ev.id);
+    const prev = currentById.get(ev.id);
     if (prev?.linkedResourceId || ev.linkedResourceId) {
       next = syncResourceEventLinks(next, ev.id, prev?.linkedResourceId, ev.linkedResourceId);
     }
+    currentById.set(ev.id, ev);
   }
   return next;
 }

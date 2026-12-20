@@ -261,20 +261,16 @@ describe("ics export and parse", () => {
     expect(parsed[0].endTime).toBeUndefined();
   });
 
-  it("rolls overnight timed events without endDate onto the next day during export", () => {
+  it("rolls overnight timed events and sanitizes inverted endDate or zero-length spans", () => {
     const exported = exportEventsToIcs([
-      {
-        id: "overnight",
-        title: "Late Shift",
-        date: "2026-05-12",
-        startTime: "23:30",
-        endTime: "00:30",
-        category: "community",
-        color: "green",
-        status: "confirmed",
-      },
+      { id: "overnight", title: "Late Shift", date: "2026-05-12", startTime: "23:30", endTime: "00:30", category: "community", color: "green", status: "confirmed" },
+      { id: "bad-enddate", title: "Bad End", date: "2026-05-12", endDate: "2026-05-10", startTime: "10:00", endTime: "11:00", category: "course", color: "blue", status: "confirmed" },
+      { id: "zero-len", title: "Zero", date: "2026-05-12", startTime: "14:00", endTime: "14:00", category: "course", color: "blue", status: "confirmed" },
+      { id: "bad-allday", title: "All Day", date: "2026-05-12", endDate: "2026-05-09", category: "personal", color: "ink", status: "confirmed" },
     ]);
-    expect(exported).toContain("DTSTART:20260512T233000");
-    expect(exported).toContain("DTEND:20260513T003000");
+    expect(exported).toContain("DTSTART:20260512T233000\r\nDTEND:20260513T003000");
+    expect(exported).toContain("DTSTART:20260512T100000\r\nDTEND:20260512T110000");
+    expect(exported).toContain("DTSTART:20260512T140000\r\nDTEND:20260512T150000");
+    expect(exported).toContain("DTSTART;VALUE=DATE:20260512\r\nDTEND;VALUE=DATE:20260513");
   });
 });

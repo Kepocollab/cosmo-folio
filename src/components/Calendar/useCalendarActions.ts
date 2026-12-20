@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { exportEventsToIcs, parseIcsToEvents } from "../../lib/ics";
+import { mergeImportedIcsEvents } from "../../store/workspaceLinks";
 import type { CalendarEvent } from "../../types";
 import { hasFloatingOverlay } from "../shared/ModalShell";
 
@@ -86,16 +87,7 @@ export function useCalendarActions({
           onNotify("No valid events found in this .ics file", "danger");
           return;
         }
-        const prevById = new Map(events.map((ev) => [ev.id, ev]));
-        const merged = imported.map((ev) => {
-          const prev = prevById.get(ev.id);
-          if (!prev) return ev;
-          return {
-            ...ev,
-            linkedResourceId: ev.linkedResourceId ?? prev.linkedResourceId,
-            sourceMailId: ev.sourceMailId ?? prev.sourceMailId,
-          };
-        });
+        const merged = mergeImportedIcsEvents(events, imported);
         onUpsertEventsBatch(merged);
         onNotify(
           `Imported ${merged.length} event${merged.length === 1 ? "" : "s"} from .ics`,

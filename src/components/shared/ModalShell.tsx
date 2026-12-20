@@ -102,6 +102,7 @@ export function useFocusTrap(
       const root = containerRef.current;
       if (!root) return;
       const current = document.activeElement as HTMLElement | null;
+      if (current?.closest('[role="menu"]')) return;
       const ownedPopover =
         current && !root.contains(current)
           ? (current.closest('[data-select-popover="true"], [data-floating-overlay="true"]') as HTMLElement | null)

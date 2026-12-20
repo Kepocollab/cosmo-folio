@@ -44,6 +44,21 @@ function computeMenuPos(rect: DOMRect, itemCount: number): MenuPos {
     : { placement: "bottom", top: Math.max(VIEWPORT_PAD, rect.bottom + MENU_GAP), left, width, maxHeight };
 }
 
+const FOCUSABLE_IN_SCOPE =
+  'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function focusAdjacentToTrigger(trigger: HTMLButtonElement | null, reverse: boolean): void {
+  if (!trigger) return;
+  if (reverse) { trigger.focus({ preventScroll: true }); return; }
+  const scope = trigger.closest('[role="dialog"], header') ?? document.body;
+  const nodes = Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE_IN_SCOPE)).filter(
+    (el) => el.offsetParent !== null && !el.closest('[role="menu"]'),
+  );
+  const idx = nodes.indexOf(trigger);
+  const next = idx >= 0 && idx + 1 < nodes.length ? nodes[idx + 1] : trigger;
+  next.focus({ preventScroll: true });
+}
+
 export function ResourceOverflowEventsMenu({
   events,
   onSelectEvent,
@@ -61,6 +76,7 @@ export function ResourceOverflowEventsMenu({
   const reduced = useReducedMotion();
 
   const closeMenu = useCallback((restoreFocus = false) => {
+    menuRef.current?.removeAttribute("data-floating-overlay");
     setOpen(false);
     if (restoreFocus) {
       window.requestAnimationFrame(() => triggerRef.current?.focus());
@@ -91,6 +107,7 @@ export function ResourceOverflowEventsMenu({
 
   useEffect(() => {
     if (!open) return;
+    menuRef.current?.setAttribute("data-floating-overlay", "true");
     const raf = window.requestAnimationFrame(() => {
       menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true });
     });
@@ -102,7 +119,13 @@ export function ResourceOverflowEventsMenu({
         return;
       }
       if (e.key === "Tab") {
-        closeMenu(false);
+        e.preventDefault();
+        e.stopPropagation();
+        const trigger = triggerRef.current;
+        const reverse = e.shiftKey;
+        menuRef.current?.removeAttribute("data-floating-overlay");
+        setOpen(false);
+        focusAdjacentToTrigger(trigger, reverse);
         return;
       }
       stepMenuFocus(e, menuRef.current, '[role="menuitem"]:not([disabled])');
@@ -135,6 +158,7 @@ export function ResourceOverflowEventsMenu({
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("focusin", onFocusIn, true);
+      menuRef.current?.removeAttribute("data-floating-overlay");
     };
   }, [open, closeMenu]);
 
@@ -174,7 +198,7 @@ export function ResourceOverflowEventsMenu({
               key="res-overflow-events-menu"
               role="menu"
               aria-label="More linked events"
-              data-floating-overlay="true"
+              data-floating-overlay={open ? "true" : undefined}
               variants={reduced ? REDUCED_FADE : POPOVER_VARIANTS}
               initial="initial"
               animate="animate"

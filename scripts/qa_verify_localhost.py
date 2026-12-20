@@ -1174,25 +1174,26 @@ def run_overflow_menu_e2e(browser: Browser, base_url: str, err_log: NetworkAndEr
             page.goto(f"{base_url}/", wait_until="networkidle")
             settle(page, 380)
 
-            # Create a real 3rd linked event via Calendar UI (proves AppSelect + bidirectional link sync).
+            # Create a real 3rd, 4th, and 5th linked event via Calendar UI (proves AppSelect + overflow Home/End/Tab).
             click_workspace_tab(page, "Calendar")
-            page.locator('header button[aria-label="New event"]').click()
-            ev_modal = page.get_by_role("dialog", name="New event")
-            ev_modal.wait_for(state="visible")
-            ev_modal.locator("#folio-ev-title").fill("QA Overflow Review")
-            ev_modal.locator('button[aria-label="Linked resource"]').click()
-            listbox = page.locator('[data-select-popover="true"]')
-            listbox.wait_for(state="visible")
-            listbox.get_by_role("option", name="Graph Traversal Study Guide").click()
-            listbox.wait_for(state="hidden")
-            ev_modal.get_by_role("button", name="Create", exact=True).click()
-            ev_modal.wait_for(state="hidden")
-            settle(page, 340)
+            for idx in range(3):
+                page.locator('header button[aria-label="New event"]').click()
+                ev_modal = page.get_by_role("dialog", name="New event")
+                ev_modal.wait_for(state="visible")
+                ev_modal.locator("#folio-ev-title").fill(f"QA Overflow Review {idx + 1}")
+                ev_modal.locator('button[aria-label="Linked resource"]').click()
+                listbox = page.locator('[data-select-popover="true"]')
+                listbox.wait_for(state="visible")
+                listbox.get_by_role("option", name="Graph Traversal Study Guide").click()
+                listbox.wait_for(state="hidden")
+                ev_modal.get_by_role("button", name="Create", exact=True).click()
+                ev_modal.wait_for(state="hidden")
+                settle(page, 200)
 
             persisted_ws = page.evaluate(f"() => localStorage.getItem({json.dumps(WORKSPACE_STORAGE_KEY)})")
             if not persisted_ws:
-                return {"steps": {"created_3rd_event": False}, "errors": ["Workspace did not persist after creating 3rd linked event."], "passed": False}
-            steps["created_3rd_event_via_ui"] = True
+                return {"steps": {"created_overflow_events": False}, "errors": ["Workspace did not persist after creating overflow linked events."], "passed": False}
+            steps["created_overflow_events_via_ui"] = True
 
             click_workspace_tab(page, "Resources")
             page.get_by_role("button", name="Open Graph Traversal Study Guide").click()
@@ -1200,17 +1201,26 @@ def run_overflow_menu_e2e(browser: Browser, base_url: str, err_log: NetworkAndEr
             reader.wait_for(state="visible")
             settle(page, 260)
 
-            trigger = reader.locator('button[aria-label="1 more linked event"]')
+            trigger = reader.locator('button[aria-label="3 more linked events"]')
             trigger.wait_for(state="visible")
             trigger.click()
             menu = page.get_by_role("menu", name="More linked events")
             menu.wait_for(state="visible")
             settle(page, 220)
+            page.keyboard.press("End")
+            end_txt = page.evaluate("() => document.activeElement?.textContent || ''")
+            page.keyboard.press("Home")
+            home_txt = page.evaluate("() => document.activeElement?.textContent || ''")
             page.keyboard.press("ArrowDown")
-            active_role = page.evaluate("() => document.activeElement?.getAttribute('role') || ''")
-            steps["desktop_menu_keyboard_focus"] = active_role == "menuitem"
+            active_info = page.evaluate("() => ({ role: document.activeElement?.getAttribute('role') || '', text: document.activeElement?.textContent || '' })")
+            steps["desktop_menu_keyboard_focus"] = (
+                "QA Overflow Review 3" in end_txt
+                and "QA Overflow Review 1" in home_txt
+                and active_info["role"] == "menuitem"
+                and "QA Overflow Review 2" in active_info["text"]
+            )
             if not steps["desktop_menu_keyboard_focus"]:
-                errors.append(f"Expected menuitem focus after ArrowDown, got role={active_role!r}")
+                errors.append(f"Keyboard nav failed: end={end_txt!r}, home={home_txt!r}, down={active_info!r}")
 
             page.screenshot(path=str(OUT / "res-overflow-menu-light-1440x900.png"))
 
@@ -1218,21 +1228,46 @@ def run_overflow_menu_e2e(browser: Browser, base_url: str, err_log: NetworkAndEr
             menu.wait_for(state="hidden")
             settle(page, 180)
             reader_still_open = reader.is_visible()
-            focus_back = page.evaluate("() => document.activeElement?.getAttribute('aria-label') === '1 more linked event'")
+            focus_back = page.evaluate("() => document.activeElement?.getAttribute('aria-label') === '3 more linked events'")
             steps["desktop_escape_keeps_reader_and_restores_focus"] = reader_still_open and bool(focus_back)
             if not steps["desktop_escape_keeps_reader_and_restores_focus"]:
                 errors.append(f"Escape check failed: reader_open={reader_still_open}, focus_back={focus_back}")
 
+            # Tab / Shift+Tab must keep focus inside ResourceReaderOverlay (never drop to document.body).
             trigger.click()
             menu.wait_for(state="visible")
-            menu.get_by_role("menuitem", name="QA Overflow Review").click()
+            settle(page, 160)
+            page.keyboard.press("Tab")
             menu.wait_for(state="hidden")
-            reader.wait_for(state="hidden")
+            settle(page, 120)
+            tab_focus = page.evaluate("() => ({ aria: document.activeElement?.getAttribute('aria-label') || '', inDialog: Boolean(document.activeElement?.closest('[role=\"dialog\"]')), isBody: document.activeElement === document.body })")
+            trigger.click()
+            menu.wait_for(state="visible")
+            settle(page, 160)
+            page.keyboard.press("Shift+Tab")
+            menu.wait_for(state="hidden")
+            settle(page, 120)
+            shifttab_focus = page.evaluate("() => ({ aria: document.activeElement?.getAttribute('aria-label') || '', inDialog: Boolean(document.activeElement?.closest('[role=\"dialog\"]')), isBody: document.activeElement === document.body })")
+            steps["desktop_tab_stays_in_dialog"] = (
+                bool(tab_focus["inDialog"]) and not tab_focus["isBody"] and tab_focus["aria"] == "Download resource"
+                and bool(shifttab_focus["inDialog"]) and not shifttab_focus["isBody"] and shifttab_focus["aria"] == "3 more linked events"
+            )
+            if not steps["desktop_tab_stays_in_dialog"]:
+                errors.append(f"Tab focus trap failed: tab={tab_focus}, shiftTab={shifttab_focus}")
+
+            trigger.click()
+            menu.wait_for(state="visible")
+            menu.get_by_role("menuitem", name="QA Overflow Review 1").click()
             detail = page.get_by_role("dialog", name="Event details")
             detail.wait_for(state="visible")
-            steps["desktop_menuitem_navigates_to_event"] = detail.locator("text=QA Overflow Review").is_visible()
-            if not steps["desktop_menuitem_navigates_to_event"]:
-                errors.append("Clicking overflow menuitem did not open 'QA Overflow Review' details.")
+            navigated_ok = detail.locator("text=QA Overflow Review 1").is_visible()
+            # Pressing Escape immediately (50ms) while the menu exit animation plays must still close Event details.
+            page.wait_for_timeout(50)
+            page.keyboard.press("Escape")
+            detail.wait_for(state="hidden")
+            steps["desktop_menuitem_navigates_and_rapid_escape_closes"] = navigated_ok and detail.count() == 0
+            if not steps["desktop_menuitem_navigates_and_rapid_escape_closes"]:
+                errors.append("Clicking overflow menuitem or rapid Escape on Event details failed.")
 
         with open_context(browser, 420, 844, theme="light") as (ctx, page):
             err_log.attach(page, "overflow-menu-mobile")
@@ -1258,9 +1293,9 @@ def run_overflow_menu_e2e(browser: Browser, base_url: str, err_log: NetworkAndEr
                   return { overflowPx, buttons, plusHidden };
                 }"""
             )
-            has_all_three = any("QA Overflow Review" in b for b in mobile_check["buttons"]) and len(mobile_check["buttons"]) >= 3
+            has_all_links = any("QA Overflow Review 3" in b for b in mobile_check["buttons"]) and len(mobile_check["buttons"]) >= 5
             steps["mobile_strip_shows_all_links_zero_overflow"] = (
-                mobile_check["overflowPx"] <= 0 and bool(mobile_check["plusHidden"]) and has_all_three
+                mobile_check["overflowPx"] <= 0 and bool(mobile_check["plusHidden"]) and has_all_links
             )
             if not steps["mobile_strip_shows_all_links_zero_overflow"]:
                 errors.append(f"Mobile overflow strip check failed: {mobile_check}")

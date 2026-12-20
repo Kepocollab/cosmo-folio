@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { exportEventsToIcs, parseIcsToEvents } from "../lib/ics";
+import { mergeImportedIcsEvents } from "./workspaceLinks";
 import {
   WORKSPACE_STORAGE_KEY,
   buildEventDraftFromMail,
@@ -74,6 +76,40 @@ describe("workspaceStore link integrity & cross-tab storage sync", () => {
       },
     ]);
     expect(getState().resources.find((r) => r.id === saved.id)?.linkedEventIds).toContain("evt-batch-linked");
+
+    // Duplicate event IDs inside one batch must not leave stale linkedEventIds on the intermediate resource.
+    const resOther = getState().resources.find((r) => r.id !== saved.id);
+    expect(resOther).toBeDefined();
+    if (!resOther) return;
+    upsertEventsBatch([
+      { id: "evt-dup-batch", title: "First", date: "2026-06-02", category: "course", color: "blue", status: "confirmed", linkedResourceId: resOther.id },
+      { id: "evt-dup-batch", title: "Second", date: "2026-06-02", category: "course", color: "blue", status: "confirmed", linkedResourceId: saved.id },
+    ]);
+    expect(getState().resources.find((r) => r.id === resOther.id)?.linkedEventIds ?? []).not.toContain("evt-dup-batch");
+    expect(getState().resources.find((r) => r.id === saved.id)?.linkedEventIds).toContain("evt-dup-batch");
+  });
+
+  it("preserves linkedResourceId and sourceMailId across .ics export/re-import round-trips", () => {
+    const mail = getState().messages.find((m) => m.id === "mail-cs201-officehours");
+    expect(mail).toBeDefined();
+    if (!mail) return;
+    const saved = saveAttachmentToResources(mail, mail.attachments[0]);
+    const draft = buildEventDraftFromMail(mail);
+    upsertEvent(draft);
+
+    const exported = exportEventsToIcs([draft]);
+    const parsed = parseIcsToEvents(exported);
+    expect(parsed[0].linkedResourceId).toBeUndefined();
+    expect(parsed[0].sourceMailId).toBeUndefined();
+
+    const merged = mergeImportedIcsEvents(getState().events, parsed);
+    expect(merged[0].linkedResourceId).toBe(saved.id);
+    expect(merged[0].sourceMailId).toBe(mail.id);
+
+    const dupMerged = mergeImportedIcsEvents(getState().events, [parsed[0], { ...parsed[0], title: "Updated Title" }]);
+    expect(dupMerged[1].title).toBe("Updated Title");
+    expect(dupMerged[1].linkedResourceId).toBe(saved.id);
+    expect(dupMerged[1].sourceMailId).toBe(mail.id);
   });
 
   it("syncs valid cross-tab storage events and ignores wrong keys, invalid payloads, or other storageAreas", () => {

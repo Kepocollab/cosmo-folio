@@ -206,6 +206,24 @@ describe("mailDraftParser & workspaceLinks", () => {
     const parsedNoon = parseMailEventDraft(amToNoon, [], "evt-noon");
     expect(parsedNoon.startTime).toBe("10:00");
     expect(parsedNoon.endTime).toBe("12:00");
+
+    const midnightRange = makeMail({
+      id: "m-mid",
+      subject: "Server Window",
+      body: "Maintenance tomorrow 12:00 am - 12:30 in Room 204.",
+    });
+    expect(parseMailEventDraft(midnightRange, [], "evt-mid")).toMatchObject({
+      startTime: "00:00",
+      endTime: "00:30",
+      location: "Room 204",
+    });
+
+    const roomOnly = makeMail({
+      id: "m-room",
+      subject: "Quiz Review",
+      body: "Room 101B for anyone reviewing graphs.",
+    });
+    expect(parseMailEventDraft(roomOnly, [], "evt-room").location).toBe("Room 101B");
   });
 
   it("persists sourceAttachmentId across renames and backfills legacy saved resources", () => {

@@ -39,7 +39,7 @@ const MONTH_DAY_YEAR_RE =
   /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,\s*(\d{4}))?\b/i;
 
 const LOCATION_RE =
-  /\b(?:[Ll]ocation|[Rr]oom|[Ii]n|[Aa]t)\s*[: ]\s*([A-Z][A-Za-z0-9 ]{2,34}?)(?=[.,\n]|\s+(?:for|with|before|after|from|to|on|and|or|at)\b|$)/;
+  /\b(?:[Ll]ocation\s*:\s*|[Ii]n\s+|[Aa]t\s+)(Room\s+[A-Za-z0-9-]+|[A-Z][A-Za-z0-9 ]{2,34}?)(?=[.,\n]|\s+(?:for|with|before|after|from|to|on|and|or|at)\b|$)|\b(Room\s+\d+[A-Za-z0-9-]*)(?=[.,\n]|\s+(?:for|with|before|after|from|to|on|and|or|at)\b|$)/;
 
 function isValidYmd(y: number, mo: number, d: number): boolean {
   const dt = new Date(y, mo, d);
@@ -209,7 +209,7 @@ export function parseMailEventDraft(
     timeMatch?.[3]?.toLowerCase() ??
     (endMer && (eh === 12 ? sh === 12 : sh <= eh || sh === 12) ? endMer : undefined);
   const resolvedEndMer =
-    endMer ?? (startMer === "am" && eh === 12 ? "pm" : timeMatch?.[3]?.toLowerCase());
+    endMer ?? (startMer === "am" && eh === 12 && sh !== 12 ? "pm" : timeMatch?.[3]?.toLowerCase());
   const validStart = Boolean(timeMatch?.[1]) && isValidClockParts(sh, smin, startMer);
   const validEnd = Boolean(timeMatch?.[4]) && isValidClockParts(eh, emin, resolvedEndMer);
   const startTime =
@@ -230,7 +230,7 @@ export function parseMailEventDraft(
     date,
     startTime,
     endTime,
-    location: locMatch?.[1]?.trim(),
+    location: (locMatch?.[1] ?? locMatch?.[2])?.trim(),
     category,
     color: CATEGORY_COLOR_MAP[category],
     status: "provisional",

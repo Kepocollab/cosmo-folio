@@ -97,11 +97,23 @@ export function exportEventsToIcs(events: CalendarEvent[]): string {
       lines.push(`DTSTART:${formatDateCompact(startDate)}T${startTimeCompact}`);
       const endTimeCompact = event.endTime ? formatTimeCompact(event.endTime) : null;
       if (endTimeCompact && event.endTime) {
-        const rollsOvernight = !event.endDate && event.endTime < event.startTime;
-        const endDateStr = rollsOvernight
-          ? addDays(event.date, 1) ?? event.date
-          : event.endDate && parseIsoDate(event.endDate) ? event.endDate : event.date;
-        lines.push(`DTEND:${formatDateCompact(parseIsoDate(endDateStr) ?? startDate)}T${endTimeCompact}`);
+        const hasValidEndDate = Boolean(event.endDate && parseIsoDate(event.endDate));
+        const explicitSpanOk =
+          hasValidEndDate &&
+          event.endDate &&
+          (event.endDate > event.date || (event.endDate === event.date && event.endTime > event.startTime));
+        if (explicitSpanOk && event.endDate) {
+          lines.push(`DTEND:${formatDateCompact(parseIsoDate(event.endDate) ?? startDate)}T${endTimeCompact}`);
+        } else if (event.endTime > event.startTime) {
+          lines.push(`DTEND:${formatDateCompact(startDate)}T${endTimeCompact}`);
+        } else if (event.endTime < event.startTime) {
+          const nextDay = addDays(event.date, 1) ?? event.date;
+          lines.push(`DTEND:${formatDateCompact(parseIsoDate(nextDay) ?? startDate)}T${endTimeCompact}`);
+        } else {
+          const fb = addOneHour(event.startTime);
+          const endDay = fb.rolledDay ? addDays(event.date, 1) ?? event.date : event.date;
+          lines.push(`DTEND:${formatDateCompact(parseIsoDate(endDay) ?? startDate)}T${formatTimeCompact(fb.time) ?? "100000"}`);
+        }
       } else {
         const fb = addOneHour(event.startTime);
         const endDay = fb.rolledDay ? addDays(event.date, 1) ?? event.date : event.date;
@@ -109,7 +121,7 @@ export function exportEventsToIcs(events: CalendarEvent[]): string {
       }
     } else {
       lines.push(`DTSTART;VALUE=DATE:${formatDateCompact(startDate)}`);
-      const inclusiveEnd = event.endDate && parseIsoDate(event.endDate) ? event.endDate : event.date;
+      const inclusiveEnd = event.endDate && parseIsoDate(event.endDate) && event.endDate >= event.date ? event.endDate : event.date;
       const exclusiveEnd = addDays(inclusiveEnd, 1);
       const endParsed = exclusiveEnd ? parseIsoDate(exclusiveEnd) : null;
       if (endParsed) lines.push(`DTEND;VALUE=DATE:${formatDateCompact(endParsed)}`);

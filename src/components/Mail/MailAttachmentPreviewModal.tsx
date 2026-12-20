@@ -4,9 +4,10 @@ import { themeAwareSvgUrl, useIsDarkTheme } from "../../lib/themedSvg";
 import type { MailAttachment } from "../../types";
 import { AnimatedTabPanel } from "../shared/AnimatedTabPanel";
 import { ModalShell } from "../shared/ModalShell";
+import { isPdfMastheadLine } from "../Resources/resourceHelpers";
 import { MAIL_SAVED_PILL_CLASS } from "./MailSuggestedEventCard";
 
-function renderPreviewBlocks(text: string): ReactNode[] {
+function renderPreviewBlocks(text: string, isPdf = false): ReactNode[] {
   const blocks: ReactNode[] = [];
   let bullets: string[] = [];
   const flushBullets = (key: string) => {
@@ -20,7 +21,20 @@ function renderPreviewBlocks(text: string): ReactNode[] {
     );
     bullets = [];
   };
-  text.split("\n").forEach((line, idx) => {
+  const lines = text.split("\n");
+  let startIdx = 0;
+  const firstNonEmpty = lines.findIndex((line) => line.trim().length > 0);
+  if (isPdf && firstNonEmpty >= 0 && isPdfMastheadLine(lines[firstNonEmpty])) {
+    blocks.push(
+      <div key="pdf-masthead" className="mb-1 border-b-[1.5px] border-[var(--rule-ink)] pb-2">
+        <p className="text-[12px] font-semibold tracking-[0.06em] uppercase text-[var(--muted)]">
+          {lines[firstNonEmpty].trim()}
+        </p>
+      </div>,
+    );
+    startIdx = firstNonEmpty + 1;
+  }
+  lines.slice(startIdx).forEach((line, idx) => {
     const trimmed = line.trim();
     if (trimmed.startsWith("- ")) {
       bullets.push(trimmed.slice(2));
@@ -264,7 +278,7 @@ export function MailAttachmentPreviewModal({
           ) : (
             <div className="rounded-[14px] bg-[var(--surface-alt)] px-5 py-5 sm:px-6">
               <div className="js-reading-measure space-y-2.5 text-[15px] leading-[1.7] text-[var(--fg)]">
-                {renderPreviewBlocks(displayAtt.previewText)}
+                {renderPreviewBlocks(displayAtt.previewText, displayAtt.resourceKind === "pdf")}
               </div>
             </div>
           )}
