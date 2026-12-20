@@ -1,12 +1,13 @@
 import { Suspense, lazy, memo, useCallback, useEffect, useState, type CSSProperties } from "react";
 import { ResourcesView } from "../Resources/ResourcesView";
 import { ErrorBoundary } from "../shared/ErrorBoundary";
+import type { AiMailDigestReport, AiMailFetchStep } from "../../lib/aiMailDigest";
 import type { CalendarEvent, MailAttachment, MainTab, ToastAction, WorkspaceState } from "../../types";
 
 export type NotifyFn = (msg: string, tone?: "neutral" | "accent" | "danger", action?: ToastAction) => void;
 export type ComposeDraftRequest = { toEmail?: string; subject?: string; body?: string; attachments?: MailAttachment[] };
 export type CalendarFocusRequest = { eventId?: string; date: string; rev: number; draftEvent?: CalendarEvent };
-export type MailFocusRequest = { mailId?: string; rev: number; openImport?: boolean; composeDraft?: ComposeDraftRequest };
+export type MailFocusRequest = { mailId?: string; accountId?: string | null; rev: number; openImport?: boolean; openDigest?: boolean; composeDraft?: ComposeDraftRequest };
 
 const loadCalendarView = () => import("../Calendar/CalendarView").then((m) => ({ default: m.CalendarView }));
 const loadMailView = () => import("../Mail/MailView").then((m) => ({ default: m.MailView }));
@@ -24,6 +25,14 @@ export interface WorkspaceTabHostProps {
   calendarFocus: CalendarFocusRequest | null;
   mailFocus: MailFocusRequest | null;
   newModalTab: MainTab | null;
+  reserveFloatingBarSpace?: boolean;
+  digestReport?: AiMailDigestReport | null;
+  digestFetching?: boolean;
+  digestSteps?: ReadonlyArray<AiMailFetchStep>;
+  onFetchAllMail?: (opts?: { accountId?: string | null; openDigestView?: boolean }) => Promise<unknown>;
+  onScheduleAllDigest?: () => number;
+  onBulkImportMailbox?: (files: FileList | File[], accountId?: string | null) => Promise<void>;
+  onSelectedMailChange?: (mailId: string | null) => void;
   onCloseNewModal: () => void;
   onSelectResource: (id: string | null, edit?: boolean) => void;
   onOpenResourceById: (resourceId: string, edit?: boolean) => void;
@@ -45,6 +54,14 @@ export const WorkspaceTabHost = memo(function WorkspaceTabHost({
   calendarFocus,
   mailFocus,
   newModalTab,
+  reserveFloatingBarSpace = false,
+  digestReport = null,
+  digestFetching = false,
+  digestSteps = [],
+  onFetchAllMail,
+  onScheduleAllDigest,
+  onBulkImportMailbox,
+  onSelectedMailChange,
   onCloseNewModal,
   onSelectResource,
   onOpenResourceById,
@@ -99,7 +116,8 @@ export const WorkspaceTabHost = memo(function WorkspaceTabHost({
     activeTab === tab && animateEnter ? enterStyle : leavingTab === tab ? exitStyle : undefined;
 
   return (
-    <main className="relative min-h-0 flex-1 overflow-hidden">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <main className="relative min-h-0 flex-1 overflow-hidden">
       <div
         style={slotStyle("resources")}
         aria-hidden={activeTab !== "resources" || undefined}
@@ -172,6 +190,13 @@ export const WorkspaceTabHost = memo(function WorkspaceTabHost({
                 isActive={activeTab === "mail"}
                 selectedMailRequest={mailFocus}
                 composeModalOpen={newModalTab === "mail"}
+                digestReport={digestReport}
+                digestFetching={digestFetching}
+                digestSteps={digestSteps}
+                onFetchAllMail={onFetchAllMail}
+                onScheduleAllDigest={onScheduleAllDigest}
+                onBulkImportMailbox={onBulkImportMailbox}
+                onSelectedMailChange={onSelectedMailChange}
                 onCloseComposeModal={onCloseNewModal}
                 onOpenResource={onOpenResourceById}
                 onJumpToCalendar={onJumpToCalendar}
@@ -181,6 +206,10 @@ export const WorkspaceTabHost = memo(function WorkspaceTabHost({
           )}
         </ErrorBoundary>
       </div>
-    </main>
+      </main>
+      {reserveFloatingBarSpace && (
+        <div aria-hidden="true" className="no-print h-[64px] shrink-0 bg-[var(--bg)]" />
+      )}
+    </div>
   );
 });

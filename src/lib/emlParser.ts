@@ -1,5 +1,6 @@
 import type { MailAttachment, MailMessage } from "../types";
 import { parseCsvText } from "./csvHelpers";
+import { inspectPdfBuffer } from "./pdfBlobStore";
 import { safeImageDataUrl, sanitizeSvgForDownload } from "./themedSvg";
 
 const HEADER_LINE_RE = /^[A-Za-z][A-Za-z0-9-]*:\s*/;
@@ -103,9 +104,19 @@ function buildAttachment(headers: Map<string, string>, body: string, mime: strin
     return url ? { id: createId("att-import"), filename, mimeType: mime, sizeLabel, resourceKind: "image", previewText: "Image attachment.", imageDataUrl: url } : null;
   }
   if (mime === "application/pdf" || lower.endsWith(".pdf")) {
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    const info = inspectPdfBuffer(copy.buffer);
+    const pageLabel = `${info.pageCount} page${info.pageCount === 1 ? "" : "s"}`;
+    const hasExtractedText = !info.snippet.startsWith("Uploaded PDF document (");
+    const note = `PDF attachment (${pageLabel}, ${sizeLabel}). (Binary PDF content is not persisted via .eml import — upload the .pdf file directly in Resources.)`;
     return {
-      id: createId("att-import"), filename, mimeType: "application/pdf", sizeLabel, resourceKind: "pdf",
-      previewText: `PDF attachment (${sizeLabel}). (Binary PDF content is not persisted via .eml import — upload the .pdf file directly in Resources.)`,
+      id: createId("att-import"),
+      filename,
+      mimeType: "application/pdf",
+      sizeLabel,
+      resourceKind: "pdf",
+      previewText: hasExtractedText ? `${info.snippet}\n\n${note}` : note,
     };
   }
   if (mime.startsWith("text/") || lower.endsWith(".md") || lower.endsWith(".txt")) {
@@ -181,4 +192,29 @@ export function parseEmlToMailMessage(raw: string, accountId: string, createId: 
     dateIso, preview: finalBody.replace(/\s+/g, " ").slice(0, 140), body: finalBody,
     isUnread: true, isStarred: false, isArchived: false, labels: ["Imported"], attachments, thread: [],
   };
+}
+
+const MBOX_SEPARATOR_RE = /^From \S+ +(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}(?::\d{2})?.*\d{4}\r?$/m;
+const MBOX_SPLIT_RE = /^From \S+ +(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}(?::\d{2})?.*\d{4}\r?\n/m;
+
+/** Split an `.mbox` mailbox dump (or single `.eml`) into parsed `MailMessage[]`. */
+export function parseMailboxTextToMessages(
+  raw: string,
+  accountId: string,
+  createId: (prefix: string) => string,
+): MailMessage[] {
+  if (!raw || typeof raw !== "string") return [];
+  const normalized = raw.replace(/^\uFEFF/, "").trim();
+  if (!normalized) return [];
+  if (!normalized.startsWith("From ") || !MBOX_SEPARATOR_RE.test(normalized)) {
+    const single = parseEmlToMailMessage(normalized, accountId, createId);
+    return single ? [single] : [];
+  }
+  const chunks = normalized.split(MBOX_SPLIT_RE).map((part) => part.trim()).filter(Boolean);
+  const out: MailMessage[] = [];
+  for (const chunk of chunks) {
+    const msg = parseEmlToMailMessage(chunk, accountId, createId);
+    if (msg) out.push(msg);
+  }
+  return out;
 }

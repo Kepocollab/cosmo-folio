@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MotionConfig } from "motion/react";
+import { FolioAiDock } from "./components/AiDock/FolioAiDock";
 import { AppTopBar } from "./components/Layout/AppTopBar";
 import { CommandPalette } from "./components/Layout/CommandPalette";
 import type { PaletteActionId } from "./components/Layout/commandPaletteActions";
 import { WorkspaceTabHost, type CalendarFocusRequest, type ComposeDraftRequest, type MailFocusRequest, type NotifyFn } from "./components/Layout/WorkspaceTabHost";
+import { WorkspaceSidebar } from "./components/Sidebar/WorkspaceSidebar";
 import { ErrorBoundary } from "./components/shared/ErrorBoundary";
 import { ToastBanner } from "./components/shared/ToastBanner";
+import { useAiWorkspaceShell } from "./hooks/useAiWorkspaceShell";
 import { useGlobalShortcuts } from "./hooks/useGlobalShortcuts";
+import { useMediaQuery } from "./hooks/useMediaQuery";
 import { useTheme } from "./hooks/useTheme";
 import { useToast } from "./hooks/useToast";
-import { exportEventsToIcs } from "./lib/ics";
+import { useWorkspaceBackupActions } from "./hooks/useWorkspaceBackupActions";
 import { todayIso } from "./lib/isoDate";
-import { deletePdfBlob } from "./lib/pdfBlobStore";
-import { downloadBlobFile, parseFolderPack, parseWorkspaceBackup, serializeWorkspaceBackup } from "./lib/workspaceBackup";
-import { captureWorkspaceSnapshot } from "./store/undoHistory";
 import { useWorkspaceState, workspaceActions } from "./store/useWorkspaceStore";
 import { getState } from "./store/workspaceStore";
 import type { CalendarEvent, MainTab } from "./types";
@@ -35,6 +36,8 @@ export function App() {
   const state = useWorkspaceState();
   const { theme, setTheme, toggleTheme } = useTheme();
   const { toast, showToast, dismissToast, pauseToast, resumeToast } = useToast();
+  const isDesktopLayout = useMediaQuery("(min-width: 1024px)");
+  const canCoexistRails = useMediaQuery("(min-width: 1280px)");
 
   const [activeTab, setActiveTab] = useState<MainTab>(readInitialTab);
   const [viewDir, setViewDir] = useState(0);
@@ -44,37 +47,19 @@ export function App() {
   const [newModalTab, setNewModalTab] = useState<MainTab | null>(null);
   const [activeResourceId, setActiveResourceId] = useState<string | null>(null);
   const [openResourceInEdit, setOpenResourceInEdit] = useState(false);
+  const [activeMailId, setActiveMailId] = useState<string | null>(null);
   const [calendarFocus, setCalendarFocus] = useState<CalendarFocusRequest | null>(null);
   const [mailFocus, setMailFocus] = useState<MailFocusRequest | null>(null);
+  const [floatingDockExpanded, setFloatingDockExpanded] = useState(false);
 
   const activeTabRef = useRef<MainTab>(activeTab);
   activeTabRef.current = activeTab;
   const leaveTimerRef = useRef<number | null>(null);
-  const blobTimersRef = useRef<Map<string, number>>(new Map());
   const seqRef = useRef(0);
 
   const handleNotify = useCallback<NotifyFn>((msg, tone, action) => showToast(msg, { tone, action }), [showToast]);
   useEffect(() => { try { window.sessionStorage.setItem(ACTIVE_TAB_KEY, activeTab); } catch { /* ignore quota */ } }, [activeTab]);
-  useEffect(() => () => {
-    if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
-    for (const timer of blobTimersRef.current.values()) window.clearTimeout(timer);
-    blobTimersRef.current.clear();
-  }, []);
-
-  const schedulePdfBlobPrune = useCallback((candidateIds: string[]): number[] => {
-    const scheduled: number[] = [];
-    for (const id of candidateIds) {
-      const prev = blobTimersRef.current.get(id);
-      if (prev !== undefined) window.clearTimeout(prev);
-      const timer = window.setTimeout(() => {
-        blobTimersRef.current.delete(id);
-        if (!getState().resources.some((r) => r.id === id && r.hasLocalPdfBlob)) void deletePdfBlob(id);
-      }, 8000);
-      blobTimersRef.current.set(id, timer);
-      scheduled.push(timer);
-    }
-    return scheduled;
-  }, []);
+  useEffect(() => () => { if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current); }, []);
 
   useEffect(() => {
     const onStorageError = (event: Event) => {
@@ -98,19 +83,56 @@ export function App() {
     leaveTimerRef.current = window.setTimeout(() => { leaveTimerRef.current = null; setLeavingTab(null); }, VIEW_EXIT_MS);
   }, []);
 
+  const handleOpenMailDigestTab = useCallback(() => {
+    seqRef.current += 1;
+    setMailFocus({ rev: seqRef.current, openDigest: true });
+    handleNavigateTab("mail");
+  }, [handleNavigateTab]);
+
+  const shell = useAiWorkspaceShell({
+    canDock: isDesktopLayout,
+    canCoexistRails,
+    onNotify: handleNotify,
+    onNavigateTab: handleNavigateTab,
+    onOpenMailDigestTab: handleOpenMailDigestTab,
+  });
+
   const handleToggleSearch = useCallback(() => setSearchOpen((prev) => !prev), []);
   const handleCloseSearch = useCallback(() => setSearchOpen(false), []);
   const handleOpenSearch = useCallback(() => setSearchOpen(true), []);
   const handleCloseNewModal = useCallback(() => setNewModalTab(null), []);
   const handlePrimaryNew = useCallback(() => setNewModalTab(activeTabRef.current), []);
 
-  useGlobalShortcuts({ searchOpen, onToggleSearch: handleToggleSearch, onCloseSearch: handleCloseSearch, onNavigateTab: handleNavigateTab, tabOrder: TAB_ORDER });
+  const handleTriggerFetchMail = useCallback(() => {
+    void shell.runFetchAllMail({ openDigestView: true });
+  }, [shell.runFetchAllMail]);
+
+  const handleDockFetchAllMail = useCallback(
+    () => shell.runFetchAllMail({ openDigestView: false }),
+    [shell.runFetchAllMail],
+  );
+
+  const handleOpenCreate = useCallback((tab: MainTab) => {
+    handleNavigateTab(tab);
+    setNewModalTab(tab);
+  }, [handleNavigateTab]);
+
+  useGlobalShortcuts({
+    searchOpen, onToggleSearch: handleToggleSearch, onCloseSearch: handleCloseSearch,
+    onNavigateTab: handleNavigateTab, tabOrder: TAB_ORDER,
+    onToggleAiDock: shell.toggleAiDock, onToggleSidebar: shell.toggleSidebar,
+    onFetchAllMail: handleTriggerFetchMail,
+  });
 
   const unreadMailCount = useMemo(() => state.messages.filter((m) => !m.isArchived && m.isUnread).length, [state.messages]);
 
   const resetSelection = useCallback(() => {
-    setActiveResourceId(null); setOpenResourceInEdit(false); setCalendarFocus(null); setMailFocus(null); setNewModalTab(null);
-  }, []);
+    seqRef.current += 1;
+    shell.clearDigestReport();
+    setActiveResourceId(null); setOpenResourceInEdit(false); setCalendarFocus(null); setMailFocus({ rev: seqRef.current, openDigest: false }); setNewModalTab(null);
+  }, [shell.clearDigestReport]);
+
+  const backup = useWorkspaceBackupActions({ showToast, resetSelection });
 
   const handleSelectResource = useCallback((id: string | null, edit = false) => {
     setActiveResourceId(id);
@@ -137,7 +159,14 @@ export function App() {
 
   const handleSelectMessageFromPalette = useCallback((mailId: string) => {
     seqRef.current += 1;
+    setActiveMailId(mailId);
     setMailFocus({ mailId, rev: seqRef.current });
+    handleNavigateTab("mail");
+  }, [handleNavigateTab]);
+
+  const handleOpenInboxAccount = useCallback((accountId: string | null) => {
+    seqRef.current += 1;
+    setMailFocus({ accountId, rev: seqRef.current });
     handleNavigateTab("mail");
   }, [handleNavigateTab]);
 
@@ -159,79 +188,6 @@ export function App() {
     handleNavigateTab("mail");
   }, [handleNavigateTab]);
 
-  const handleGoToToday = useCallback(() => handleJumpToCalendar(todayIso()), [handleJumpToCalendar]);
-
-  const handleExportIcs = useCallback(() => {
-    const events = getState().events;
-    downloadBlobFile(`folio-calendar-${todayIso()}.ics`, exportEventsToIcs(events), "text/calendar;charset=utf-8");
-    showToast(`Exported ${events.length} ${events.length === 1 ? "event" : "events"} (.ics)`, { tone: "accent" });
-  }, [showToast]);
-
-  const handleExportWorkspace = useCallback(() => {
-    downloadBlobFile(`folio-backup-${todayIso()}.json`, serializeWorkspaceBackup(getState()), "application/json;charset=utf-8");
-    showToast("Workspace backup exported", { tone: "accent" });
-  }, [showToast]);
-
-  const showUndoRestore = useCallback((message: string, snapshot: ReturnType<typeof captureWorkspaceSnapshot>, removedPdfIds: string[] = []) => {
-    const scheduledIds = removedPdfIds.length > 0 ? schedulePdfBlobPrune(removedPdfIds) : [];
-    resetSelection();
-    showToast(message, {
-      tone: "accent",
-      action: {
-        label: "Undo",
-        onClick: () => {
-          if (workspaceActions.restoreWorkspaceSnapshot(snapshot)) {
-            for (const timer of scheduledIds) window.clearTimeout(timer);
-            for (const id of removedPdfIds) blobTimersRef.current.delete(id);
-            showToast("Workspace restored", { tone: "neutral" });
-          }
-        },
-      },
-    });
-  }, [resetSelection, schedulePdfBlobPrune, showToast]);
-
-  const handleResetDemoData = useCallback((): boolean => {
-    const snapshot = captureWorkspaceSnapshot(getState());
-    const pdfIds = snapshot.resources.filter((r) => r.hasLocalPdfBlob).map((r) => r.id);
-    if (!workspaceActions.resetDemoData()) return false;
-    showUndoRestore("Demo workspace restored", snapshot, pdfIds);
-    return true;
-  }, [showUndoRestore]);
-
-  const handleStartBlankWorkspace = useCallback((): boolean => {
-    const snapshot = captureWorkspaceSnapshot(getState());
-    const pdfIds = snapshot.resources.filter((r) => r.hasLocalPdfBlob).map((r) => r.id);
-    if (!workspaceActions.startBlankWorkspace()) return false;
-    showUndoRestore("Started blank workspace", snapshot, pdfIds);
-    return true;
-  }, [showUndoRestore]);
-
-  const handleImportWorkspace = useCallback((file: File) => {
-    void file.text().then((raw) => {
-      const parsed = parseWorkspaceBackup(raw);
-      if (!parsed) {
-        const pack = parseFolderPack(raw);
-        if (!pack) { showToast("Invalid backup or folder-pack JSON file", { tone: "danger" }); return; }
-        if (pack.resources.length === 0 && pack.events.length === 0) {
-          showToast("This folder pack is empty — nothing to import.", { tone: "neutral" });
-          return;
-        }
-        const snapshot = captureWorkspaceSnapshot(getState());
-        if (!workspaceActions.importFolderPack(pack)) return;
-        showUndoRestore(
-          `Imported "${pack.folder}" (${pack.resources.length} ${pack.resources.length === 1 ? "resource" : "resources"}, ${pack.events.length} ${pack.events.length === 1 ? "event" : "events"})`,
-          snapshot,
-        );
-        return;
-      }
-      const snapshot = captureWorkspaceSnapshot(getState());
-      const keptPdfIds = new Set(parsed.resources.filter((r) => r.hasLocalPdfBlob).map((r) => r.id));
-      const removedPdfIds = snapshot.resources.filter((r) => r.hasLocalPdfBlob && !keptPdfIds.has(r.id)).map((r) => r.id);
-      if (!workspaceActions.importWorkspaceState(parsed)) return;
-      showUndoRestore(`Imported backup (${parsed.resources.length} resources, ${parsed.events.length} events)`, snapshot, removedPdfIds);
-    }).catch(() => showToast("Unable to read backup file", { tone: "danger" }));
-  }, [showUndoRestore, showToast]);
-
   const handleQuickCreateEvent = useCallback((draft: CalendarEvent) => {
     const created = workspaceActions.upsertEvent(draft);
     if (!created) return;
@@ -243,15 +199,25 @@ export function App() {
   }, [handleJumpToCalendar, showToast]);
 
   const handleRunPaletteAction = useCallback((actionId: PaletteActionId) => {
-    if (actionId === "new-note") { handleNavigateTab("resources"); setNewModalTab("resources"); }
+    if (actionId === "fetch-mail-ai") handleTriggerFetchMail();
+    else if (actionId === "toggle-ai-dock") shell.toggleAiDock();
+    else if (actionId === "toggle-sidebar") shell.toggleSidebar();
+    else if (actionId === "new-note") { handleNavigateTab("resources"); setNewModalTab("resources"); }
     else if (actionId === "new-event") { handleNavigateTab("calendar"); setNewModalTab("calendar"); }
     else if (actionId === "compose-mail") { handleNavigateTab("mail"); setNewModalTab("mail"); }
     else if (actionId === "import-mail") handleOpenMailImport();
     else if (actionId === "toggle-theme") toggleTheme();
-    else if (actionId === "go-today") handleGoToToday();
-    else if (actionId === "export-ics") handleExportIcs();
-    else if (actionId === "export-backup") handleExportWorkspace();
-  }, [handleNavigateTab, handleOpenMailImport, toggleTheme, handleGoToToday, handleExportIcs, handleExportWorkspace]);
+    else if (actionId === "go-today") handleJumpToCalendar(todayIso());
+    else if (actionId === "export-ics") backup.handleExportIcs();
+    else if (actionId === "export-backup") backup.handleExportWorkspace();
+  }, [
+    handleTriggerFetchMail, shell.toggleAiDock, shell.toggleSidebar, handleNavigateTab,
+    handleOpenMailImport, toggleTheme, handleJumpToCalendar, backup.handleExportIcs, backup.handleExportWorkspace,
+  ]);
+
+  const isFloatingBarShowing = shell.aiDockVisible && !(shell.aiDockPlacement === "docked" && isDesktopLayout);
+  const aiDockActive = shell.aiDockVisible && !(shell.aiDockPlacement === "docked" && isDesktopLayout && shell.aiDockCollapsed);
+  const pinnedSidebarWidth = shell.sidebarOpen && shell.sidebarPinned && isDesktopLayout ? 256 : 0;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -259,18 +225,47 @@ export function App() {
         <div className="js-atmosphere flex h-full w-full flex-col overflow-hidden bg-[var(--bg)] text-[var(--fg)]">
           <AppTopBar
             activeTab={activeTab} unreadMailCount={unreadMailCount} theme={theme} userProfile={state.userProfile}
+            sidebarOpen={shell.sidebarOpen} aiDockActive={aiDockActive}
+            onToggleSidebar={shell.toggleSidebar} onToggleAiDock={shell.toggleAiDock}
             onNavigateTab={handleNavigateTab} onOpenSearch={handleOpenSearch} onToggleTheme={toggleTheme}
-            onThemeChange={setTheme} onExportWorkspace={handleExportWorkspace} onImportWorkspace={handleImportWorkspace}
-            onStartBlankWorkspace={handleStartBlankWorkspace} onResetDemoData={handleResetDemoData} onPrimaryNew={handlePrimaryNew}
+            onThemeChange={setTheme} onExportWorkspace={backup.handleExportWorkspace}
+            onImportWorkspace={backup.handleImportWorkspace} onStartBlankWorkspace={backup.handleStartBlankWorkspace}
+            onResetDemoData={backup.handleResetDemoData} onPrimaryNew={handlePrimaryNew}
           />
-          <WorkspaceTabHost
-            activeTab={activeTab} leavingTab={leavingTab} animateEnter={animateEnter} viewDir={viewDir} state={state}
-            activeResourceId={activeResourceId} openResourceInEdit={openResourceInEdit} calendarFocus={calendarFocus}
-            mailFocus={mailFocus} newModalTab={newModalTab} onCloseNewModal={handleCloseNewModal}
-            onSelectResource={handleSelectResource} onOpenResourceById={handleOpenResourceById}
-            onOpenMailById={handleSelectMessageFromPalette} onJumpToCalendar={handleJumpToCalendar}
-            onOpenEventDraft={handleOpenEventDraft} onOpenComposeDraft={handleOpenComposeDraft} onNotify={handleNotify}
-          />
+          <div className="relative flex min-h-0 flex-1 overflow-hidden">
+            <WorkspaceSidebar
+              open={shell.sidebarOpen} pinned={shell.sidebarPinned} canPin={isDesktopLayout}
+              resources={state.resources} events={state.events} accounts={state.mailAccounts} messages={state.messages}
+              activeResourceId={activeResourceId} digestReport={shell.digestReport} digestFetching={shell.digestFetching}
+              onTogglePin={shell.toggleSidebarPin} onClose={shell.closeSidebar}
+              onOpenResource={handleOpenResourceById} onJumpToCalendar={handleJumpToCalendar}
+              onOpenInboxAccount={handleOpenInboxAccount}
+              onOpenCreate={handleOpenCreate}
+              onFetchAllMail={handleTriggerFetchMail} onOpenDigest={handleOpenMailDigestTab}
+            />
+            <WorkspaceTabHost
+              activeTab={activeTab} leavingTab={leavingTab} animateEnter={animateEnter} viewDir={viewDir} state={state}
+              activeResourceId={activeResourceId} openResourceInEdit={openResourceInEdit} calendarFocus={calendarFocus}
+              mailFocus={mailFocus} newModalTab={newModalTab} reserveFloatingBarSpace={isFloatingBarShowing}
+              digestReport={shell.digestReport} digestFetching={shell.digestFetching} digestSteps={shell.digestSteps}
+              onFetchAllMail={shell.runFetchAllMail} onScheduleAllDigest={shell.scheduleAllDigestEvents}
+              onBulkImportMailbox={shell.bulkImportMailboxFiles} onSelectedMailChange={setActiveMailId}
+              onCloseNewModal={handleCloseNewModal} onSelectResource={handleSelectResource}
+              onOpenResourceById={handleOpenResourceById} onOpenMailById={handleSelectMessageFromPalette}
+              onJumpToCalendar={handleJumpToCalendar} onOpenEventDraft={handleOpenEventDraft}
+              onOpenComposeDraft={handleOpenComposeDraft} onNotify={handleNotify}
+            />
+            <FolioAiDock
+              visible={shell.aiDockVisible} placement={shell.aiDockPlacement} collapsed={shell.aiDockCollapsed}
+              canDock={isDesktopLayout} reservedSiblingWidth={pinnedSidebarWidth} state={state} activeResourceId={activeResourceId} activeMailId={activeMailId}
+              onChangePlacement={shell.setAiDockPlacement} onChangeCollapsed={shell.setAiDockCollapsed}
+              onOpenResource={handleOpenResourceById} onOpenMail={handleSelectMessageFromPalette}
+              onJumpToCalendar={handleJumpToCalendar} onOpenComposeDraft={handleOpenComposeDraft}
+              onFetchAllMail={handleDockFetchAllMail}
+              onOpenDigest={handleOpenMailDigestTab} onScheduleAllDigest={shell.scheduleAllDigestEvents}
+              onFloatingExpandedChange={setFloatingDockExpanded}
+            />
+          </div>
           <CommandPalette
             open={searchOpen} onClose={handleCloseSearch} theme={theme}
             resources={state.resources} events={state.events} messages={state.messages}
@@ -278,7 +273,10 @@ export function App() {
             onQuickCreateEvent={handleQuickCreateEvent} onSelectResource={handleOpenResourceById}
             onSelectEvent={handleSelectEventFromPalette} onSelectMessage={handleSelectMessageFromPalette}
           />
-          <ToastBanner toast={toast} onDismiss={dismissToast} onPause={pauseToast} onResume={resumeToast} />
+          <ToastBanner
+            toast={toast} onDismiss={dismissToast} onPause={pauseToast} onResume={resumeToast}
+            liftForFloatingBar={isFloatingBarShowing} floatingBarExpanded={floatingDockExpanded}
+          />
         </div>
       </ErrorBoundary>
     </MotionConfig>

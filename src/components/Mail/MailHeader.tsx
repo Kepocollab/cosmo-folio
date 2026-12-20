@@ -1,5 +1,5 @@
 import { memo, useMemo } from "react";
-import { Archive, CheckCheck, Upload } from "lucide-react";
+import { Archive, CheckCheck, CloudDownload, FileText, Upload } from "lucide-react";
 import type { MailAccount } from "../../types";
 import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { AppSelect, type AppSelectOption } from "../shared/AppSelect";
@@ -10,10 +10,15 @@ export interface MailHeaderProps {
   showArchived: boolean;
   archivedCount: number;
   unreadCount: number;
+  digestFetching?: boolean;
+  hasDigest?: boolean;
+  showingDigest?: boolean;
   onSelectAccount: (accountId: string | null) => void;
   onToggleArchived: () => void;
   onOpenImport: () => void;
   onMarkAllRead: () => void;
+  onFetchAllMail?: () => void;
+  onToggleDigest?: () => void;
 }
 
 const ALL_INBOXES_VALUE = "__all__";
@@ -24,10 +29,15 @@ export const MailHeader = memo(function MailHeader({
   showArchived,
   archivedCount,
   unreadCount,
+  digestFetching = false,
+  hasDigest = false,
+  showingDigest = false,
   onSelectAccount,
   onToggleArchived,
   onOpenImport,
   onMarkAllRead,
+  onFetchAllMail,
+  onToggleDigest,
 }: MailHeaderProps) {
   const accountOptions = useMemo<ReadonlyArray<AppSelectOption<string>>>(
     () => [
@@ -89,25 +99,57 @@ export const MailHeader = memo(function MailHeader({
           <Upload className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
           <span className="hidden sm:inline">Import</span>
         </button>
+
+        {hasDigest && onToggleDigest && (
+          <button
+            type="button"
+            onClick={onToggleDigest}
+            aria-pressed={showingDigest}
+            aria-label="AI Mail Digest"
+            className={`js-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full ps-2.5 pe-3 text-[12.5px] font-medium whitespace-nowrap ${
+              showingDigest ? "js-btn-ink" : "js-btn-ghost"
+            }`}
+          >
+            <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
+            <span className="hidden md:inline">AI Digest</span>
+          </button>
+        )}
       </div>
 
-      <AnimatedBanner
-        show={!showArchived && unreadCount > 0}
-        bannerKey="mail-mark-all-read"
-        variant="pill"
-        className="flex shrink-0 items-center"
-      >
-        <button
-          type="button"
-          onClick={onMarkAllRead}
-          title="Mark all inbox messages as read"
-          aria-label="Mark all read"
-          className="js-btn-ghost inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg text-[12.5px] font-medium whitespace-nowrap sm:w-auto sm:px-2.5"
+      <div className="flex shrink-0 items-center gap-1.5">
+        <AnimatedBanner
+          show={!showArchived && unreadCount > 0}
+          bannerKey="mail-mark-all-read"
+          variant="pill"
+          className="flex shrink-0 items-center"
         >
-          <CheckCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
-          <span className="hidden sm:inline">Mark all read</span>
-        </button>
-      </AnimatedBanner>
+          <button
+            type="button"
+            onClick={onMarkAllRead}
+            title="Mark all inbox messages as read"
+            aria-label="Mark all read"
+            className="js-btn-ghost inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg text-[12.5px] font-medium whitespace-nowrap sm:w-auto sm:px-2.5"
+          >
+            <CheckCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
+            <span className="hidden lg:inline">Mark all read</span>
+          </button>
+        </AnimatedBanner>
+
+        {onFetchAllMail && (
+          <button
+            type="button"
+            disabled={digestFetching}
+            onClick={onFetchAllMail}
+            aria-label="Fetch mail and PDFs"
+            title="Fetch all emails and extract embedded PDFs into Resources"
+            className="js-btn-primary js-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full ps-2.5 pe-3 text-[12.5px] font-medium whitespace-nowrap"
+          >
+            <CloudDownload className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+            <span className="hidden sm:inline">{digestFetching ? "Fetching…" : "Fetch mail & PDFs"}</span>
+            <span className="sm:hidden">{digestFetching ? "Sync…" : "Fetch"}</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 });

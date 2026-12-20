@@ -5,8 +5,10 @@ import { isEditableTarget } from "./mailHelpers";
 
 export type MailFocusRequestData = {
   mailId?: string;
+  accountId?: string | null;
   rev: number;
   openImport?: boolean;
+  openDigest?: boolean;
   composeDraft?: {
     toEmail?: string;
     subject?: string;
@@ -33,6 +35,7 @@ export interface UseMailSelectionSyncOptions {
   onToggleRead: (id: string, unread?: boolean) => void;
   onOpenImport: () => void;
   onOpenComposeDraft: (draft: NonNullable<MailFocusRequestData["composeDraft"]>) => void;
+  onSetShowDigest?: (open: boolean) => void;
 }
 
 /** Keep mail selection synchronized with external open/import/compose requests and filters. */
@@ -54,6 +57,7 @@ export function useMailSelectionSync({
   onToggleRead,
   onOpenImport,
   onOpenComposeDraft,
+  onSetShowDigest,
 }: UseMailSelectionSyncOptions): void {
   const lastRequestRevRef = useRef(-1);
 
@@ -61,6 +65,13 @@ export function useMailSelectionSync({
     if (!selectedMailRequest || selectedMailRequest.rev === lastRequestRevRef.current) return;
     lastRequestRevRef.current = selectedMailRequest.rev;
 
+    if (selectedMailRequest.accountId !== undefined) {
+      onSelectAccountId(selectedMailRequest.accountId);
+      onSetShowArchived(false);
+    }
+    if (typeof selectedMailRequest.openDigest === "boolean") {
+      onSetShowDigest?.(selectedMailRequest.openDigest);
+    }
     if (selectedMailRequest.openImport) {
       onOpenImport();
     }
@@ -68,6 +79,7 @@ export function useMailSelectionSync({
       onOpenComposeDraft(selectedMailRequest.composeDraft);
     }
     if (!selectedMailRequest.mailId) return;
+    onSetShowDigest?.(false);
 
     const target = messages.find((m) => m.id === selectedMailRequest.mailId);
     if (!target) return;
@@ -99,6 +111,7 @@ export function useMailSelectionSync({
     onToggleRead,
     onOpenImport,
     onOpenComposeDraft,
+    onSetShowDigest,
   ]);
 
   useEffect(() => {

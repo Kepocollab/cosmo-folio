@@ -2014,6 +2014,272 @@ def run_wave12f_e2e(browser: Browser, base_url: str, err_log: NetworkAndErrorLog
     }
 
 
+def run_ai_workspace_e2e(browser: Browser, base_url: str, err_log: NetworkAndErrorLog) -> dict[str, Any]:
+    """Verify WorkspaceSidebar, FolioAiDock floating/docked/retracted flows, and Fetch mail & PDFs -> Digest -> Schedule all -> Undo."""
+    steps: dict[str, bool] = {}
+    notes: list[str] = []
+    errors: list[str] = []
+
+    try:
+        with open_context(browser, 1440, 900, theme="light") as (_ctx, page):
+            err_log.attach(page, "ai-workspace-e2e")
+            page.goto(f"{base_url}/", wait_until="networkidle")
+            settle(page, 380)
+
+            # 1) WorkspaceSidebar: open drawer -> pin inline -> close
+            page.locator('header button[aria-label="Toggle sidebar"]').click()
+            drawer = page.get_by_role("dialog", name="Workspace sidebar")
+            drawer.wait_for(state="visible")
+            settle(page, 220)
+            steps["sidebar_opened_drawer"] = drawer.is_visible()
+
+            page.locator('button[aria-label="Pin sidebar"]').click()
+            pinned_aside = page.locator('aside[aria-label="Workspace sidebar"]').first
+            pinned_aside.wait_for(state="visible")
+            unpin_btn = pinned_aside.locator('button[aria-label="Unpin sidebar"]')
+            unpin_btn.wait_for(state="visible")
+            settle(page, 220)
+            overflow_pinned = int(page.evaluate("() => Math.round(document.documentElement.scrollWidth - window.innerWidth)"))
+            steps["sidebar_pinned_inline"] = (
+                pinned_aside.is_visible()
+                and unpin_btn.get_attribute("aria-pressed") == "true"
+                and overflow_pinned <= 0
+            )
+            if not steps["sidebar_pinned_inline"]:
+                errors.append(f"Sidebar pin check failed (overflow={overflow_pinned}).")
+
+            pinned_aside.locator('button[aria-label="Close sidebar"]').click()
+            pinned_aside.wait_for(state="hidden")
+            settle(page, 220)
+            steps["sidebar_closed_cleanly"] = pinned_aside.count() == 0 or not pinned_aside.is_visible()
+
+            # 2) FolioAiDock: expand floating bar -> dock right -> retract to edge tab -> reopen
+            dock_shell = page.locator('[data-dock-shell="true"]').first
+            dock_shell.wait_for(state="visible")
+            page.locator('button[aria-label="Expand AI panel"]').click()
+            collapse_pill = page.locator('button[aria-label="Collapse to floating bar"]')
+            collapse_pill.wait_for(state="visible")
+            settle(page, 240)
+            overflow_expanded = int(page.evaluate("() => Math.round(document.documentElement.scrollWidth - window.innerWidth)"))
+            steps["dock_floating_expanded"] = (
+                dock_shell.get_attribute("data-dock-placement") == "floating"
+                and collapse_pill.is_visible()
+                and page.locator('button:has-text("Fetch all emails & PDFs")').first.is_visible()
+                and overflow_expanded <= 0
+            )
+            if not steps["dock_floating_expanded"]:
+                errors.append(f"Floating AI dock expand check failed (overflow={overflow_expanded}).")
+
+            dock_shell.locator('button[data-dock-placement-toggle="true"]').click()
+            retract_btn = dock_shell.locator('button[data-dock-retract="true"]')
+            retract_btn.wait_for(state="visible")
+            settle(page, 320)
+            overflow_docked = int(page.evaluate("() => Math.round(document.documentElement.scrollWidth - window.innerWidth)"))
+            steps["dock_switched_to_right_panel"] = (
+                dock_shell.get_attribute("data-dock-placement") == "docked"
+                and dock_shell.get_attribute("data-dock-collapsed") == "false"
+                and retract_btn.is_visible()
+                and overflow_docked <= 0
+            )
+            if not steps["dock_switched_to_right_panel"]:
+                errors.append(f"Docked right side panel check failed (overflow={overflow_docked}).")
+
+            retract_btn.click()
+            edge_tab = page.locator('button[data-dock-retracted-tab="true"][data-open="true"]')
+            edge_tab.wait_for(state="visible")
+            settle(page, 360)
+            steps["dock_retracted_to_edge_tab"] = (
+                dock_shell.get_attribute("data-dock-collapsed") == "true"
+                and edge_tab.is_visible()
+            )
+            if not steps["dock_retracted_to_edge_tab"]:
+                errors.append("Docked AI panel did not retract to the right edge tab.")
+
+            edge_tab.click()
+            retract_btn.wait_for(state="visible")
+            settle(page, 360)
+            steps["dock_reopened_from_edge_tab"] = (
+                dock_shell.get_attribute("data-dock-collapsed") == "false"
+                and dock_shell.locator('textarea[aria-label="Ask Folio AI"]').is_visible()
+            )
+            if not steps["dock_reopened_from_edge_tab"]:
+                errors.append("Docked AI panel did not reopen from the right edge tab.")
+
+            # 3) Fetch mail & PDFs -> MailAiDigestView -> Schedule all -> Undo
+            click_workspace_tab(page, "Mail")
+            page.locator('button[aria-label="Fetch mail and PDFs"]').click()
+            digest_section = page.locator('section[aria-label="AI Mail Digest"]')
+            digest_section.wait_for(state="visible")
+            digest_section.locator("text=AI Mail & PDF Digest").wait_for(state="visible")
+            attachments_section = digest_section.locator('section[aria-label="Extracted PDFs and attachments"]')
+            attachments_section.wait_for(state="visible")
+            settle(page, 280)
+
+            filed_check = page.evaluate(
+                f"""() => {{
+                  const raw = window.localStorage.getItem({json.dumps(WORKSPACE_STORAGE_KEY)});
+                  if (!raw) return {{ ok: false, eventCount: 0, resourceCount: 0, hasDpPdf: false }};
+                  const st = JSON.parse(raw);
+                  const res = st.resources || [];
+                  const evs = st.events || [];
+                  return {{
+                    ok: true,
+                    eventCount: evs.length,
+                    resourceCount: res.length,
+                    hasDpPdf: res.some((r) => String(r.title || "").includes("Dynamic Programming") || String(r.sourceAttachmentId || "").length > 0),
+                  }};
+                }}"""
+            )
+            steps["fetch_mail_opens_digest_with_pdfs"] = (
+                digest_section.is_visible()
+                and attachments_section.is_visible()
+                and bool(filed_check["ok"])
+                and bool(filed_check["hasDpPdf"])
+            )
+            notes.append(f"after_fetch={filed_check}")
+            if not steps["fetch_mail_opens_digest_with_pdfs"]:
+                errors.append(f"Fetch mail & PDFs digest check failed: {filed_check}")
+
+            dismiss_toasts(page)
+            events_before = int(filed_check["eventCount"])
+            schedule_all_btn = digest_section.locator('section[aria-label="Detected deadlines and events"] button:has-text("Schedule all")').first
+            schedule_all_btn.wait_for(state="visible")
+            schedule_all_btn.click()
+
+            page.wait_for_function(
+                f"""(beforeCount) => {{
+                  const raw = window.localStorage.getItem({json.dumps(WORKSPACE_STORAGE_KEY)});
+                  if (!raw) return false;
+                  const evs = JSON.parse(raw).events || [];
+                  return evs.length > beforeCount;
+                }}""",
+                arg=events_before,
+                timeout=5000,
+            )
+            settle(page, 240)
+            events_after = int(
+                page.evaluate(
+                    f"""() => {{
+                      const raw = window.localStorage.getItem({json.dumps(WORKSPACE_STORAGE_KEY)});
+                      return raw ? (JSON.parse(raw).events || []).length : 0;
+                    }}"""
+                )
+            )
+            undo_btn = page.locator('[role="status"] button:has-text("Undo")').first
+            undo_btn.wait_for(state="visible")
+            steps["digest_schedule_all_adds_events"] = (
+                events_after > events_before
+                and schedule_all_btn.count() == 0
+                and undo_btn.is_visible()
+            )
+            notes.append(f"events_before={events_before} events_after={events_after}")
+            if not steps["digest_schedule_all_adds_events"]:
+                errors.append(f"Schedule all check failed: before={events_before}, after={events_after}")
+
+            undo_btn.click()
+            page.wait_for_function(
+                f"""(expectedCount) => {{
+                  const raw = window.localStorage.getItem({json.dumps(WORKSPACE_STORAGE_KEY)});
+                  if (!raw) return false;
+                  const evs = JSON.parse(raw).events || [];
+                  return evs.length === expectedCount;
+                }}""",
+                arg=events_before,
+                timeout=5000,
+            )
+            schedule_all_btn.wait_for(state="visible")
+            settle(page, 220)
+            events_undone = int(
+                page.evaluate(
+                    f"""() => {{
+                      const raw = window.localStorage.getItem({json.dumps(WORKSPACE_STORAGE_KEY)});
+                      return raw ? (JSON.parse(raw).events || []).length : 0;
+                    }}"""
+                )
+            )
+            steps["digest_schedule_all_undo_restores"] = (
+                events_undone == events_before and schedule_all_btn.is_visible()
+            )
+            if not steps["digest_schedule_all_undo_restores"]:
+                errors.append(f"Undo schedule all failed: expected={events_before}, got={events_undone}")
+
+            # 4) Verify New badge on filed PDFs + opening Digest mail clears incompatible Starred filter
+            new_badge_count = digest_section.locator('section[aria-label="Extracted PDFs and attachments"] span:text-is("New")').count()
+            digest_section.locator('button:has-text("Back to inbox")').click()
+            settle(page, 180)
+            page.locator('button:has-text("Starred")').click()
+            settle(page, 160)
+            page.locator('button[aria-label="AI Mail Digest"]').click()
+            digest_section.wait_for(state="visible")
+            settle(page, 180)
+            digest_section.locator('button:has-text("CS 201 Lecture 11")').first.click()
+            settle(page, 220)
+            reader_opened = page.locator('article h1:has-text("CS 201 Lecture 11")').count() > 0
+            steps["digest_new_badge_and_filter_override"] = new_badge_count > 0 and reader_opened
+            if not steps["digest_new_badge_and_filter_override"]:
+                errors.append(f"Digest New badge ({new_badge_count}) or filter-override open ({reader_opened}) failed.")
+
+        # 5) Mobile (420x844): Toggle AI assistant hides floating bar even when placement=docked, and expanded fetch toast clears MailHeader
+        with open_context(browser, 420, 844, theme="light") as (_ctx, page):
+            err_log.attach(page, "ai-workspace-e2e-mobile")
+            page.goto(f"{base_url}/", wait_until="networkidle")
+            page.evaluate("() => localStorage.setItem('cosmo-folio.ai-dock-placement', 'docked')")
+            page.reload(wait_until="networkidle")
+            settle(page, 260)
+            toggle_btn = page.locator('header button[aria-label="Toggle AI assistant"]')
+            dock_shell = page.locator('[data-dock-shell="true"]')
+            toggle_btn.click()
+            settle(page, 240)
+            hid_on_mobile = (
+                toggle_btn.get_attribute("aria-pressed") == "false"
+                and dock_shell.get_attribute("aria-hidden") == "true"
+            )
+            toggle_btn.click()
+            settle(page, 240)
+            click_workspace_tab(page, "Mail")
+            page.locator('button[aria-label="Expand AI panel"]').click()
+            settle(page, 220)
+            page.locator('button:has-text("Fetch all emails & PDFs")').click()
+            settle(page, 420)
+            mobile_check = page.evaluate(
+                """() => {
+                  const toast = document.querySelector('[role="status"] > div')?.getBoundingClientRect();
+                  const hdrBtns = Array.from(document.querySelectorAll('main button')).filter((b) => {
+                    const r = b.getBoundingClientRect();
+                    return r.width > 0 && r.height > 0 && r.top >= 50 && r.bottom <= 145;
+                  });
+                  const overlaps = toast
+                    ? hdrBtns.filter((b) => {
+                        const r = b.getBoundingClientRect();
+                        return !(toast.right <= r.left || toast.left >= r.right || toast.bottom <= r.top || toast.top >= r.bottom);
+                      }).length
+                    : 0;
+                  const citedNew = Array.from(document.querySelectorAll('[data-dock-shell="true"] button')).some((b) =>
+                    /Dynamic Programming|Problem Set 6|Grant|LiDAR/.test(b.textContent || "")
+                  );
+                  return { hasToast: Boolean(toast), overlaps, citedNew };
+                }"""
+            )
+            steps["mobile_toggle_docked_and_toast_clear"] = (
+                hid_on_mobile
+                and bool(mobile_check["hasToast"])
+                and int(mobile_check["overlaps"]) == 0
+                and bool(mobile_check["citedNew"])
+            )
+            notes.append(f"mobile_check={mobile_check}")
+            if not steps["mobile_toggle_docked_and_toast_clear"]:
+                errors.append(f"Mobile dock toggle/toast/citation check failed: hid={hid_on_mobile}, {mobile_check}")
+    except Exception as exc:  # noqa: BLE001
+        errors.append(f"AI workspace E2E exception: {exc}")
+
+    return {
+        "steps": steps,
+        "notes": notes,
+        "errors": errors,
+        "passed": len(errors) == 0 and len(steps) == 12 and all(steps.values()),
+    }
+
+
 def run_reduced_motion(browser: Browser, base_url: str) -> dict[str, Any]:
     rm_log = NetworkAndErrorLog()
     overflows: dict[str, int] = {}
@@ -2087,6 +2353,7 @@ def main() -> int:
             e2e_data = run_e2e_persistence(browser, server.base_url, err_log)
             overflow_e2e_data = run_overflow_menu_e2e(browser, server.base_url, err_log)
             wave12f_e2e_data = run_wave12f_e2e(browser, server.base_url, err_log)
+            ai_workspace_e2e_data = run_ai_workspace_e2e(browser, server.base_url, err_log)
             reduced_data = run_reduced_motion(browser, server.base_url)
 
     matrix = matrix_data["matrix"]
@@ -2126,6 +2393,7 @@ def main() -> int:
         "e2e_persistence": bool(e2e_data["passed"]),
         "overflow_menu_e2e": bool(overflow_e2e_data["passed"]),
         "wave12f_e2e": bool(wave12f_e2e_data["passed"]),
+        "ai_workspace_e2e": bool(ai_workspace_e2e_data["passed"]),
         "reduced_motion_pass": bool(reduced_data["passed"]),
     }
     all_passed = all(gates.values())
@@ -2160,6 +2428,7 @@ def main() -> int:
         "e2e": e2e_data,
         "overflow_menu_e2e": overflow_e2e_data,
         "wave12f_e2e": wave12f_e2e_data,
+        "ai_workspace_e2e": ai_workspace_e2e_data,
         "reduced_motion": reduced_data,
     }
 
@@ -2203,6 +2472,7 @@ def main() -> int:
         "failed_requests": len(err_log.failed_requests),
         "overflow_menu_e2e": bool(overflow_e2e_data["passed"]),
         "wave12f_e2e": bool(wave12f_e2e_data["passed"]),
+        "ai_workspace_e2e": bool(ai_workspace_e2e_data["passed"]),
         "report": str(report_path.relative_to(ROOT)),
     }
     print(json.dumps(summary, indent=2))

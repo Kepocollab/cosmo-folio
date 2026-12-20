@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Search, X } from "lucide-react";
 import { DIALOG_VARIANTS, REDUCED_FADE, SCRIM_VARIANTS } from "../../lib/motion";
+import { acquireModalOverlay } from "../../lib/overlayState";
 import type { CalendarEvent, MailMessage, MainTab, ResourceItem, ThemeMode } from "../../types";
 import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { useFocusTrap } from "../shared/ModalShell";
@@ -43,6 +44,7 @@ export const CommandPalette = memo(function CommandPalette({
   const reduced = useReducedMotion();
 
   useFocusTrap(dialogRef, open, inputRef);
+  useLayoutEffect(() => (open ? acquireModalOverlay() : undefined), [open]);
 
   useEffect(() => {
     if (!open) { highlightReadyRef.current = false; return; }

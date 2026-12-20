@@ -8,6 +8,9 @@ export interface UseGlobalShortcutsOptions {
   onCloseSearch: () => void;
   onNavigateTab: (tab: MainTab) => void;
   tabOrder: readonly MainTab[];
+  onToggleAiDock?: () => void;
+  onToggleSidebar?: () => void;
+  onFetchAllMail?: () => void;
 }
 
 export function useGlobalShortcuts({
@@ -16,11 +19,34 @@ export function useGlobalShortcuts({
   onCloseSearch,
   onNavigateTab,
   tabOrder,
+  onToggleAiDock,
+  onToggleSidebar,
+  onFetchAllMail,
 }: UseGlobalShortcutsOptions): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
       const key = event.key.toLowerCase();
+
+      if (event.shiftKey) {
+        if (key === "b" && onToggleSidebar) {
+          if (document.querySelector('[data-modal-overlay="true"]')) return;
+          event.preventDefault();
+          onToggleSidebar();
+        } else if (key === "m" && onFetchAllMail) {
+          if (hasFloatingOverlay()) return;
+          event.preventDefault();
+          onFetchAllMail();
+        }
+        return;
+      }
+
+      if (key === "j" && onToggleAiDock) {
+        if (hasFloatingOverlay()) return;
+        event.preventDefault();
+        onToggleAiDock();
+        return;
+      }
 
       if (key === "k") {
         if (!searchOpen && hasFloatingOverlay()) return;
@@ -45,5 +71,5 @@ export function useGlobalShortcuts({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [searchOpen, onToggleSearch, onCloseSearch, onNavigateTab, tabOrder]);
+  }, [searchOpen, onToggleSearch, onCloseSearch, onNavigateTab, tabOrder, onToggleAiDock, onToggleSidebar, onFetchAllMail]);
 }

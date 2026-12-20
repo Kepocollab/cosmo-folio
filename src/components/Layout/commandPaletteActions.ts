@@ -6,6 +6,7 @@ import type {
 } from "../../types";
 
 export type PaletteActionId =
+  | "fetch-mail-ai" | "toggle-ai-dock" | "toggle-sidebar"
   | "new-note" | "new-event" | "compose-mail" | "import-mail"
   | "toggle-theme" | "go-today" | "export-ics" | "export-backup";
 
@@ -39,6 +40,9 @@ interface ActionDescriptor {
 
 function getContextualActions(theme: ThemeMode): ActionDescriptor[] {
   return [
+    { actionId: "fetch-mail-ai", title: "Fetch all mail & PDFs (AI Digest)", meta: "Scan inboxes, file PDFs & extract deadlines", shortcut: "⌘⇧M", keywords: "ai fetch sync mail pdf pdfs extract digest inbox courses attachments" },
+    { actionId: "toggle-ai-dock", title: "Toggle Folio AI floating bar / dock", meta: "Show or retract AI assistant", shortcut: "⌘J", keywords: "ai assistant dock floating bar chat panel prompt" },
+    { actionId: "toggle-sidebar", title: "Toggle workspace sidebar", meta: "Folders, favorites & inboxes drawer", shortcut: "⌘⇧B", keywords: "sidebar drawer folders navigation pin workspace" },
     { actionId: "new-note", title: "New note", meta: "Create a resource", keywords: "new create add note resource doc markdown draft write" },
     { actionId: "new-event", title: "New event", meta: "Schedule on calendar", keywords: "new create add event calendar meeting exam deadline schedule" },
     { actionId: "compose-mail", title: "Compose mail", meta: "Write a new message", keywords: "new compose write send mail email message draft" },

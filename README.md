@@ -8,11 +8,11 @@ Built for **Cosmo Hacks 2026 · College / University division**.
 
 ## Try it in under a minute
 
-1. Open **Mail** and select Prof. Brooks' midterm email (*CS 201 Midterm Scope & Extra Office Hours*), which surfaces **both** Extra Office Hours and the CS 201 Midterm Exam.
-2. Click **Plan this email** (or **Add to Calendar** on an individual card and **Save to Resources** on the attachment) without leaving the message.
-3. Follow **In Calendar · View** or **Saved · Open** to jump straight between the event, the study guide, and the source email — then reload (`⌘R`) to confirm everything persists locally.
+1. Click **Fetch mail & PDFs** (`⌘⇧M` in Mail, the workspace sidebar, or the floating **Folio AI** bar) to scan all inbox threads, extract embedded PDFs/slides/CSVs into **Resources**, and open the **AI Mail & PDF Digest** with one-click **Schedule all** (+ atomic Undo).
+2. Or open **Mail** and select Prof. Brooks' midterm email (*CS 201 Midterm Scope & Extra Office Hours*), which surfaces **both** Extra Office Hours and the CS 201 Midterm Exam — then click **Plan this email** without leaving the message.
+3. Toggle the pinnable **Workspace Sidebar** (`⌘⇧B`) or expand/dock the **Folio AI** floating bar (`⌘J`) to ask questions across your emails, PDFs, notes, and Calendar — then reload (`⌘R`) to confirm everything persists locally.
 
-Start with the included Oakridge University sample workspace. No account or API key is required. The demo inbox is fictional: it does not connect to a real mailbox or send external email.
+Start with the included Oakridge University sample workspace. No account or API key is required (offline Local AI works out of the box, with optional BYOK Gemini 2.5 Flash). The demo inbox is fictional: it does not connect to a real mailbox or send external email.
 
 ## Cross-tab dataflow
 
@@ -57,9 +57,10 @@ flowchart LR
 | --- | --- |
 | **Resources** | Browse folders and files, import local files, edit Markdown notes and slide decks, edit CSV spreadsheets with live sums, and follow linked events or emails. |
 | **Calendar** | Switch between a fixed 42-cell Month grid, overlap-aware Week view (drag-move & 15-min resize), and Agenda; import/export RFC 5545 `.ics` files. |
-| **Mail** | Read fictional threaded accounts, paste or import `.eml` messages, detect multiple events with overlap cues, and bundle actions with **Plan this email**. |
+| **Mail** | Read fictional threaded accounts, bulk-import `.eml` / `.mbox` mailboxes or pasted text, run **Fetch mail & PDFs** (`⌘⇧M`) to auto-file attachments and build an **AI Mail & PDF Digest** with **Schedule all** + Undo, detect multiple events with overlap cues, and bundle actions with **Plan this email**. |
+| **Sidebar & Folio AI** | Toggle the pinnable **Workspace Sidebar** (`⌘⇧B`) for inboxes, favorites, folders, and upcoming items; use the draggable **Folio AI** floating bar (`⌘J`) that docks into a resizable, retractable right side panel with offline Local AI or optional Gemini 2.5 Flash (BYOK). |
 
-> **Honesty note on PDFs & sync:** Folio supports Markdown-backed handouts + local IndexedDB binary `.pdf` upload/download — no cloud sync or server parsing. Workspace metadata persists in `localStorage` (`cosmo-folio.workspace.v1`), and uploaded `.pdf` binaries stay in browser IndexedDB on this device.
+> **Honesty note on PDFs, AI & sync:** Folio supports Markdown-backed handouts, base64 `.eml`/`.mbox` text extraction, and local IndexedDB binary `.pdf` upload/download — no cloud sync or backend server. Workspace metadata persists in `localStorage` (`cosmo-folio.workspace.v1`) and uploaded `.pdf` binaries stay in browser IndexedDB on this device. Folio Local AI runs 100% locally; if you opt into **Gemini 2.5 Flash (BYOK)**, your API key stays in browser `localStorage` and prompts go directly to `generativelanguage.googleapis.com`.
 
 ## Keyboard shortcuts
 
@@ -67,6 +68,9 @@ flowchart LR
 | --- | --- | --- |
 | `⌘1` / `⌘2` / `⌘3` | Global | Switch to Resources, Calendar, or Mail |
 | `⌘K` | Global | Open command palette & quick event add |
+| `⌘⇧B` | Global | Toggle workspace sidebar (drawer or pinned) |
+| `⌘J` | Global | Toggle Folio AI floating bar / docked right panel |
+| `⌘⇧M` | Global | Fetch all mail & embedded PDFs into Resources + AI Digest |
 | `j` / `k` | Mail, Resources | Move to next or previous item |
 | `Enter` | Resources | Open highlighted resource |
 | `a` | Mail | Add email to Calendar |

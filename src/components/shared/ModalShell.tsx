@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { DIALOG_VARIANTS, REDUCED_FADE, SCRIM_VARIANTS } from "../../lib/motion";
+import { acquireModalOverlay } from "../../lib/overlayState";
 
 export { hasFloatingOverlay } from "../../lib/overlayState";
 
@@ -183,6 +184,7 @@ export function ModalShell({
   const reduced = useReducedMotion();
 
   useFocusTrap(dialogRef, open, initialFocusRef);
+  useLayoutEffect(() => (open ? acquireModalOverlay() : undefined), [open]);
 
   const syncScrollEdge = useCallback(() => {
     const el = bodyRef.current;
@@ -247,7 +249,7 @@ export function ModalShell({
             variants={reduced ? REDUCED_FADE : DIALOG_VARIANTS}
             initial="initial" animate="animate" exit="exit"
             onPointerDown={() => { pointerDownInsideRef.current = true; }}
-            className={`js-modal-card flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-[20px] text-[var(--fg)] ${maxWidthClassName}`}
+            className={`js-modal-card flex max-h-[min(86dvh,calc(100dvh-116px))] w-full flex-col overflow-hidden rounded-[20px] text-[var(--fg)] ${maxWidthClassName}`}
           >
             <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-3.5">
               <h2 id={titleId} className="min-w-0 truncate text-[16px] font-semibold tracking-[-0.015em] text-[var(--fg)]">

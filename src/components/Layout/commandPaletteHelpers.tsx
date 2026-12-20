@@ -3,6 +3,7 @@ import {
   Calendar,
   CalendarCheck,
   CalendarPlus,
+  CloudDownload,
   Download,
   FilePlus2,
   FileSpreadsheet,
@@ -12,6 +13,8 @@ import {
   Inbox,
   Mail,
   Moon,
+  PanelLeft,
+  PanelRight,
   Presentation,
   SquarePen,
   Sun,
@@ -29,6 +32,9 @@ export {
 
 function ActionIcon({ actionId, theme }: { actionId: PaletteActionId; theme: ThemeMode }) {
   switch (actionId) {
+    case "fetch-mail-ai": return <CloudDownload className="h-4 w-4 shrink-0" strokeWidth={1.8} />;
+    case "toggle-ai-dock": return <PanelRight className="h-4 w-4 shrink-0" strokeWidth={1.75} />;
+    case "toggle-sidebar": return <PanelLeft className="h-4 w-4 shrink-0" strokeWidth={1.75} />;
     case "new-note": return <FilePlus2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />;
     case "new-event": return <CalendarPlus className="h-4 w-4 shrink-0" strokeWidth={1.75} />;
     case "compose-mail": return <SquarePen className="h-4 w-4 shrink-0" strokeWidth={1.75} />;

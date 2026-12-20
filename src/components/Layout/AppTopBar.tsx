@@ -1,6 +1,7 @@
 import { memo, useMemo } from "react";
-import { Moon, Plus, Search, Sun } from "lucide-react";
+import { Folder, FolderOpen, Moon, Plus, Search, Sun } from "lucide-react";
 import type { MainTab, ThemeMode, UserProfile } from "../../types";
+import { FolioAiGlyph } from "../shared/FolioAiGlyph";
 import { FolioMark } from "../shared/FolioMark";
 import { SlidingSegmentedControl } from "../shared/SlidingSegmentedControl";
 import { SettingsPopover } from "./SettingsPopover";
@@ -10,6 +11,10 @@ export interface AppTopBarProps {
   unreadMailCount: number;
   theme: ThemeMode;
   userProfile?: UserProfile;
+  sidebarOpen?: boolean;
+  aiDockActive?: boolean;
+  onToggleSidebar?: () => void;
+  onToggleAiDock?: () => void;
   onNavigateTab: (tab: MainTab) => void;
   onOpenSearch: () => void;
   onToggleTheme: () => void;
@@ -32,6 +37,10 @@ export const AppTopBar = memo(function AppTopBar({
   unreadMailCount,
   theme,
   userProfile,
+  sidebarOpen = false,
+  aiDockActive = false,
+  onToggleSidebar,
+  onToggleAiDock,
   onNavigateTab,
   onOpenSearch,
   onToggleTheme,
@@ -60,16 +69,37 @@ export const AppTopBar = memo(function AppTopBar({
 
   return (
     <header className="no-print relative z-20 flex h-13 shrink-0 items-center justify-between gap-1 border-b border-[var(--line)] bg-[var(--surface)] px-2 sm:gap-2 sm:px-4 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-      {/* Left: Brand mark + wordmark (hidden below 480px so 420px mobile fits with 0px overflow) */}
-      <div className="flex min-w-0 shrink-0 items-center">
+      {/* Left: Sidebar toggle + Brand mark & wordmark */}
+      <div className="flex min-w-0 shrink-0 items-center gap-0.5 sm:gap-1">
+        {onToggleSidebar && (
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            aria-pressed={sidebarOpen}
+            title="Workspace sidebar (⌘⇧B)"
+            aria-label="Toggle sidebar"
+            className={`js-press inline-flex h-8 w-7 sm:w-8 shrink-0 items-center justify-center rounded-lg border border-transparent transition-colors ${
+              sidebarOpen
+                ? "bg-[var(--surface-hover)] text-[var(--fg)]"
+                : "text-[var(--fg)] hover:bg-[var(--surface-hover)]/80"
+            }`}
+          >
+            {sidebarOpen ? (
+              <FolderOpen className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+            ) : (
+              <Folder className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+            )}
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => onNavigateTab("resources")}
           aria-label="Folio home"
-          className="js-press inline-flex h-8 min-w-[28px] items-center justify-center gap-2 rounded-lg px-1 min-[480px]:ps-1.5 min-[480px]:pe-2 text-[var(--fg)] hover:bg-[var(--surface-hover)]/80"
+          className="js-press hidden min-[480px]:inline-flex h-8 min-w-[28px] items-center justify-center gap-2 rounded-lg px-1 min-[540px]:ps-1.5 min-[540px]:pe-2 text-[var(--fg)] hover:bg-[var(--surface-hover)]/80"
         >
           <FolioMark className="h-5 w-5 shrink-0" />
-          <span className="hidden min-[480px]:inline font-display text-[15px] font-semibold tracking-[-0.02em] text-[var(--fg)]">
+          <span className="hidden min-[540px]:inline font-display text-[15px] font-semibold tracking-[-0.02em] text-[var(--fg)]">
             Folio
           </span>
         </button>
@@ -87,14 +117,31 @@ export const AppTopBar = memo(function AppTopBar({
         />
       </nav>
 
-      {/* Right: Search, Theme, Settings & Primary CTA */}
-      <div className="flex shrink-0 items-center justify-end gap-1 md:justify-self-end">
+      {/* Right: AI Dock, Search, Theme, Settings & Primary CTA */}
+      <div className="flex shrink-0 items-center justify-end gap-0.5 sm:gap-1 md:justify-self-end">
+        {onToggleAiDock && (
+          <button
+            type="button"
+            onClick={onToggleAiDock}
+            aria-pressed={aiDockActive}
+            title="Folio AI assistant (⌘J)"
+            aria-label="Toggle AI assistant"
+            className={`js-press inline-flex h-8 w-7 sm:w-8 shrink-0 items-center justify-center rounded-lg border border-transparent transition-colors ${
+              aiDockActive
+                ? "bg-[var(--surface-hover)] text-[var(--fg)]"
+                : "text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)]"
+            }`}
+          >
+            <FolioAiGlyph className="h-4 w-4 shrink-0" />
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onOpenSearch}
           title="Search (⌘K)"
           aria-label="Search (⌘K)"
-          className="js-btn-ghost inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+          className="js-btn-ghost inline-flex h-8 w-7 sm:w-8 shrink-0 items-center justify-center rounded-lg"
         >
           <Search className="h-4 w-4" strokeWidth={1.75} />
         </button>

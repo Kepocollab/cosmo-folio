@@ -1,0 +1,171 @@
+/* Liquid Glass AI Dock, Floating Bar, Retracted Edge Tab & Workspace Sidebar */
+@layer components {
+  .js-dock-liquid {
+    background: var(--dock-glass-bg);
+    border: 1px solid var(--dock-glass-border);
+    box-shadow: var(--dock-glass-shadow);
+    container-type: inline-size;
+    container-name: dock-shell;
+  }
+
+  [data-dock-placement="floating"] .js-dock-liquid {
+    background: var(--dock-glass-floating-bg);
+  }
+
+  .js-dock-glass-popover {
+    isolation: isolate;
+    contain: layout style;
+    background: var(--dock-glass-popover-bg);
+    border: 1px solid var(--dock-glass-border);
+    box-shadow: var(--shadow-popover);
+  }
+
+  .js-dock-header {
+    background: var(--dock-glass-header);
+    border-bottom: 1px solid var(--dock-glass-hairline);
+  }
+
+  .js-dock-tray {
+    background: var(--dock-glass-tray);
+    border: 1px solid var(--dock-glass-tray-border);
+    transition: border-color var(--dur-fast) var(--ease-out);
+  }
+
+  .js-dock-tray:focus-within {
+    border-color: var(--focus-ring-edge);
+    box-shadow: none;
+    outline: none;
+  }
+
+  .js-dock-floating-composer {
+    border-top: 1px solid var(--dock-glass-hairline);
+  }
+
+  .js-dock-chip {
+    background: var(--dock-glass-pill);
+    border: 1px solid var(--dock-glass-hairline);
+  }
+
+  .js-dock-user-bubble {
+    background: var(--fg);
+    color: var(--surface);
+    border: 1px solid transparent;
+  }
+
+  :root[data-theme="dark"] .js-dock-user-bubble {
+    background: var(--surface-active-pill);
+    color: var(--fg);
+    border-color: var(--line);
+  }
+
+  .js-dock-retracted-tab {
+    background: var(--dock-tab-bg);
+    border: 1px solid var(--dock-glass-border);
+    border-right: 0;
+    box-shadow: var(--dock-tab-shadow);
+    transform: translate3d(100%, -50%, 0);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 320ms var(--ease-out), opacity 220ms var(--ease-out);
+  }
+
+  .js-dock-retracted-tab[data-open="true"] {
+    transform: translate3d(0, -50%, 0);
+    opacity: 1;
+    pointer-events: auto;
+    transition: transform 360ms var(--ease-out) 60ms, opacity 240ms var(--ease-out) 60ms;
+  }
+
+  .js-dock-retracted-chevron {
+    transition: transform 220ms var(--ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .js-dock-retracted-tab[data-open="true"]:hover {
+      transform: translate3d(-2px, -50%, 0);
+    }
+    .js-dock-retracted-tab[data-open="true"]:hover .js-dock-retracted-chevron {
+      transform: translate3d(-1.5px, 0, 0);
+    }
+  }
+
+  .js-dock-retracted-tab[data-open="true"]:active {
+    transform: translate3d(0, -50%, 0) scale(0.97);
+  }
+
+  .js-dock-messages-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    scroll-padding-bottom: 16px;
+  }
+
+  .js-dock-messages-scroll:hover {
+    scrollbar-color: var(--line-strong) transparent;
+  }
+
+  .js-dock-messages-scroll::-webkit-scrollbar { width: 5px; }
+  .js-dock-messages-scroll::-webkit-scrollbar-thumb { border-radius: 9999px; background: transparent; }
+  .js-dock-messages-scroll:hover::-webkit-scrollbar-thumb { background: var(--line-strong); }
+
+  .js-sidebar-surface {
+    background: var(--surface);
+    border-right: 1px solid var(--line);
+    contain: layout style;
+  }
+
+  .js-sidebar-drawer-card {
+    background: var(--surface);
+    border-right: 1px solid var(--line);
+    box-shadow: var(--shadow-sheet);
+    contain: layout style;
+  }
+
+  @keyframes js-dock-msg-in {
+    from { opacity: 0; transform: translate3d(0, 6px, 0); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .js-dock-msg-enter {
+    animation: js-dock-msg-in 260ms var(--ease-chat) both;
+  }
+}
+
+@container dock-shell (max-width: 340px) {
+  .js-dock-compact-label { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js-dock-msg-enter { animation: none !important; }
+  .js-dock-retracted-tab,
+  .js-dock-retracted-tab[data-open="true"] {
+    transition: opacity 150ms ease !important;
+  }
+  .js-dock-retracted-tab[data-open="true"]:hover,
+  .js-dock-retracted-tab[data-open="true"]:active {
+    transform: translate3d(0, -50%, 0) !important;
+  }
+  .js-dock-retracted-chevron {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .js-dock-liquid,
+  .js-dock-glass-popover,
+  .js-dock-retracted-tab {
+    background: var(--surface) !important;
+  }
+  .js-dock-tray {
+    background: var(--surface-alt) !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .js-dock-liquid,
+  .js-dock-glass-popover,
+  .js-dock-retracted-tab,
+  .js-sidebar-drawer-card {
+    border: 1px solid transparent;
+  }
+}

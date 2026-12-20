@@ -16,6 +16,9 @@ import {
   saveMailAttachmentIntoState, syncResourceEventLinks, syncResourceEventLinksBatch,
   unlinkEventFromResources, unlinkResourceAndEvent, unlinkResourceFromEvents, withEventResourceIds,
 } from "./workspaceLinks";
+import { computeBulkMailSyncState, computeBulkScheduleState, type BulkMailSyncResult, type BulkScheduleEntry } from "./workspaceMailSync";
+
+export type { BulkMailSyncResult, BulkScheduleEntry };
 
 export { WORKSPACE_STORAGE_KEY };
 type Listener = () => void;
@@ -219,6 +222,16 @@ export function planMailBundle(mail: MailMessage, suggestedList: MailSuggestedEv
   }
   return changed && commit({ ...s, resources: nextResources, events: nextEvents }) ? { snapshot, savedResources, createdEvents } : null;
 }
+export function syncAllMailAndAttachments(incomingMessages: MailMessage[], accountId?: string | null): BulkMailSyncResult | null {
+  const { nextState, changed, result } = computeBulkMailSyncState(getState(), incomingMessages, () => nextId("res"), accountId);
+  if (changed && !commit(nextState)) return null;
+  return result;
+}
+export function scheduleDigestEventsBatch(entries: ReadonlyArray<BulkScheduleEntry>): { snapshot: WorkspaceState; createdEvents: CalendarEvent[] } | null {
+  if (entries.length === 0) return null;
+  const { nextState, snapshot, createdEvents } = computeBulkScheduleState(getState(), entries, () => nextId("evt"));
+  return commit(nextState) ? { snapshot, createdEvents } : null;
+}
 export function importFolderPack(pack: FolderPackInput): boolean {
   if (pack.resources.length === 0 && pack.events.length === 0) return false;
   const s = getState();
@@ -241,5 +254,5 @@ export const workspaceActions = {
   linkResourceToEvent, unlinkResourceFromEvent, updateCalendarPrefs, updateUserProfile,
   toggleMailRead, toggleMailStar, archiveMail, unarchiveMail, deleteMail, importMailMessage,
   sendReply, sendNewMail, markAllRead, saveAttachmentToResources, buildEventDraftFromMail,
-  planMailBundle, importFolderPack, restoreWorkspaceSnapshot, startBlankWorkspace, importWorkspaceState, resetDemoData,
+  planMailBundle, syncAllMailAndAttachments, scheduleDigestEventsBatch, importFolderPack, restoreWorkspaceSnapshot, startBlankWorkspace, importWorkspaceState, resetDemoData,
 };
