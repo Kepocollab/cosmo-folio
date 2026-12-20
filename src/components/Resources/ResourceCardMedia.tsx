@@ -106,7 +106,7 @@ export const ResourceCardMedia = memo(function ResourceCardMedia({ resource }: {
     if (!src || failedUrl === src) return <PreviewFallback kind="image" />;
     const isSvg = resource.mimeType?.toLowerCase().includes("svg") || src.startsWith("data:image/svg+xml");
     return (
-      <div className={`flex h-full w-full items-center justify-center bg-[var(--surface-alt)] dark:bg-[var(--bg)] ${isSvg ? "p-2" : ""}`}>
+      <div className={`flex h-full w-full items-center justify-center bg-[var(--surface-alt)] ${isSvg ? "p-2" : ""}`}>
         <img
           src={src}
           alt={resource.title}
@@ -115,8 +115,8 @@ export const ResourceCardMedia = memo(function ResourceCardMedia({ resource }: {
           onError={() => setFailedUrl(src)}
           className={
             isSvg
-              ? "max-h-full max-w-full rounded-[6px] object-contain object-center outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
-              : "h-full w-full object-cover object-center outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
+              ? "js-media-frame max-h-full max-w-full rounded-[6px] object-contain object-center"
+              : "js-media-frame h-full w-full object-cover object-center"
           }
         />
       </div>
@@ -129,8 +129,8 @@ export const ResourceCardMedia = memo(function ResourceCardMedia({ resource }: {
     const total = Math.max(1, slides.length);
     const bullets = first?.bullets?.slice(0, 3) ?? (resource.excerpt ? [resource.excerpt] : []);
     return (
-      <div className="flex h-full w-full items-center justify-center bg-[var(--surface-alt)] p-2 select-none dark:bg-[var(--bg)]">
-        <div className="flex aspect-[16/9] w-full flex-col justify-between overflow-hidden rounded-[6px] bg-[var(--fg)] p-3 text-left text-[var(--surface)] shadow-[var(--shadow-card)] outline-1 -outline-offset-1 outline-black/15 dark:bg-[var(--surface-alt)] dark:text-[var(--fg)] dark:outline-white/12">
+      <div className="flex h-full w-full items-center justify-center bg-[var(--surface-alt)] p-2 select-none">
+        <div className="js-media-frame flex aspect-[16/9] w-full flex-col justify-between overflow-hidden rounded-[6px] bg-[var(--fg)] p-3 text-left text-[var(--surface)] shadow-[var(--shadow-card)] dark:bg-[var(--surface)] dark:text-[var(--fg)]">
           <div className="flex shrink-0 items-center justify-between gap-2">
             <span className="truncate text-[8.5px] font-medium tracking-[0.03em] text-[var(--surface)]/60 dark:text-[var(--fg)]/55">
               {first?.footer || resource.folder}
@@ -180,7 +180,7 @@ export const ResourceCardMedia = memo(function ResourceCardMedia({ resource }: {
       <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--surface)] text-left text-[var(--fg)] select-none">
         <div className="grid shrink-0 border-b border-[var(--line)] bg-[var(--surface-alt)] text-[9.5px] font-semibold text-[var(--fg)]" style={gridStyle}>
           {cols.map((col, ci) => (
-            <div key={ci} className={`truncate border-r border-[var(--line)] px-2 py-1.5 last:border-r-0 ${ci === colCount - 1 ? "pr-8" : ""}`}>
+            <div key={ci} className={`truncate border-r border-[var(--line)] px-2 py-1.5 last:border-r-0 ${ci === colCount - 1 ? "pr-6" : ""}`}>
               {col || "—"}
             </div>
           ))}
@@ -203,9 +203,9 @@ export const ResourceCardMedia = memo(function ResourceCardMedia({ resource }: {
 
   if (resource.kind === "pdf" && pdfPreview) {
     return (
-      <div className="flex h-full w-full items-stretch justify-center bg-[var(--surface-alt)] p-2 select-none dark:bg-[var(--bg)]">
-        <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[6px] bg-[var(--surface)] px-3.5 pt-3 pb-0 text-left shadow-[var(--shadow-card)] outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
-          <div className="mr-8 shrink-0 truncate text-[8px] font-semibold leading-snug tracking-[0.06em] uppercase text-[var(--muted)]">
+      <div className="flex h-full w-full items-stretch justify-center bg-[var(--surface-alt)] p-2 select-none">
+        <div className="js-media-frame relative flex h-full w-full flex-col overflow-hidden rounded-[6px] bg-[var(--surface)] px-3.5 pt-3 pb-0 text-left shadow-[var(--shadow-card)]">
+          <div className="shrink-0 truncate pr-6 text-[8px] font-semibold leading-snug tracking-[0.06em] uppercase text-[var(--muted)]">
             {pdfPreview.masthead}
           </div>
           <div className="mt-1.5 mb-2 h-[1.5px] w-full shrink-0 bg-[var(--fg)]/80" />
@@ -228,7 +228,7 @@ export const ResourceCardMedia = memo(function ResourceCardMedia({ resource }: {
   if (resource.kind === "note" && notePreview) {
     return (
       <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--surface)] px-4 pt-3.5 pb-0 text-left select-none">
-        <div className="mr-8 shrink-0 line-clamp-2 font-display text-[12px] font-semibold leading-snug tracking-[-0.015em] text-[var(--fg)] sm:mr-12">
+        <div className="shrink-0 line-clamp-2 font-display text-[12px] font-semibold leading-snug tracking-[-0.015em] text-[var(--fg)]">
           {notePreview.title}
         </div>
         <div className="my-2 h-px shrink-0 bg-[var(--hairline)]/80" />
@@ -255,7 +255,7 @@ export const ResourceCardMedia = memo(function ResourceCardMedia({ resource }: {
             return <p key={idx} className="line-clamp-2 text-[10px] leading-snug text-[var(--fg)]/75">{block.text}</p>;
           })}
         </div>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-[var(--surface)] from-35% via-[var(--surface)]/80 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-gradient-to-t from-[var(--surface)] from-40% via-[var(--surface)]/85 to-transparent" />
       </div>
     );
   }

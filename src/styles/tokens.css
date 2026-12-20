@@ -63,9 +63,9 @@
   --ease-drawer: cubic-bezier(0.22, 0.61, 0.36, 1);
   --dur-press: 150ms;
   --dur-fast: 190ms;
-  --dur-ui: 440ms;
-  --dur-drawer: 440ms;
-  --dur-toast: 360ms;
+  --dur-ui: 320ms;
+  --dur-drawer: 380ms;
+  --dur-toast: 320ms;
 
   /* Typography */
   --font-display: "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;

@@ -1,19 +1,22 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import type {
   CalendarEvent, CalendarPrefs, MailAccount, MailAttachment,
   MailFilter, MailMessage, ResourceItem,
 } from "../../types";
 import { EventEditorModal } from "../Calendar/EventEditorModal";
-import { hasFloatingOverlay } from "../shared/ModalShell";
 import { MailAttachmentPreviewModal } from "./MailAttachmentPreviewModal";
 import { MailComposeModal } from "./MailComposeModal";
 import { MailHeader } from "./MailHeader";
 import {
-  computeMailCounts, filterMailMessages, findSavedResourceForAttachment,
-  isEditableTarget, todayIsoDate,
+  computeMailCounts, filterMailMessages, findSavedResourceForAttachment, todayIsoDate,
 } from "./mailHelpers";
 import { MailMessageList } from "./MailMessageList";
 import { MailReaderPane } from "./MailReaderPane";
+import {
+  useIsMobileViewport,
+  useMailKeyboardShortcuts,
+  useMailSelectionSync,
+} from "./useMailKeyboardShortcuts";
 
 export interface MailViewProps {
   accounts: MailAccount[];
@@ -60,7 +63,7 @@ export const MailView = memo(function MailView({
   const [previewAtt, setPreviewAtt] = useState<MailAttachment | null>(null);
   const [eventEditorOpen, setEventEditorOpen] = useState(false);
   const [eventDraft, setEventDraft] = useState<CalendarEvent | null>(null);
-  const lastRequestRevRef = useRef(-1);
+  const isMobileViewport = useIsMobileViewport();
 
   const accountsById = useMemo(
     () => new Map<string, MailAccount>(accounts.map((acc) => [acc.id, acc])),
@@ -79,30 +82,12 @@ export const MailView = memo(function MailView({
     [filteredMessages, selectedMailId],
   );
 
-  useEffect(() => {
-    if (!selectedMailRequest || selectedMailRequest.rev === lastRequestRevRef.current) return;
-    lastRequestRevRef.current = selectedMailRequest.rev;
-    const target = messages.find((m) => m.id === selectedMailRequest.mailId);
-    if (!target) return;
-    setShowArchived(target.isArchived);
-    if (selectedAccountId && target.accountId !== selectedAccountId) setSelectedAccountId(null);
-    if ((filter === "unread" && !target.isUnread) || (filter === "starred" && !target.isStarred)) setFilter("all");
-    if (searchQuery.trim()) setSearchQuery("");
-    setSelectedMailId(target.id);
-    setMobilePane("reader");
-    if (target.isUnread) onToggleRead(target.id, false);
-  }, [selectedMailRequest, messages, selectedAccountId, filter, searchQuery, onToggleRead]);
-
-  useEffect(() => {
-    if (filteredMessages.length === 0) {
-      if (selectedMailId !== null) setSelectedMailId(null);
-      if (mobilePane === "reader") setMobilePane("list");
-      return;
-    }
-    if (!selectedMailId || !filteredMessages.some((m) => m.id === selectedMailId)) {
-      setSelectedMailId(filteredMessages[0].id);
-    }
-  }, [filteredMessages, selectedMailId, mobilePane]);
+  useMailSelectionSync({
+    messages, filteredMessages, selectedMailId, selectedAccountId, filter, searchQuery, mobilePane,
+    selectedMailRequest, onSelectMailId: setSelectedMailId, onSelectAccountId: setSelectedAccountId,
+    onSetFilter: setFilter, onSetShowArchived: setShowArchived, onSetSearchQuery: setSearchQuery,
+    onSetMobilePane: setMobilePane, onToggleRead,
+  });
 
   const handleSelectMessage = useCallback((msg: MailMessage) => {
     setSelectedMailId(msg.id);
@@ -149,37 +134,16 @@ export const MailView = memo(function MailView({
     onNotify(`Saved "${saved.title}" to Resources`, "accent");
   }, [selectedMail, onSaveAttachmentToResources, onNotify]);
 
-  useEffect(() => {
-    if (!isActive) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || hasFloatingOverlay() || isEditableTarget(e.target)) return;
-      const key = e.key.toLowerCase();
-      if (key === "j" || e.key === "ArrowDown" || key === "k" || e.key === "ArrowUp") {
-        if (filteredMessages.length === 0) return;
-        e.preventDefault();
-        const curIdx = filteredMessages.findIndex((m) => m.id === selectedMailId);
-        const down = key === "j" || e.key === "ArrowDown";
-        const nextMsg = filteredMessages[
-          down ? Math.min(filteredMessages.length - 1, curIdx + 1) : Math.max(0, curIdx <= 0 ? 0 : curIdx - 1)
-        ];
-        if (nextMsg) {
-          setSelectedMailId(nextMsg.id);
-          if (nextMsg.isUnread) onToggleRead(nextMsg.id, false);
-        }
-        return;
-      }
-      if (key === "r" && selectedMail) {
-        e.preventDefault();
-        setMobilePane("reader");
-        setReplyTriggerRev((n) => n + 1);
-      } else if (key === "e" && selectedMail) {
-        e.preventDefault();
-        handleArchiveToggle(selectedMail);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isActive, filteredMessages, selectedMailId, selectedMail, onToggleRead, handleArchiveToggle]);
+  const handleOpenReply = useCallback(() => {
+    setMobilePane("reader");
+    setReplyTriggerRev((n) => n + 1);
+  }, []);
+
+  useMailKeyboardShortcuts({
+    isActive, filteredMessages, selectedMailId, selectedMail,
+    onSelectMailId: setSelectedMailId, onToggleRead,
+    onOpenReply: handleOpenReply, onArchiveToggle: handleArchiveToggle,
+  });
 
   const previewSavedId = selectedMail && previewAtt
     ? (findSavedResourceForAttachment(resources, selectedMail.id, previewAtt)?.id ?? null)
@@ -204,8 +168,16 @@ export const MailView = memo(function MailView({
         }}
       />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className={`${mobilePane === "reader" ? "hidden md:flex" : "flex"} h-full min-h-0 w-full shrink-0 flex-col md:w-[320px] lg:w-[376px]`}>
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <div
+          aria-hidden={isMobileViewport && mobilePane === "reader" ? true : undefined}
+          inert={isMobileViewport && mobilePane === "reader" ? true : undefined}
+          className={`max-md:absolute max-md:inset-0 flex h-full min-h-0 w-full shrink-0 flex-col md:static md:w-[320px] lg:w-[376px] md:translate-x-0 md:opacity-100 md:visible md:pointer-events-auto md:transition-none ${
+            mobilePane === "reader"
+              ? "max-md:pointer-events-none max-md:invisible max-md:opacity-0 max-md:[transform:translate3d(-16px,0,0)] max-md:[transition:transform_200ms_var(--ease-out),opacity_180ms_var(--ease-out),visibility_0ms_linear_200ms] motion-reduce:max-md:[transform:none] motion-reduce:max-md:[transition:opacity_150ms_ease,visibility_0ms_linear_150ms]"
+              : "max-md:pointer-events-auto max-md:visible max-md:opacity-100 max-md:[transform:translate3d(0,0,0)] max-md:[transition:transform_200ms_var(--ease-out),opacity_180ms_var(--ease-out),visibility_0ms_linear_0ms] motion-reduce:max-md:[transform:none] motion-reduce:max-md:[transition:opacity_150ms_ease,visibility_0ms_linear_0ms]"
+          }`}
+        >
           <MailMessageList
             messages={filteredMessages}
             accountsById={accountsById}
@@ -225,7 +197,15 @@ export const MailView = memo(function MailView({
           />
         </div>
 
-        <div className={`${mobilePane === "reader" ? "flex" : "hidden md:flex"} h-full min-h-0 min-w-0 flex-1 flex-col`}>
+        <div
+          aria-hidden={isMobileViewport && mobilePane === "list" ? true : undefined}
+          inert={isMobileViewport && mobilePane === "list" ? true : undefined}
+          className={`max-md:absolute max-md:inset-0 flex h-full min-h-0 min-w-0 flex-1 flex-col md:static md:translate-x-0 md:opacity-100 md:visible md:pointer-events-auto md:transition-none ${
+            mobilePane === "reader"
+              ? "max-md:pointer-events-auto max-md:visible max-md:opacity-100 max-md:[transform:translate3d(0,0,0)] max-md:[transition:transform_220ms_var(--ease-out),opacity_200ms_var(--ease-out),visibility_0ms_linear_0ms] motion-reduce:max-md:[transform:none] motion-reduce:max-md:[transition:opacity_150ms_ease,visibility_0ms_linear_0ms]"
+              : "max-md:pointer-events-none max-md:invisible max-md:opacity-0 max-md:[transform:translate3d(20px,0,0)] max-md:[transition:transform_180ms_var(--ease-out),opacity_160ms_var(--ease-out),visibility_0ms_linear_180ms] motion-reduce:max-md:[transform:none] motion-reduce:max-md:[transition:opacity_150ms_ease,visibility_0ms_linear_180ms]"
+          }`}
+        >
           <MailReaderPane
             message={selectedMail}
             account={selectedMail ? (accountsById.get(selectedMail.accountId) ?? null) : null}

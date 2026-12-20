@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { X } from "lucide-react";
@@ -174,11 +174,30 @@ export function ModalShell({
   open, title, onClose, children, footer, maxWidthClassName = "max-w-lg", initialFocusRef, ariaLabel,
 }: ModalShellProps) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
   const pointerDownInsideRef = useRef(false);
+  const [scrollEdge, setScrollEdge] = useState({ top: false, bottom: false });
   const titleId = useId();
   const reduced = useReducedMotion();
 
   useFocusTrap(dialogRef, open, initialFocusRef);
+
+  const syncScrollEdge = useCallback(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const top = el.scrollTop > 4;
+    const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 4;
+    setScrollEdge((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }));
+  }, []);
+
+  useLayoutEffect(() => { if (open) syncScrollEdge(); }, [open, syncScrollEdge, children]);
+
+  useEffect(() => {
+    if (!open || typeof ResizeObserver === "undefined" || !bodyRef.current) return;
+    const ro = new ResizeObserver(syncScrollEdge);
+    ro.observe(bodyRef.current);
+    return () => ro.disconnect();
+  }, [open, syncScrollEdge]);
 
   useEffect(() => {
     if (!open) return;
@@ -195,6 +214,13 @@ export function ModalShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
+  const bodyMask =
+    scrollEdge.top || scrollEdge.bottom
+      ? `linear-gradient(to bottom, ${scrollEdge.top ? "transparent 0, black 12px" : "black 0"}, ${
+          scrollEdge.bottom ? "black calc(100% - 14px), transparent 100%" : "black 100%"
+        })`
+      : undefined;
+
   if (typeof document === "undefined") return null;
 
   return createPortal(
@@ -203,9 +229,7 @@ export function ModalShell({
         <motion.div
           key="modal-scrim"
           variants={reduced ? REDUCED_FADE : SCRIM_VARIANTS}
-          initial="initial"
-          animate="animate"
-          exit="exit"
+          initial="initial" animate="animate" exit="exit"
           onPointerDown={(e) => { if (e.target === e.currentTarget) pointerDownInsideRef.current = false; }}
           onClick={(e) => {
             const startedInside = pointerDownInsideRef.current;
@@ -216,31 +240,34 @@ export function ModalShell({
         >
           <motion.div
             ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={ariaLabel ? undefined : titleId}
-            aria-label={ariaLabel}
+            role="dialog" aria-modal="true"
+            aria-labelledby={ariaLabel ? undefined : titleId} aria-label={ariaLabel}
             variants={reduced ? REDUCED_FADE : DIALOG_VARIANTS}
-            initial="initial"
-            animate="animate"
-            exit="exit"
+            initial="initial" animate="animate" exit="exit"
             onPointerDown={() => { pointerDownInsideRef.current = true; }}
-            className={`js-modal-card flex max-h-[88vh] w-full flex-col overflow-hidden rounded-[20px] text-[var(--fg)] ${maxWidthClassName}`}
+            className={`js-modal-card flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-[20px] text-[var(--fg)] ${maxWidthClassName}`}
           >
             <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-3.5">
               <h2 id={titleId} className="min-w-0 truncate text-[16px] font-semibold tracking-[-0.015em] text-[var(--fg)]">
                 {title}
               </h2>
               <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close dialog"
+                type="button" onClick={onClose} aria-label="Close dialog"
                 className="js-btn-ghost js-press flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[var(--muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
               >
                 <X className="h-4 w-4" strokeWidth={1.9} />
               </button>
             </header>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
+            <div
+              ref={bodyRef}
+              onScroll={syncScrollEdge}
+              data-scrolled-top={scrollEdge.top ? "true" : "false"}
+              data-scrolled-bottom={scrollEdge.bottom ? "true" : "false"}
+              style={bodyMask ? { maskImage: bodyMask, WebkitMaskImage: bodyMask } : undefined}
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4"
+            >
+              {children}
+            </div>
             {footer && (
               <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-[var(--line)] bg-[var(--surface)] px-5 py-3.5">
                 {footer}

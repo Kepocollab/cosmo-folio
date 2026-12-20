@@ -69,14 +69,14 @@ export const ResourcePreviewCard = memo(function ResourcePreviewCard({
             onClick={handleDeleteClick}
             title={`Delete ${resource.title}`}
             aria-label={`Delete ${resource.title}`}
-            className="js-press pointer-events-none inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)]/95 text-[var(--muted)] opacity-0 transition-[opacity,transform,color,background-color,border-color] duration-150 group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 hover:border-[var(--danger)]/40 hover:bg-[color-mix(in_srgb,var(--danger)_14%,var(--surface))] hover:text-[var(--danger)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
+            className="js-press pointer-events-none inline-flex h-7 w-7 scale-95 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)]/95 text-[var(--muted)] opacity-0 transition-[opacity,scale,transform,color,background-color,border-color] duration-150 group-hover:pointer-events-auto group-hover:scale-100 group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:scale-100 focus-visible:opacity-100 hover:border-[var(--danger)]/40 hover:bg-[color-mix(in_srgb,var(--danger)_14%,var(--surface))] hover:text-[var(--danger)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] motion-reduce:scale-100"
           >
             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
           </button>
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--surface)] py-2.5 pr-2 pl-3.5">
+      <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--surface)] py-2.5 pr-1.5 pl-3 sm:pr-2 sm:pl-3.5">
         <div className="min-w-0 flex-1">
           <div className="truncate text-[14px] font-medium leading-[1.35] text-[var(--fg)]">
             {resource.title}
@@ -103,7 +103,7 @@ export const ResourcePreviewCard = memo(function ResourcePreviewCard({
           } ${
             resource.isFavorite
               ? "text-[var(--warn)]"
-              : "text-[var(--muted)]/70 hover:text-[var(--fg)]"
+              : "text-[var(--muted)] hover:text-[var(--fg)]"
           }`}
         >
           <Star

@@ -24,9 +24,11 @@ function readInitialTheme(): ThemeMode {
 }
 
 function applyThemeAttribute(theme: ThemeMode): void {
-  if (typeof document !== "undefined") {
-    document.documentElement.setAttribute("data-theme", theme);
-  }
+  if (typeof document === "undefined") return;
+  document.documentElement.setAttribute("data-theme", theme);
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", theme === "dark" ? "#000000" : "#f5f5f7");
 }
 
 function persistTheme(theme: ThemeMode): void {

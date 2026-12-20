@@ -74,6 +74,12 @@
     box-shadow: none;
   }
 
+  /* Hide duplicate native WebKit search clear button alongside custom clear buttons */
+  input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
   [class*="focus-visible:ring-"]:focus-visible {
     outline: none;
   }

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { Upload, X } from "lucide-react";
+import { PILL_VARIANTS } from "../../lib/motion";
 import type { ResourceItem } from "../../types";
 import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { AppSelect, type AppSelectOption } from "../shared/AppSelect";
@@ -23,6 +25,11 @@ interface ImportedPayload {
 }
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+const REDUCED_PILL: Variants = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1, transition: { duration: 0.11 } },
+  exit: { opacity: 0, transition: { duration: 0.1 } },
+};
 const TYPE_OPTIONS: ReadonlyArray<SegmentedOption<CreatableKind>> = [
   { id: "note", label: "Note" },
   { id: "slides", label: "Slides" },
@@ -33,6 +40,7 @@ export function NewResourceModal({ open, folders, onClose, onCreate }: NewResour
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const wasOpenRef = useRef(false);
+  const reduced = useReducedMotion();
 
   const folderOptions = useMemo<ReadonlyArray<AppSelectOption<string>>>(() => {
     const unique = Array.from(new Set(folders.map((f) => f.trim()).filter(Boolean)));
@@ -133,7 +141,7 @@ export function NewResourceModal({ open, folders, onClose, onCreate }: NewResour
           <button type="button" onClick={onClose} className="js-btn-ghost js-press h-9 cursor-pointer rounded-full px-4 text-[13.5px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]">
             Cancel
           </button>
-          <button type="button" onClick={() => handleSubmit()} disabled={!canSubmit} className="js-btn-primary js-press h-9 cursor-pointer rounded-full px-4 text-[13.5px] font-semibold disabled:cursor-not-allowed disabled:opacity-45 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]">
+          <button type="button" onClick={() => handleSubmit()} disabled={!canSubmit} className="js-btn-primary js-press h-9 cursor-pointer rounded-full px-4 text-[13.5px] font-semibold disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]">
             Create
           </button>
         </>
@@ -164,22 +172,42 @@ export function NewResourceModal({ open, folders, onClose, onCreate }: NewResour
 
         <div className="pt-1">
           <input ref={fileInputRef} type="file" accept=".md,.txt,.csv,.svg" className="hidden" onChange={handleFileChange} />
-          {imported ? (
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] px-3 py-2 text-[13px]">
-              <span className="min-w-0 truncate font-medium text-[var(--fg)]">{imported.name}</span>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="tabular-nums text-[12px] text-[var(--muted)]">{imported.sizeLabel}</span>
-                <button type="button" onClick={() => setImported(null)} aria-label="Remove imported file" className="js-btn-ghost js-press flex h-6 w-6 cursor-pointer items-center justify-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]">
-                  <X className="h-3.5 w-3.5" strokeWidth={2} />
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button type="button" onClick={() => fileInputRef.current?.click()} className="js-btn-subtle js-press inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl px-3 text-[13px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]">
-              <Upload className="h-3.5 w-3.5" strokeWidth={1.9} />
-              <span>Import file (.md, .txt, .csv, .svg)</span>
-            </button>
-          )}
+          <div className="grid items-center">
+            <AnimatePresence initial={false}>
+              {imported ? (
+                <motion.div
+                  key="imported-file-pill"
+                  variants={reduced ? REDUCED_PILL : PILL_VARIANTS}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  className="[grid-area:1/1] flex min-h-9 items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] px-3 py-1.5 text-[13px]"
+                >
+                  <span className="min-w-0 truncate font-medium text-[var(--fg)]">{imported.name}</span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="tabular-nums text-[12px] text-[var(--muted)]">{imported.sizeLabel}</span>
+                    <button type="button" onClick={() => setImported(null)} aria-label="Remove imported file" className="js-btn-ghost js-press flex h-6 w-6 cursor-pointer items-center justify-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]">
+                      <X className="h-3.5 w-3.5" strokeWidth={2} />
+                    </button>
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="import-file-trigger"
+                  variants={reduced ? REDUCED_PILL : PILL_VARIANTS}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  className="[grid-area:1/1]"
+                >
+                  <button type="button" onClick={() => fileInputRef.current?.click()} className="js-btn-subtle js-press inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl px-3 text-[13px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]">
+                    <Upload className="h-3.5 w-3.5" strokeWidth={1.9} />
+                    <span>Import file (.md, .txt, .csv, .svg)</span>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
           <AnimatedBanner show={Boolean(fileError)} bannerKey="new-res-err" role="alert" className="mt-1.5 text-[12px] text-[var(--danger)]">
             {fileError ?? ""}
           </AnimatedBanner>

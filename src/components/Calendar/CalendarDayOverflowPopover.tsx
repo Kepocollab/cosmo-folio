@@ -118,6 +118,10 @@ export function CalendarDayOverflowPopover({
     };
   }, [open, closePopover, measure]);
 
+  useEffect(() => {
+    if (overflowCount <= 0 && open) setOpen(false);
+  }, [overflowCount, open]);
+
   if (overflowCount <= 0) return null;
 
   const origin = pos?.placement === "top" ? "bottom left" : "top left";
@@ -138,7 +142,9 @@ export function CalendarDayOverflowPopover({
             setOpen(true);
           }
         }}
-        className="js-btn-ghost js-press flex min-h-[24px] w-full items-center whitespace-nowrap rounded-md px-1.5 text-left text-[11.5px] font-medium tabular-nums text-[var(--muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
+        className={`js-btn-ghost js-press flex min-h-[24px] w-full items-center whitespace-nowrap rounded-md px-1.5 text-left text-[11.5px] font-medium tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] ${
+          open ? "bg-[var(--surface-hover)] text-[var(--fg)]" : "text-[var(--muted)]"
+        }`}
       >
         +{overflowCount}<span className="hidden sm:inline">&nbsp;more</span>
       </button>
@@ -178,7 +184,7 @@ export function CalendarDayOverflowPopover({
                   </span>
                 </div>
 
-                <div className="overscroll-contain divide-y divide-[var(--line)] overflow-y-auto p-1">
+                <div className="overscroll-contain space-y-0.5 overflow-y-auto p-1">
                   {dayEvents.map((ev) => {
                     const swatch = resolveEventSwatch(ev.color);
                     const isDone = ev.status === "done";

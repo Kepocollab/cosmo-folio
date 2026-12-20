@@ -67,7 +67,7 @@ export const ResourcesSections = memo(function ResourcesSections({
           <Layers className="h-5 w-5" strokeWidth={1.6} />
         </span>
         <p className="text-[15px] font-medium text-[var(--fg)]">
-          No resources match this view
+          {hasActiveFilters ? "No resources match this view" : "No resources yet"}
         </p>
         {hasActiveFilters && (
           <button

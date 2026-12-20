@@ -2,6 +2,7 @@ import { memo, useMemo } from "react";
 import { useReducedMotion } from "motion/react";
 import { Archive, Inbox, Search, X } from "lucide-react";
 import type { MailAccount, MailFilter, MailMessage } from "../../types";
+import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { SlidingSegmentedControl, type SegmentedOption } from "../shared/SlidingSegmentedControl";
 import { resolveAccountLabel } from "./mailHelpers";
 import { MailMessageRow } from "./MailMessageRow";
@@ -71,7 +72,12 @@ export const MailMessageList = memo(function MailMessageList({
             aria-label="Search mail"
             className="min-w-0 flex-1 bg-transparent text-[13.5px] text-[var(--fg)] placeholder:text-[var(--muted)] focus:outline-none"
           />
-          {searchQuery.length > 0 && (
+          <AnimatedBanner
+            show={searchQuery.length > 0}
+            bannerKey="mail-search-clear"
+            variant="pill"
+            className="shrink-0"
+          >
             <button
               type="button"
               onClick={() => onSearchChange("")}
@@ -80,7 +86,7 @@ export const MailMessageList = memo(function MailMessageList({
             >
               <X className="h-3.5 w-3.5" strokeWidth={2} />
             </button>
-          )}
+          </AnimatedBanner>
         </div>
 
         <SlidingSegmentedControl
@@ -88,8 +94,8 @@ export const MailMessageList = memo(function MailMessageList({
           value={filter}
           onChange={onFilterChange}
           ariaLabel="Message filter"
-          className="h-7 w-full px-[2px] py-[1px]"
-          buttonClassName="flex-1 h-6 py-0.5 px-2 text-[12px]"
+          className="h-8 w-full"
+          buttonClassName="flex-1 h-full py-0 px-2 text-[12.5px]"
         />
       </div>
 
@@ -97,7 +103,9 @@ export const MailMessageList = memo(function MailMessageList({
         {messages.length === 0 ? (
           <div className="flex h-full min-h-[240px] flex-col items-center justify-center px-6 text-center">
             <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--line)] bg-[var(--surface-alt)] text-[var(--muted)]">
-              {showArchived ? (
+              {hasActiveFilter ? (
+                <Search className="h-5 w-5" strokeWidth={1.65} />
+              ) : showArchived ? (
                 <Archive className="h-5 w-5" strokeWidth={1.65} />
               ) : (
                 <Inbox className="h-5 w-5" strokeWidth={1.65} />

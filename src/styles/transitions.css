@@ -11,7 +11,7 @@
 }
 
 .js-view-glide {
-  animation: js-view-glide-in 320ms var(--ease-out) both;
+  animation: js-view-glide-in var(--dur-ui) var(--ease-out) both;
 }
 
 @keyframes js-view-glide-out {
@@ -26,7 +26,7 @@
 }
 
 .js-view-glide-out {
-  animation: js-view-glide-out 240ms var(--ease-out) both;
+  animation: js-view-glide-out 200ms var(--ease-out) both;
 }
 
 @keyframes js-tab-glide-in {
@@ -41,14 +41,14 @@
 }
 
 .js-tab-glide {
-  animation: js-tab-glide-in 300ms var(--ease-out) both;
+  animation: js-tab-glide-in 220ms var(--ease-out) both;
 }
 
-/* Capped mail list stagger (<= 45ms step, capped at 8 visible rows) + tactile row press */
+/* Capped mail list stagger (16ms step, capped at 6 visible rows) + tactile row press */
 @keyframes js-mail-row-glide {
   from {
-    opacity: 0;
-    transform: translate3d(0, 8px, 0);
+    opacity: 0.45;
+    transform: translate3d(0, 4px, 0);
   }
   to {
     opacity: 1;
@@ -56,17 +56,15 @@
   }
 }
 
-.js-mail-list-enter > :nth-child(-n + 8) {
-  animation: js-mail-row-glide 230ms var(--ease-out) both;
+.js-mail-list-enter > :nth-child(-n + 6) {
+  animation: js-mail-row-glide 180ms var(--ease-out) both;
 }
-.js-mail-list-enter > :nth-child(1) { animation-delay: 10ms; }
-.js-mail-list-enter > :nth-child(2) { animation-delay: 28ms; }
-.js-mail-list-enter > :nth-child(3) { animation-delay: 46ms; }
-.js-mail-list-enter > :nth-child(4) { animation-delay: 64ms; }
-.js-mail-list-enter > :nth-child(5) { animation-delay: 82ms; }
-.js-mail-list-enter > :nth-child(6) { animation-delay: 100ms; }
-.js-mail-list-enter > :nth-child(7) { animation-delay: 116ms; }
-.js-mail-list-enter > :nth-child(8) { animation-delay: 132ms; }
+.js-mail-list-enter > :nth-child(1) { animation-delay: 0ms; }
+.js-mail-list-enter > :nth-child(2) { animation-delay: 16ms; }
+.js-mail-list-enter > :nth-child(3) { animation-delay: 32ms; }
+.js-mail-list-enter > :nth-child(4) { animation-delay: 48ms; }
+.js-mail-list-enter > :nth-child(5) { animation-delay: 64ms; }
+.js-mail-list-enter > :nth-child(6) { animation-delay: 80ms; }
 
 .js-mail-row-card {
   transition:
@@ -98,7 +96,7 @@
   .js-view-glide,
   .js-view-glide-out,
   .js-tab-glide,
-  .js-mail-list-enter > :nth-child(-n + 8),
+  .js-mail-list-enter > :nth-child(-n + 6),
   .js-mail-block-fade {
     animation: none !important;
   }

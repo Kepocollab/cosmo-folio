@@ -3,10 +3,10 @@
   to { opacity: 1; transform: none; }
 }
 
-.js-view-enter { animation: js-view-fade 400ms var(--ease-out) both; }
-.js-tab-enter { animation: js-view-fade 360ms var(--ease-out) both; }
+.js-view-enter { animation: js-view-fade var(--dur-ui) var(--ease-out) both; }
+.js-tab-enter { animation: js-view-fade 280ms var(--ease-out) both; }
 
-/* CSS Grid height reveal for CollapsibleRegion (zero layout thrash) */
+/* CSS Grid height reveal for CollapsibleRegion (asymmetric close <= 200ms, zero layout thrash) */
 .js-grid-expand {
   display: grid;
   grid-template-rows: 0fr;
@@ -14,9 +14,9 @@
   pointer-events: none;
   visibility: hidden;
   transition:
-    grid-template-rows 340ms var(--ease-out),
-    opacity 280ms var(--ease-out),
-    visibility 0ms linear 340ms;
+    grid-template-rows 200ms var(--ease-out),
+    opacity 140ms var(--ease-out),
+    visibility 0ms linear 200ms;
 }
 
 .js-grid-expand[data-open="true"] {
@@ -25,8 +25,8 @@
   pointer-events: auto;
   visibility: visible;
   transition:
-    grid-template-rows 340ms var(--ease-out),
-    opacity 280ms var(--ease-out),
+    grid-template-rows 300ms var(--ease-out),
+    opacity 220ms var(--ease-out) 40ms,
     visibility 0ms linear 0ms;
 }
 
@@ -35,36 +35,39 @@
   min-height: 0;
   overflow: hidden;
   transform: translate3d(0, -4px, 0);
-  transition: transform 340ms var(--ease-out);
+  transition: transform 200ms var(--ease-out);
 }
 
 .js-grid-expand[data-open="true"] > .js-grid-expand-inner,
 .js-grid-expand[data-open="true"] > :first-child {
   transform: none;
+  transition: transform 280ms var(--ease-out);
 }
 
-/* Sidebar folder tree accordion & micro-interactions */
+/* Sidebar folder tree accordion & micro-interactions (asymmetric close <= 200ms) */
 .js-tree-accordion {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows 380ms var(--ease-out), opacity 300ms var(--ease-out);
+  transition: grid-template-rows 200ms var(--ease-out), opacity 140ms var(--ease-out);
 }
 
 .js-tree-accordion[data-open="true"] {
   grid-template-rows: 1fr;
   opacity: 1;
+  transition: grid-template-rows 300ms var(--ease-out), opacity 220ms var(--ease-out) 40ms;
 }
 
 .js-tree-accordion-inner {
   min-height: 0;
   overflow: hidden;
   transform: translate3d(0, -4px, 0);
-  transition: transform 380ms var(--ease-out);
+  transition: transform 200ms var(--ease-out);
 }
 
 .js-tree-accordion[data-open="true"] > .js-tree-accordion-inner {
   transform: none;
+  transition: transform 280ms var(--ease-out);
 }
 
 .js-chevron { transition: transform 220ms var(--ease-out); }
@@ -128,16 +131,16 @@
 
 .js-mail-row {
   content-visibility: auto;
-  contain-intrinsic-size: 0 64px;
+  contain-intrinsic-size: 0 84px;
   contain: layout paint style;
 }
 
 @keyframes js-mail-sheet-in {
-  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  from { opacity: 0; transform: translate3d(0, 4px, 0); }
   to { opacity: 1; transform: none; }
 }
 
-.js-mail-sheet-enter { animation: js-mail-sheet-in 380ms var(--ease-out) both; }
+.js-mail-sheet-enter { animation: js-mail-sheet-in 220ms var(--ease-out) both; }
 
 /* Accessibility: Reduced motion */
 @media (prefers-reduced-motion: reduce) {
@@ -150,7 +153,11 @@
     transition: opacity 150ms ease !important;
   }
 
-  .js-grid-expand, .js-grid-expand[data-open="true"] {
+  .js-grid-expand {
+    transition: opacity 150ms ease, visibility 0ms linear 150ms !important;
+  }
+
+  .js-grid-expand[data-open="true"] {
     transition: opacity 150ms ease, visibility 0ms linear 0ms !important;
   }
 

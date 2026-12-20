@@ -25,7 +25,7 @@ export function computeSelectMenuPosition(
   const gap = 6;
   const usableW = Math.max(168, viewport.width - pad * 2);
   const minWidth = Math.min(Math.max(rect.width, 168), usableW);
-  const maxWidth = Math.min(Math.max(rect.width + 80, 280), usableW);
+  const rawMaxWidth = Math.min(Math.max(rect.width + 80, 280), usableW);
   const estimatedHeight = Math.min(272, Math.max(1, optionCount) * 34 + (hasSearch ? 46 : 12));
   const spaceBelow = Math.max(0, viewport.height - rect.bottom - pad - gap);
   const spaceAbove = Math.max(0, rect.top - pad - gap);
@@ -37,6 +37,7 @@ export function computeSelectMenuPosition(
 
   let left = align === "right" ? rect.right - minWidth : rect.left;
   left = Math.max(pad, Math.min(left, Math.max(pad, viewport.width - minWidth - pad)));
+  const maxWidth = Math.min(rawMaxWidth, Math.max(minWidth, viewport.width - left - pad));
 
   return openTop
     ? { placement: "top", bottom: viewport.height - rect.top + gap, left, minWidth, maxWidth, maxHeight }

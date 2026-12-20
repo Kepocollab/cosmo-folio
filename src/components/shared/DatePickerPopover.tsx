@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
-import { POPOVER_VARIANTS } from "../../lib/motion";
+import { EASE_OUT, POPOVER_VARIANTS } from "../../lib/motion";
 import { markSelectDismissed } from "./ModalShell";
 
 export interface DatePickerPopoverProps {
@@ -81,7 +81,7 @@ function computePosition(rect: DOMRect, align: "left" | "right"): PopoverPos {
 
 function dayCellTone(isSelected: boolean, isToday: boolean, inMonth: boolean): string {
   if (isSelected) return "bg-[var(--fg)] font-semibold text-[var(--surface)]";
-  if (isToday) return "border border-[var(--line-strong)] font-semibold text-[var(--fg)] hover:bg-[var(--surface-alt)]";
+  if (isToday) return "border border-[var(--accent)] font-semibold text-[var(--accent)] hover:bg-[var(--accent-tint)]";
   return inMonth ? "text-[var(--fg)] hover:bg-[var(--surface-alt)]" : "text-[var(--muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--fg)]";
 }
 
@@ -194,7 +194,8 @@ export function DatePickerPopover({
   };
 
   const origin = pos?.placement === "top" ? (align === "right" ? "bottom right" : "bottom left") : (align === "right" ? "top right" : "top left");
-  const glideStyle = { "--view-shift": `${glideDir * 14}px` } as CSSProperties;
+  const glideTransition = reduced ? { duration: 0.1 } : { duration: 0.2, ease: EASE_OUT };
+  const viewKey = `${view.year}-${view.month}`;
   const navBtn = "js-btn-ghost js-press flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]";
 
   return (
@@ -221,32 +222,50 @@ export function DatePickerPopover({
             >
               <div className="mb-1.5 flex items-center justify-between gap-1 px-0.5">
                 <button type="button" onClick={() => stepMonth(-1)} aria-label="Previous month" className={navBtn}><ChevronLeft className="h-4 w-4" strokeWidth={1.9} /></button>
-                <span className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--fg)] tabular-nums">{monthLabel}</span>
+                <div className="overflow-hidden">
+                  <motion.span
+                    key={viewKey}
+                    initial={glideDir === 0 ? false : reduced ? { opacity: 0 } : { opacity: 0, x: glideDir * 8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={glideTransition}
+                    className="block text-[13px] font-semibold tracking-[-0.01em] text-[var(--fg)] tabular-nums"
+                  >
+                    {monthLabel}
+                  </motion.span>
+                </div>
                 <button type="button" onClick={() => stepMonth(1)} aria-label="Next month" className={navBtn}><ChevronRight className="h-4 w-4" strokeWidth={1.9} /></button>
               </div>
               <div className="mb-1 grid grid-cols-7 gap-0.5" aria-hidden="true">
                 {weekdays.map((wd) => <span key={wd} className="flex h-6 items-center justify-center text-[11.5px] font-medium text-[var(--muted)]">{wd}</span>)}
               </div>
-              <div key={`${view.year}-${view.month}`} role="grid" aria-label={monthLabel} style={glideStyle} onKeyDown={handleGridKeyDown} className="js-view-glide flex flex-col gap-0.5">
-                {ROW_INDICES.map((r) => (
-                  <div key={r} role="row" className="grid grid-cols-7 gap-0.5">
-                    {cells.slice(r * 7, r * 7 + 7).map((cell) => (
-                      <button
-                        key={cell.iso}
-                        ref={(el) => { if (el) dayRefs.current.set(cell.iso, el); else dayRefs.current.delete(cell.iso); }}
-                        type="button" role="gridcell" data-iso={cell.iso} tabIndex={cell.iso === activeTabIso ? 0 : -1}
-                        aria-label={cell.label} aria-selected={cell.iso === value} aria-current={cell.iso === today ? "date" : undefined}
-                        onClick={() => commitDate(cell.iso)} onFocus={() => setFocusedIso(cell.iso)}
-                        className={`js-press flex h-8 w-full items-center justify-center rounded-[8px] text-[12.5px] tabular-nums transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] ${dayCellTone(cell.iso === value, cell.iso === today, cell.inMonth)}`}
-                      >
-                        {cell.day}
-                      </button>
-                    ))}
-                  </div>
-                ))}
+              <div className="-m-0.5 overflow-hidden p-0.5">
+                <motion.div
+                  key={viewKey} role="grid" aria-label={monthLabel} onKeyDown={handleGridKeyDown}
+                  initial={glideDir === 0 ? false : reduced ? { opacity: 0 } : { opacity: 0, x: glideDir * 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={glideTransition}
+                  className="flex flex-col gap-0.5"
+                >
+                  {ROW_INDICES.map((r) => (
+                    <div key={r} role="row" className="grid grid-cols-7 gap-0.5">
+                      {cells.slice(r * 7, r * 7 + 7).map((cell) => (
+                        <button
+                          key={cell.iso}
+                          ref={(el) => { if (el) dayRefs.current.set(cell.iso, el); else dayRefs.current.delete(cell.iso); }}
+                          type="button" role="gridcell" data-iso={cell.iso} tabIndex={cell.iso === activeTabIso ? 0 : -1}
+                          aria-label={cell.label} aria-selected={cell.iso === value} aria-current={cell.iso === today ? "date" : undefined}
+                          onClick={() => commitDate(cell.iso)} onFocus={() => setFocusedIso(cell.iso)}
+                          className={`flex h-8 w-full items-center justify-center rounded-[8px] text-[12.5px] tabular-nums transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.94] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] motion-reduce:transition-none motion-reduce:active:scale-100 ${dayCellTone(cell.iso === value, cell.iso === today, cell.inMonth)}`}
+                        >
+                          {cell.day}
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </motion.div>
               </div>
               <div className="mt-2 flex items-center justify-between border-t border-[var(--line)] pt-1.5">
-                <span className="px-1 text-[11.5px] text-[var(--muted)] tabular-nums">{parsedValue ? value : "No date"}</span>
+                <span className="px-1 text-[11.5px] text-[var(--muted)] tabular-nums">{parsedValue ? triggerLabel : "No date"}</span>
                 <button type="button" onClick={() => commitDate(today)} className="js-press inline-flex h-7 items-center rounded-[8px] px-2.5 text-[12px] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-tint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]">
                   Today
                 </button>

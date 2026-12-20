@@ -35,6 +35,39 @@
   }
 }
 
+@keyframes cal-drop-settle {
+  from {
+    opacity: 0.72;
+    transform: scale(1.035) translate3d(0, -2px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cal-drop-preview-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cal-ghost-lift {
+  from {
+    opacity: 0.85;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
 .cal-week-enter {
   animation: cal-grid-glide 200ms var(--ease-out) both;
 }
@@ -43,9 +76,28 @@
   animation: cal-grid-glide 220ms var(--ease-out) both;
 }
 
+.cal-drop-settle {
+  animation: cal-drop-settle 220ms var(--ease-out) both;
+}
+
+.cal-drop-preview {
+  animation: cal-drop-preview-in 140ms var(--ease-out) both;
+}
+
+.cal-ghost-lift {
+  animation: cal-ghost-lift 140ms var(--ease-out) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cal-week-enter,
-  .cal-month-enter {
+  .cal-month-enter,
+  .cal-drop-settle,
+  .cal-drop-preview {
     animation: cal-grid-fade-in 120ms ease both !important;
+  }
+
+  .cal-ghost-lift {
+    animation: none !important;
+    transform: none !important;
   }
 }

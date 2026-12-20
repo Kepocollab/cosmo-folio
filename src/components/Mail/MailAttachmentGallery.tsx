@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, Eye, FolderPlus, Paperclip } from "lucide-react";
 import { themeAwareSvgUrl, useIsDarkTheme } from "../../lib/themedSvg";
 import type { MailAttachment, MailMessage, ResourceItem } from "../../types";
 import { findSavedResourceForAttachment } from "./mailHelpers";
+import { MAIL_SAVED_PILL_CLASS } from "./MailSuggestedEventCard";
 
 export interface MailAttachmentGalleryProps {
   mail: MailMessage;
@@ -21,7 +22,7 @@ const KIND_LABEL: Record<MailAttachment["resourceKind"], string> = {
 };
 
 const INNER_PAPER_CLASS =
-  "h-full w-full overflow-hidden rounded-[4px] bg-[var(--surface)] outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10";
+  "h-full w-full overflow-hidden rounded-[6px] bg-[var(--surface)] shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-[1.015] motion-reduce:transition-none motion-reduce:group-hover:scale-100";
 
 function AttachmentThumbnail({ att }: { att: MailAttachment }) {
   const isDark = useIsDarkTheme();
@@ -33,7 +34,7 @@ function AttachmentThumbnail({ att }: { att: MailAttachment }) {
         <img
           src={safeSrc}
           alt=""
-          className="max-h-full max-w-full rounded-[4px] object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
+          className="max-h-full max-w-full rounded-[6px] object-contain shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-[1.015] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
         />
       </div>
     );
@@ -101,23 +102,24 @@ function AttachmentThumbnail({ att }: { att: MailAttachment }) {
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
-    .slice(0, 4);
+    .slice(0, 5);
 
   return (
     <div aria-hidden="true" className="h-28 w-full overflow-hidden p-2">
-      <div className={`${INNER_PAPER_CLASS} px-3 py-2 text-left`}>
+      <div className={`${INNER_PAPER_CLASS} relative px-3 py-2 text-left`}>
         {previewLines.map((line, idx) => (
           <p
             key={idx}
-            className={`truncate ${
+            className={
               idx === 0
-                ? "text-[11.5px] font-semibold text-[var(--fg)]"
-                : "mt-0.5 text-[11.5px] leading-snug text-[var(--muted)]"
-            }`}
+                ? `${previewLines.length <= 2 ? "line-clamp-2" : "truncate"} text-[11.5px] font-semibold leading-[1.35] text-[var(--fg)]`
+                : `${previewLines.length <= 3 ? "line-clamp-2" : "truncate"} mt-0.5 text-[11.5px] leading-[1.35] text-[var(--muted)]`
+            }
           >
             {line.replace(/^#+\s*/, "")}
           </p>
         ))}
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-[var(--surface)] via-[var(--surface)]/75 to-transparent" />
       </div>
     </div>
   );
@@ -157,7 +159,7 @@ export const MailAttachmentGallery = memo(function MailAttachmentGallery({
                 type="button"
                 onClick={() => onPreview(att)}
                 aria-label={`Preview ${att.filename}`}
-                className={`block cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring-edge)] ${
+                className={`group block cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring-edge)] ${
                   isSingle ? "w-full sm:w-[216px] sm:shrink-0" : "w-full"
                 }`}
               >
@@ -192,7 +194,7 @@ export const MailAttachmentGallery = memo(function MailAttachmentGallery({
                     <button
                       type="button"
                       onClick={() => onOpenResource(saved.id)}
-                      className="js-press inline-flex h-8 items-center gap-1 rounded-full bg-[var(--ok-tint)] px-3 text-[12px] font-medium text-[var(--ok)]"
+                      className={`${MAIL_SAVED_PILL_CLASS} px-3 text-[12px]`}
                     >
                       <Check className="js-copy-pop h-3.5 w-3.5 shrink-0" strokeWidth={2.1} />
                       <span>Saved · Open</span>

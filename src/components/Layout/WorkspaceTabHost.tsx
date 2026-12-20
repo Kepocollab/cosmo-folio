@@ -11,12 +11,13 @@ import type {
   WorkspaceState,
 } from "../../types";
 
-const CalendarView = lazy(() =>
-  import("../Calendar/CalendarView").then((m) => ({ default: m.CalendarView }))
-);
-const MailView = lazy(() =>
-  import("../Mail/MailView").then((m) => ({ default: m.MailView }))
-);
+const loadCalendarView = () =>
+  import("../Calendar/CalendarView").then((m) => ({ default: m.CalendarView }));
+const loadMailView = () =>
+  import("../Mail/MailView").then((m) => ({ default: m.MailView }));
+
+const CalendarView = lazy(loadCalendarView);
+const MailView = lazy(loadMailView);
 
 export interface WorkspaceTabHostProps {
   activeTab: MainTab;
@@ -115,6 +116,24 @@ export function WorkspaceTabHost({
       return next;
     });
   }, [activeTab]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const warmChunks = () => {
+      void loadCalendarView();
+      void loadMailView();
+    };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      const idleId = win.requestIdleCallback(warmChunks, { timeout: 2500 });
+      return () => win.cancelIdleCallback?.(idleId);
+    }
+    const timerId = window.setTimeout(warmChunks, 900);
+    return () => window.clearTimeout(timerId);
+  }, []);
 
   const shouldMountTab = (tab: MainTab) =>
     visitedTabs.has(tab) || activeTab === tab || leavingTab === tab;

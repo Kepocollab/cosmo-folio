@@ -15,6 +15,7 @@ export interface CalendarToolbarProps {
   title: string;
   titleKey: string;
   navDir: number;
+  isAtToday?: boolean;
   viewMode: CalendarViewMode;
   prefs: CalendarPrefs;
   onViewModeChange: (mode: CalendarViewMode) => void;
@@ -29,6 +30,7 @@ export function CalendarToolbar({
   title,
   titleKey,
   navDir,
+  isAtToday = true,
   viewMode,
   prefs,
   onViewModeChange,
@@ -55,20 +57,22 @@ export function CalendarToolbar({
           </h1>
         </div>
 
-        <div className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-full border border-[var(--line)] bg-[var(--surface)] p-0.5">
+        <div className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-full border border-[var(--line)] bg-[var(--surface)] p-0.5 sm:h-7">
           <button
             type="button"
             onClick={() => onStepPeriod(-1)}
             title={prevLabel}
             aria-label={prevLabel}
-            className="js-press inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--fg)] hover:bg-[var(--surface-alt)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
+            className="js-press inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--fg)] hover:bg-[var(--surface-alt)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] sm:h-6 sm:w-6"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={onJumpToday}
-            className="js-press inline-flex h-6 items-center justify-center rounded-full px-2.5 text-[12px] font-medium leading-none text-[var(--fg)] hover:bg-[var(--surface-alt)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
+            className={`js-press inline-flex h-7 items-center justify-center rounded-full px-2.5 text-[12px] font-medium leading-none transition-colors hover:bg-[var(--surface-alt)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] sm:h-6 ${
+              isAtToday ? "text-[var(--fg)]" : "text-[var(--accent)]"
+            }`}
           >
             Today
           </button>
@@ -77,7 +81,7 @@ export function CalendarToolbar({
             onClick={() => onStepPeriod(1)}
             title={nextLabel}
             aria-label={nextLabel}
-            className="js-press inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--fg)] hover:bg-[var(--surface-alt)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
+            className="js-press inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--fg)] hover:bg-[var(--surface-alt)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] sm:h-6 sm:w-6"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </button>

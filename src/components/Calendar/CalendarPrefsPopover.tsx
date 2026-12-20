@@ -142,7 +142,7 @@ export function CalendarPrefsPopover({
             setOpen(true);
           }
         }}
-        className={`js-press inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] ${
+        className={`js-press inline-flex h-7 items-center gap-1.5 rounded-full border ps-2.5 pe-3 text-[12px] font-medium leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] ${
           open
             ? "border-[var(--line-strong)] bg-[var(--surface-alt)] text-[var(--fg)]"
             : "border-[var(--line)] bg-[var(--surface)] text-[var(--fg)] hover:border-[var(--line-strong)]"
@@ -236,7 +236,7 @@ export function CalendarPrefsPopover({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="js-row-interactive flex min-h-[34px] w-full items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-left text-[13px] font-medium text-[var(--fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
+                    className="js-row-interactive js-press flex min-h-[34px] w-full items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-left text-[13px] font-medium text-[var(--fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
                   >
                     <Upload className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.8} />
                     <span>Import .ics</span>
@@ -247,7 +247,7 @@ export function CalendarPrefsPopover({
                       closePopover(false);
                       onExportIcs();
                     }}
-                    className="js-row-interactive flex min-h-[34px] w-full items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-left text-[13px] font-medium text-[var(--fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
+                    className="js-row-interactive js-press flex min-h-[34px] w-full items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-left text-[13px] font-medium text-[var(--fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
                   >
                     <Download className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.8} />
                     <span>Export .ics</span>

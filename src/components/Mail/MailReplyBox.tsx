@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef } from "react";
 import { Send } from "lucide-react";
+import { scrollBehavior } from "../../lib/motion";
 import { CollapsibleRegion, useCollapsibleMounted } from "../shared/CollapsibleRegion";
 
 export interface MailReplyBoxProps {
@@ -20,14 +21,21 @@ export const MailReplyBox = memo(function MailReplyBox({
   onCancel,
 }: MailReplyBoxProps) {
   const mounted = useCollapsibleMounted(open);
+  const boxRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
     const raf = window.requestAnimationFrame(() => {
-      textareaRef.current?.focus({ preventScroll: false });
+      textareaRef.current?.focus({ preventScroll: true });
     });
-    return () => window.cancelAnimationFrame(raf);
+    const timer = window.setTimeout(() => {
+      boxRef.current?.scrollIntoView?.({ behavior: scrollBehavior(), block: "nearest" });
+    }, 260);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
   }, [open]);
 
   const canSend = value.trim().length > 0;
@@ -35,7 +43,7 @@ export const MailReplyBox = memo(function MailReplyBox({
   return (
     <CollapsibleRegion open={open}>
       {mounted && (
-        <div className="pt-6">
+        <div ref={boxRef} className="pt-6">
           <div className="border-t border-[var(--line)] pt-4">
             <div className="mb-2.5 flex items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
               <span className="truncate">
@@ -61,7 +69,7 @@ export const MailReplyBox = memo(function MailReplyBox({
               rows={3}
               placeholder="Write a reply…"
               aria-label={`Reply to ${recipientLabel}`}
-              className="js-field block w-full resize-none rounded-xl px-3.5 py-2.5 text-[14.5px] leading-relaxed text-[var(--fg)] placeholder:text-[var(--muted)]"
+              className="js-field block min-h-[84px] max-h-[240px] w-full resize-none rounded-xl px-3.5 py-2.5 text-[14.5px] leading-relaxed text-[var(--fg)] placeholder:text-[var(--muted)] [field-sizing:content]"
             />
 
             <div className="mt-3 flex items-center justify-end gap-2">

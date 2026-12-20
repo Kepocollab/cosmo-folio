@@ -1,7 +1,7 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { Upload } from "lucide-react";
-import { BANNER_VARIANTS } from "../../lib/motion";
+import { EASE_OUT } from "../../lib/motion";
 import type { CalendarEvent, MailMessage, ResourceItem, ResourceSectionId, ResourceSortMode } from "../../types";
 import { AnimatedTabPanel } from "../shared/AnimatedTabPanel";
 import { hasFloatingOverlay } from "../shared/ModalShell";
@@ -39,6 +39,12 @@ export interface ResourcesViewProps {
 const VIEW_MODE_KEY = "cosmo-folio.resources-view-mode";
 const PAGE_BATCH = 48;
 const isFileDrag = (e: DragEvent): boolean => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+const DROP_BANNER_VARIANTS: Variants = {
+  initial: { opacity: 0, y: -8, scale: 0.98 },
+  animate: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.22, ease: EASE_OUT } },
+  exit: { opacity: 0, y: -6, scale: 0.98, transition: { duration: 0.16, ease: EASE_OUT } },
+};
+const DROP_BANNER_REDUCED: Variants = { initial: { opacity: 0 }, animate: { opacity: 1, transition: { duration: 0.12 } }, exit: { opacity: 0, transition: { duration: 0.1 } } };
 
 export const ResourcesView = memo(function ResourcesView({
   resources, events, messages, isActive, activeResourceId, newModalOpen,
@@ -59,6 +65,7 @@ export const ResourcesView = memo(function ResourcesView({
   const [visibleLimit, setVisibleLimit] = useState(PAGE_BATCH);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
 
+  const reduced = useReducedMotion();
   const dragDepthRef = useRef(0);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
@@ -128,6 +135,7 @@ export const ResourcesView = memo(function ResourcesView({
   }, [viewMode]);
 
   const handleFolderChange = useCallback((next: string) => { setSectionDir(0); setFolderFilter(next); }, []);
+  const handleSortChange = useCallback((next: ResourceSortMode) => { setSectionDir(0); setSortMode(next); }, []);
   const handleToggleFavoritesOnly = useCallback(() => { setSectionDir(0); setFavoritesOnly((p) => !p); }, []);
   const handleShowMore = useCallback(() => setVisibleLimit((cur) => cur + PAGE_BATCH), []);
 
@@ -205,11 +213,11 @@ export const ResourcesView = memo(function ResourcesView({
         {isDraggingOver && (
           <motion.div
             key="resources-drop-banner"
-            variants={BANNER_VARIANTS}
+            variants={reduced ? DROP_BANNER_REDUCED : DROP_BANNER_VARIANTS}
             initial="initial"
             animate="animate"
             exit="exit"
-            className="pointer-events-none fixed inset-x-4 top-16 z-40 mx-auto flex max-w-md items-center justify-center gap-2.5 rounded-[14px] border-2 border-dashed border-[var(--line-strong)] bg-[var(--surface)]/96 px-5 py-4 text-center text-[14px] font-medium text-[var(--fg)] shadow-[var(--shadow-popover)] backdrop-blur-sm"
+            className="js-glass-popover pointer-events-none fixed inset-x-4 top-16 z-40 mx-auto flex max-w-md items-center justify-center gap-2.5 rounded-[14px] border-2 border-dashed border-[var(--line-strong)] px-5 py-4 text-center text-[14px] font-medium text-[var(--fg)]"
           >
             <Upload className="h-4 w-4 shrink-0 text-[var(--fg)]" strokeWidth={1.8} />
             <span>Drop files to import into {dropTargetFolder}</span>
@@ -226,11 +234,11 @@ export const ResourcesView = memo(function ResourcesView({
           searchQuery={searchQuery} onSearchChange={setSearchQuery}
           favoritesOnly={favoritesOnly} onToggleFavoritesOnly={handleToggleFavoritesOnly}
           folders={folders} folderFilter={effectiveFolder} onFolderChange={handleFolderChange}
-          sortMode={sortMode} onSortChange={setSortMode}
+          sortMode={sortMode} onSortChange={handleSortChange}
         />
 
         <AnimatedTabPanel
-          panelKey={`${viewMode}:${section}:${effectiveFolder}:${favoritesOnly ? "fav" : "all"}`}
+          panelKey={`${viewMode}:${section}:${effectiveFolder}:${favoritesOnly ? "fav" : "all"}:${sortMode}`}
           direction={sectionDir}
           minHeight={240}
         >

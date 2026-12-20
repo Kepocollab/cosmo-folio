@@ -34,7 +34,7 @@ function applyGhostTransform(
   offsetY: number,
 ): void {
   if (!el) return;
-  el.style.transform = `translate3d(${x - offsetX}px, ${y - offsetY}px, 0) scale(1.03)`;
+  el.style.transform = `translate3d(${x - offsetX}px, ${y - offsetY}px, 0)`;
 }
 
 export function useCalendarDrag({

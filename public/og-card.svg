@@ -1,4 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Folio — Resources, Calendar, and Mail">
+  <defs>
+    <!-- Exact monochrome two-sheet FolioMark silhouette -->
+    <g id="folio-mark" fill="none">
+      <path d="M7.5 6V4.75A2.25 2.25 0 0 1 9.75 2.5h8.5A2.25 2.25 0 0 1 20.5 4.75V15.5a2.25 2.25 0 0 1-2.25 2.25H17" stroke="#1D1D1F" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M5.75 6H6.75V21.25H5.75A2.25 2.25 0 0 1 3.5 19V8.25A2.25 2.25 0 0 1 5.75 6Z" fill="#1D1D1F" />
+      <rect x="3.5" y="6" width="13.5" height="15.25" rx="2.25" stroke="#1D1D1F" stroke-width="1.75" />
+      <path d="M9.25 11.25H14M9.25 15H12.75" stroke="#1D1D1F" stroke-width="1.75" stroke-linecap="round" />
+    </g>
+  </defs>
+
   <!-- Canvas (#F5F5F7) -->
   <rect width="1200" height="630" fill="#F5F5F7" />
 
@@ -6,13 +16,8 @@
   <rect x="48" y="48" width="1104" height="534" rx="20" fill="#FFFFFF" stroke="#D2D2D7" stroke-width="1" />
 
   <!-- Left Editorial Column -->
-  <!-- Bespoke Folio folded-sheet mark (2x exact match of index.html favicon) -->
-  <g transform="translate(96, 108) scale(2)">
-    <rect width="32" height="32" rx="8" fill="#1D1D1F" />
-    <path d="M9 10.5A2.5 2.5 0 0 1 11.5 8H21a1 1 0 0 1 1 1v2.5H12.5a1 1 0 0 0-1 1V23H9V10.5Z" fill="#F5F5F7" />
-    <rect x="13.5" y="13.5" width="9.5" height="2.6" rx="1.3" fill="#0066CC" />
-    <rect x="13.5" y="18" width="6.5" height="2.6" rx="1.3" fill="#F5F5F7" fill-opacity="0.85" />
-  </g>
+  <!-- Bespoke monochrome two-sheet FolioMark (64x64) -->
+  <use href="#folio-mark" transform="translate(96, 108) scale(2.6667)" />
 
   <text
     x="96"
@@ -71,22 +76,17 @@
     <path d="M14 0.5H546A13.5 13.5 0 0 1 559.5 14V44H0.5V14A13.5 13.5 0 0 1 14 0.5Z" fill="#FFFFFF" />
     <line x1="0.5" y1="44" x2="559.5" y2="44" stroke="#D2D2D7" stroke-width="1" />
 
-    <!-- Mini Mark in Top Bar -->
-    <g transform="translate(16, 12) scale(0.625)">
-      <rect width="32" height="32" rx="8" fill="#1D1D1F" />
-      <path d="M9 10.5A2.5 2.5 0 0 1 11.5 8H21a1 1 0 0 1 1 1v2.5H12.5a1 1 0 0 0-1 1V23H9V10.5Z" fill="#F5F5F7" />
-      <rect x="13.5" y="13.5" width="9.5" height="2.6" rx="1.3" fill="#0066CC" />
-      <rect x="13.5" y="18" width="6.5" height="2.6" rx="1.3" fill="#F5F5F7" fill-opacity="0.85" />
-    </g>
+    <!-- Mini Mark in Top Bar (20x20) -->
+    <use href="#folio-mark" transform="translate(16, 12) scale(0.8333)" />
 
     <!-- Segmented Tab Control (Resources · Calendar · Mail) -->
     <rect x="160" y="9" width="240" height="26" rx="13" fill="#F5F5F7" />
-    <rect x="163" y="12" width="80" height="20" rx="10" fill="#FFFFFF" stroke="#D2D2D7" stroke-width="1" />
+    <rect x="163" y="12" width="80" height="20" rx="10" fill="#1D1D1F" />
     <text
       x="203"
       y="26"
       text-anchor="middle"
-      fill="#1D1D1F"
+      fill="#FFFFFF"
       font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
       font-size="11"
       font-weight="600"

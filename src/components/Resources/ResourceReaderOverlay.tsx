@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
-import { ArrowLeft, Calendar, Download, Image as ImageIcon, Mail, Star, Trash2 } from "lucide-react";
-import { DIALOG_VARIANTS, SCRIM_VARIANTS } from "../../lib/motion";
+import { ArrowLeft, Calendar, Check, Download, Image as ImageIcon, Mail, Star, Trash2 } from "lucide-react";
+import { EASE_OUT } from "../../lib/motion";
 import { themeAwareSvgUrl, useIsDarkTheme } from "../../lib/themedSvg";
 import { downloadResourceFile } from "../../lib/workspaceBackup";
 import type { CalendarEvent, MailMessage, ResourceItem } from "../../types";
@@ -23,17 +23,22 @@ export interface ResourceReaderOverlayProps {
   onOpenMail?: (mailId: string) => void;
 }
 
+const READER_VARIANTS: Variants = {
+  initial: { opacity: 0, y: 10 },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.26, ease: EASE_OUT } },
+  exit: { opacity: 0, y: 8, transition: { duration: 0.18, ease: EASE_OUT } },
+};
 const REDUCED_FADE: Variants = {
   initial: { opacity: 0 },
   animate: { opacity: 1, transition: { duration: 0.12 } },
   exit: { opacity: 0, transition: { duration: 0.1 } },
 };
+const ICON_BTN_CLS =
+  "js-btn-ghost js-press flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]";
 
 function hasHigherOverlay(self: HTMLElement | null): boolean {
   if (isSelectDropdownOpen()) return true;
-  if (document.querySelector('.js-modal-scrim, .js-palette-scrim, [data-floating-overlay="true"]')) {
-    return true;
-  }
+  if (document.querySelector('.js-modal-scrim, .js-palette-scrim, [data-floating-overlay="true"]')) return true;
   return Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"]')).some(
     (el) => el !== self && !self?.contains(el),
   );
@@ -46,24 +51,48 @@ export function ResourceReaderOverlay({
   const backBtnRef = useRef<HTMLButtonElement | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const cancelTitleRef = useRef(false);
+  const downloadTimerRef = useRef<number | null>(null);
   const reduced = useReducedMotion();
   const isDark = useIsDarkTheme();
 
   const [titleDraft, setTitleDraft] = useState(resource?.title ?? "");
   const [starTick, setStarTick] = useState(0);
+  const [downloaded, setDownloaded] = useState(false);
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
 
   useFocusTrap(overlayRef, Boolean(resource), backBtnRef);
 
+  useEffect(() => { setTitleDraft(resource?.title ?? ""); }, [resource?.id, resource?.title]);
+
   useEffect(() => {
-    setTitleDraft(resource?.title ?? "");
-  }, [resource?.id, resource?.title]);
+    setStarTick(0);
+    setDownloaded(false);
+    if (downloadTimerRef.current !== null) {
+      window.clearTimeout(downloadTimerRef.current);
+      downloadTimerRef.current = null;
+    }
+    return () => {
+      if (downloadTimerRef.current !== null) {
+        window.clearTimeout(downloadTimerRef.current);
+        downloadTimerRef.current = null;
+      }
+    };
+  }, [resource?.id]);
+
+  const handleDownload = (item: ResourceItem) => {
+    downloadResourceFile(item);
+    setDownloaded(true);
+    if (downloadTimerRef.current !== null) window.clearTimeout(downloadTimerRef.current);
+    downloadTimerRef.current = window.setTimeout(() => {
+      downloadTimerRef.current = null;
+      setDownloaded(false);
+    }, 1600);
+  };
 
   useEffect(() => {
     if (!resource) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (hasHigherOverlay(overlayRef.current)) return;
+      if (e.key !== "Escape" || e.defaultPrevented || hasHigherOverlay(overlayRef.current)) return;
       e.preventDefault();
       e.stopPropagation();
       onClose();
@@ -75,31 +104,19 @@ export function ResourceReaderOverlay({
   const linkedEvents = useMemo(() => {
     if (!resource) return [];
     const idSet = new Set(resource.linkedEventIds ?? []);
-    const matched = events.filter(
-      (ev) => idSet.has(ev.id) || ev.linkedResourceId === resource.id,
-    );
     const seen = new Set<string>();
-    return matched.filter((ev) => {
-      if (seen.has(ev.id)) return false;
+    return events.filter((ev) => {
+      if (!(idSet.has(ev.id) || ev.linkedResourceId === resource.id) || seen.has(ev.id)) return false;
       seen.add(ev.id);
       return true;
     });
   }, [events, resource]);
 
   const commitTitle = (item: ResourceItem) => {
-    if (cancelTitleRef.current) {
-      cancelTitleRef.current = false;
-      setTitleDraft(item.title);
-      return;
-    }
+    if (cancelTitleRef.current) { cancelTitleRef.current = false; setTitleDraft(item.title); return; }
     const trimmed = titleDraft.trim();
-    if (!trimmed) {
-      setTitleDraft(item.title);
-      return;
-    }
-    if (trimmed !== item.title) {
-      onUpdate(item.id, { title: trimmed });
-    }
+    if (!trimmed) { setTitleDraft(item.title); return; }
+    if (trimmed !== item.title) onUpdate(item.id, { title: trimmed });
   };
 
   const sourceMail = useMemo(
@@ -128,24 +145,17 @@ export function ResourceReaderOverlay({
     <AnimatePresence>
       {resource && (
         <motion.div
-          key="resource-reader-scrim"
-          variants={reduced ? REDUCED_FADE : SCRIM_VARIANTS}
+          key="resource-reader-overlay"
+          ref={overlayRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={resource.title}
+          variants={reduced ? REDUCED_FADE : READER_VARIANTS}
           initial="initial"
           animate="animate"
           exit="exit"
-          className="fixed inset-0 z-[90] flex bg-[var(--bg)]"
+          className="fixed inset-0 z-[90] flex flex-col bg-[var(--bg)] text-[var(--fg)]"
         >
-          <motion.div
-            ref={overlayRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label={resource.title}
-            variants={reduced ? REDUCED_FADE : DIALOG_VARIANTS}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            className="flex h-full w-full flex-col bg-[var(--bg)] text-[var(--fg)]"
-          >
             <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--line)] bg-[var(--surface)] px-3 sm:px-5">
               <button
                 ref={backBtnRef}
@@ -188,13 +198,13 @@ export function ResourceReaderOverlay({
                     {visibleLinkedEvents.map(renderEventChip)}
                   </div>
                 )}
-                <button type="button" onClick={() => downloadResourceFile(resource)} aria-label="Download resource" title="Download" className="js-btn-ghost js-press flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]">
-                  <Download className="h-4 w-4" strokeWidth={1.85} />
+                <button type="button" onClick={() => handleDownload(resource)} aria-label="Download resource" title={downloaded ? "Downloaded" : "Download"} className={ICON_BTN_CLS}>
+                  {downloaded ? <Check className="js-copy-pop h-4 w-4 text-[var(--ok)]" strokeWidth={2.1} /> : <Download className="h-4 w-4" strokeWidth={1.85} />}
                 </button>
-                <button type="button" onClick={() => { setStarTick((t) => t + 1); onToggleFavorite(resource.id); }} aria-label={resource.isFavorite ? "Remove from favorites" : "Add to favorites"} aria-pressed={resource.isFavorite} className="js-btn-ghost js-press flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]">
+                <button type="button" onClick={() => { if (!resource.isFavorite) setStarTick((t) => t + 1); onToggleFavorite(resource.id); }} aria-label={resource.isFavorite ? "Remove from favorites" : "Add to favorites"} aria-pressed={resource.isFavorite} className={ICON_BTN_CLS}>
                   <Star key={starTick} className={`h-4 w-4 ${starTick > 0 ? "js-star-pop" : ""} ${resource.isFavorite ? "fill-[var(--warn)] text-[var(--warn)]" : "text-[var(--muted)]"}`} strokeWidth={1.85} />
                 </button>
-                <button type="button" onClick={() => onDelete(resource)} aria-label="Delete resource" className="js-btn-ghost js-press flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg hover:text-[var(--danger)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]">
+                <button type="button" onClick={() => onDelete(resource)} aria-label="Delete resource" className={`${ICON_BTN_CLS} hover:text-[var(--danger)]`}>
                   <Trash2 className="h-4 w-4" strokeWidth={1.85} />
                 </button>
               </div>
@@ -222,12 +232,7 @@ export function ResourceReaderOverlay({
                 <ResourceSpreadsheetViewer
                   key={resource.id}
                   title={resource.title}
-                  sheet={
-                    resource.sheet ?? {
-                      columns: ["Item", "Value", "Notes"],
-                      rows: [],
-                    }
-                  }
+                  sheet={resource.sheet ?? { columns: ["Item", "Value", "Notes"], rows: [] }}
                   onChange={(nextSheet) => onUpdate(resource.id, { sheet: nextSheet })}
                 />
               )}
@@ -242,7 +247,7 @@ export function ResourceReaderOverlay({
 
               {resource.kind === "image" && (
                 <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-4">
-                  <div className="w-full overflow-hidden rounded-2xl bg-[var(--surface)] p-2.5 outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
+                  <div className="js-media-frame w-full overflow-hidden rounded-2xl bg-[var(--surface)] p-2.5">
                     {resource.imageDataUrl && failedImageUrl !== resource.imageDataUrl ? (
                       <img
                         src={themeAwareSvgUrl(resource.imageDataUrl, isDark)}
@@ -267,7 +272,6 @@ export function ResourceReaderOverlay({
                 </div>
               )}
             </div>
-          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>,

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { Download, RotateCcw, Settings, Upload } from "lucide-react";
-import { POPOVER_VARIANTS } from "../../lib/motion";
+import { EASE_OUT, POPOVER_VARIANTS } from "../../lib/motion";
 import type { ThemeMode } from "../../types";
 import { SlidingSegmentedControl } from "../shared/SlidingSegmentedControl";
 
@@ -21,6 +21,12 @@ const REDUCED_FADE: Variants = {
   initial: { opacity: 0 },
   animate: { opacity: 1, transition: { duration: 0.12 } },
   exit: { opacity: 0, transition: { duration: 0.1 } },
+};
+
+const RESET_SWAP_VARIANTS: Variants = {
+  initial: { opacity: 0, y: 3 },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.16, ease: EASE_OUT } },
+  exit: { opacity: 0, y: -3, transition: { duration: 0.16, ease: EASE_OUT } },
 };
 
 const THEME_OPTIONS: ReadonlyArray<{ id: ThemeMode; label: string }> = [
@@ -130,7 +136,12 @@ export function SettingsPopover({
           open ? "bg-[var(--surface-hover)] text-[var(--fg)]" : ""
         }`}
       >
-        <Settings className="h-4 w-4" strokeWidth={1.75} />
+        <Settings
+          className={`h-4 w-4 transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${
+            open ? "rotate-[25deg] motion-reduce:rotate-0" : "rotate-0"
+          }`}
+          strokeWidth={1.75}
+        />
       </button>
 
       {typeof document !== "undefined" &&
@@ -202,42 +213,44 @@ export function SettingsPopover({
 
                 <div className="my-1.5 border-t border-[var(--line)]/80" />
 
-                <AnimatePresence initial={false} mode="sync">
-                  {confirmReset ? (
-                    <motion.div
-                      key="confirm-reset"
-                      variants={reduced ? REDUCED_FADE : POPOVER_VARIANTS}
-                      initial="initial"
-                      animate="animate"
-                      exit="exit"
-                      className="flex items-center justify-between gap-2 rounded-[10px] bg-[var(--danger-tint)] px-2.5 py-1.5"
-                    >
-                      <span className="text-[12.5px] font-medium text-[var(--danger)]">Reset demo data?</span>
-                      <div className="flex items-center gap-1">
-                        <button type="button" onClick={() => setConfirmReset(false)} className="js-btn-subtle inline-flex h-7 items-center justify-center rounded-[8px] px-2.5 text-[12px] font-medium">
-                          Cancel
-                        </button>
-                        <button type="button" onClick={handleConfirmReset} className="js-btn-danger inline-flex h-7 items-center justify-center rounded-[8px] px-2.5 text-[12px] font-medium">
-                          Reset
-                        </button>
-                      </div>
-                    </motion.div>
-                  ) : (
-                    <motion.button
-                      key="trigger-reset"
-                      type="button"
-                      variants={REDUCED_FADE}
-                      initial="initial"
-                      animate="animate"
-                      exit="exit"
-                      onClick={() => setConfirmReset(true)}
-                      className="js-press flex h-8 w-full items-center justify-between rounded-[10px] px-2.5 text-[13px] font-medium text-[var(--danger)] hover:bg-[var(--danger-tint)]"
-                    >
-                      <span>Reset demo data</span>
-                      <RotateCcw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
-                    </motion.button>
-                  )}
-                </AnimatePresence>
+                <div className="grid items-center">
+                  <AnimatePresence initial={false}>
+                    {confirmReset ? (
+                      <motion.div
+                        key="confirm-reset"
+                        variants={reduced ? REDUCED_FADE : RESET_SWAP_VARIANTS}
+                        initial="initial"
+                        animate="animate"
+                        exit="exit"
+                        className="[grid-area:1/1] flex min-h-8 items-center justify-between gap-2 rounded-[10px] bg-[var(--danger-tint)] px-2.5 py-0.5"
+                      >
+                        <span className="text-[12.5px] font-medium text-[var(--danger)]">Reset demo data?</span>
+                        <div className="flex items-center gap-1">
+                          <button type="button" onClick={() => setConfirmReset(false)} className="js-btn-subtle inline-flex h-7 items-center justify-center rounded-[8px] px-2.5 text-[12px] font-medium">
+                            Cancel
+                          </button>
+                          <button type="button" onClick={handleConfirmReset} className="js-btn-danger inline-flex h-7 items-center justify-center rounded-[8px] px-2.5 text-[12px] font-medium">
+                            Reset
+                          </button>
+                        </div>
+                      </motion.div>
+                    ) : (
+                      <motion.button
+                        key="trigger-reset"
+                        type="button"
+                        variants={reduced ? REDUCED_FADE : RESET_SWAP_VARIANTS}
+                        initial="initial"
+                        animate="animate"
+                        exit="exit"
+                        onClick={() => setConfirmReset(true)}
+                        className="js-press [grid-area:1/1] flex h-8 w-full items-center justify-between rounded-[10px] px-2.5 text-[13px] font-medium text-[var(--danger)] hover:bg-[var(--danger-tint)]"
+                      >
+                        <span>Reset demo data</span>
+                        <RotateCcw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+                      </motion.button>
+                    )}
+                  </AnimatePresence>
+                </div>
               </motion.div>
             )}
           </AnimatePresence>,

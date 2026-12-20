@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
  * `1fr -> 0fr` glides symmetrically without 1-frame snap-shut jumps, while
  * keeping initially collapsed regions unmounted (zero ghost DOM or Tab stops).
  */
-export function useCollapsibleMounted(open: boolean, delayMs = 420): boolean {
+export function useCollapsibleMounted(open: boolean, delayMs = 220): boolean {
   const [mounted, setMounted] = useState(open);
 
   useEffect(() => {

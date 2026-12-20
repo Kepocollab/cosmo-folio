@@ -1,18 +1,19 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Trash2, X } from "lucide-react";
-import type {
-  CalendarCategory,
-  CalendarColor,
-  CalendarEvent,
-  CalendarEventStatus,
-} from "../../types/calendar";
+import { EASE_OUT } from "../../lib/motion";
+import type { CalendarCategory, CalendarColor, CalendarEvent, CalendarEventStatus } from "../../types/calendar";
 import type { ResourceItem } from "../../types/resources";
 import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { AppSelect, type AppSelectOption } from "../shared/AppSelect";
 import { CollapsibleRegion } from "../shared/CollapsibleRegion";
 import { DatePickerPopover } from "../shared/DatePickerPopover";
 import { ModalShell } from "../shared/ModalShell";
-import { CATEGORY_LABELS, COLOR_OPTIONS } from "./calendarUtils";
+import { EventColorSwatches } from "./EventColorSwatches";
+import {
+  CATEGORY_OPTIONS, STATUS_OPTIONS, buildTimeOptions, bumpEndTimeByOneHour,
+  makeEventId, useEscapeCancel, validateEventForm,
+} from "./eventEditorHelpers";
 
 export interface EventEditorModalProps {
   open: boolean;
@@ -28,44 +29,15 @@ export interface EventEditorModalProps {
   onClose: () => void;
 }
 
-const BASE_TIMES: ReadonlyArray<string> = Array.from({ length: 36 }, (_, idx) => {
-  const totalMins = 6 * 60 + idx * 30;
-  const hh = String(Math.floor(totalMins / 60)).padStart(2, "0");
-  const mm = String(totalMins % 60).padStart(2, "0");
-  return `${hh}:${mm}`;
-});
-
-const STATUS_OPTIONS: ReadonlyArray<AppSelectOption<CalendarEventStatus>> = [
-  { value: "confirmed", label: "Confirmed" },
-  { value: "provisional", label: "Provisional" },
-  { value: "done", label: "Done" },
-];
-
-const CATEGORY_OPTIONS: ReadonlyArray<AppSelectOption<CalendarCategory>> = (
-  Object.keys(CATEGORY_LABELS) as CalendarCategory[]
-).map((key) => ({ value: key, label: CATEGORY_LABELS[key] }));
-
-function buildTimeOptions(extra: Array<string | undefined>): ReadonlyArray<AppSelectOption<string>> {
-  const set = new Set<string>(BASE_TIMES);
-  for (const t of extra) {
-    if (t && /^\d{2}:\d{2}$/.test(t)) set.add(t);
-  }
-  return Array.from(set)
-    .sort((a, b) => a.localeCompare(b))
-    .map((t) => ({ value: t, label: t }));
-}
-
-function makeEventId(): string {
-  return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-    ? `ev-${crypto.randomUUID().slice(0, 8)}`
-    : `ev-${Date.now()}`;
-}
+const LABEL_CLS = "mb-1 block text-[12px] font-medium text-[var(--muted)]";
+const RING_CLS = "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]";
 
 export function EventEditorModal({
   open, mode, initialEvent, defaultDate, defaultStartTime, defaultEndTime,
   resources, weekStartsOn = 1, onSave, onDelete, onClose,
 }: EventEditorModalProps) {
   const formId = useId();
+  const reduced = useReducedMotion();
   const titleRef = useRef<HTMLInputElement | null>(null);
   const initKeyRef = useRef<string | null>(null);
   const isExisting = mode ? mode === "edit" : Boolean(initialEvent?.id);
@@ -83,9 +55,13 @@ export function EventEditorModal({
   const [linkedResourceId, setLinkedResourceId] = useState("");
   const [notes, setNotes] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const cancelDelete = useCallback(() => setConfirmDelete(false), []);
+  useEscapeCancel(open && confirmDelete, cancelDelete);
 
   useLayoutEffect(() => {
-    if (!open) { initKeyRef.current = null; return; }
+    if (!open) { initKeyRef.current = null; setConfirmDelete(false); return; }
     const key = `${mode ?? ""}:${initialEvent?.id ?? "new"}:${defaultDate}:${defaultStartTime ?? ""}:${defaultEndTime ?? ""}`;
     if (initKeyRef.current === key) return;
     initKeyRef.current = key;
@@ -104,31 +80,33 @@ export function EventEditorModal({
     setLinkedResourceId(initialEvent?.linkedResourceId ?? "");
     setNotes(initialEvent?.notes ?? "");
     setFormError(null);
+    setConfirmDelete(false);
   }, [open, mode, initialEvent, defaultDate, defaultStartTime, defaultEndTime]);
 
   const timeOptions = useMemo(
-    () => buildTimeOptions([initialEvent?.startTime, initialEvent?.endTime, defaultStartTime, defaultEndTime]),
-    [initialEvent?.startTime, initialEvent?.endTime, defaultStartTime, defaultEndTime],
+    () => buildTimeOptions([initialEvent?.startTime, initialEvent?.endTime, defaultStartTime, defaultEndTime, startTime, endTime]),
+    [initialEvent?.startTime, initialEvent?.endTime, defaultStartTime, defaultEndTime, startTime, endTime],
   );
   const resourceOptions = useMemo<ReadonlyArray<AppSelectOption<string>>>(
     () => [{ value: "", label: "None" }, ...resources.map((r) => ({ value: r.id, label: r.title }))],
     [resources],
   );
 
+  const clearError = () => { if (formError) setFormError(null); };
+  const handleStartTimeChange = (nextStart: string) => {
+    setStartTime(nextStart);
+    if (endTime <= nextStart) setEndTime(bumpEndTimeByOneHour(nextStart));
+    clearError();
+  };
+
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const trimmed = title.trim();
-    if (!trimmed) { setFormError("Enter a title."); return; }
-    if (!date) { setFormError("Choose a start date."); return; }
-    if (endDate && endDate < date) { setFormError("End date must be on or after the start date."); return; }
-    if (!allDay && (!endDate || endDate === date) && endTime <= startTime) {
-      setFormError("End time must be after start time.");
-      return;
-    }
+    const err = validateEventForm({ title, date, endDate, allDay, startTime, endTime });
+    if (err) { setFormError(err); return; }
     setFormError(null);
     onSave({
       id: initialEvent?.id || makeEventId(),
-      title: trimmed,
+      title: title.trim(),
       date,
       endDate: endDate || undefined,
       startTime: allDay ? undefined : startTime,
@@ -142,28 +120,55 @@ export function EventEditorModal({
     onClose();
   };
 
-  const labelCls = "mb-1 block text-[12px] font-medium text-[var(--muted)]";
-  const ringCls = "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]";
+  const swapTransition = reduced ? { duration: 0.1 } : { duration: 0.15, ease: EASE_OUT };
+  const swapInitial = reduced ? { opacity: 0 } : { opacity: 0, y: 3 };
+  const swapExit = reduced ? { opacity: 0 } : { opacity: 0, y: -3 };
 
   const footer = (
-    <div className="flex w-full items-center justify-between gap-2">
+    <div className="flex w-full flex-wrap items-center justify-between gap-2">
       {isExisting && initialEvent && onDelete ? (
-        <button
-          type="button"
-          onClick={() => { onDelete(initialEvent); onClose(); }}
-          className={`js-press inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-tint)] ${ringCls}`}
-        >
-          <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
-          <span>Delete</span>
-        </button>
-      ) : (
-        <span />
-      )}
+        <div className="grid items-center">
+          <AnimatePresence initial={false}>
+            {!confirmDelete ? (
+              <motion.div
+                key="editor-delete-idle" initial={swapInitial} animate={{ opacity: 1, y: 0 }} exit={swapExit}
+                transition={swapTransition} className="[grid-area:1/1] flex items-center"
+              >
+                <button
+                  type="button" onClick={() => setConfirmDelete(true)}
+                  className={`js-press inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-tint)] ${RING_CLS}`}
+                >
+                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  <span>Delete</span>
+                </button>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="editor-delete-confirm" initial={swapInitial} animate={{ opacity: 1, y: 0 }} exit={swapExit}
+                transition={swapTransition} className="[grid-area:1/1] flex items-center gap-1.5"
+              >
+                <button
+                  type="button" onClick={() => { setConfirmDelete(false); onDelete(initialEvent); onClose(); }}
+                  className={`js-press inline-flex min-h-[34px] items-center rounded-full bg-[var(--danger-btn)] px-3 text-[13px] font-medium text-[var(--danger-fg)] transition-colors hover:bg-[var(--danger-btn-hover)] ${RING_CLS}`}
+                >
+                  Confirm delete
+                </button>
+                <button
+                  type="button" onClick={cancelDelete}
+                  className={`js-btn-ghost js-press inline-flex min-h-[34px] items-center rounded-full px-2.5 text-[13px] font-medium text-[var(--muted)] ${RING_CLS}`}
+                >
+                  Cancel
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      ) : <span />}
       <div className="flex items-center gap-2">
-        <button type="button" onClick={onClose} className={`js-btn-subtle js-press min-h-[34px] rounded-full px-4 text-[13px] font-medium ${ringCls}`}>
+        <button type="button" onClick={onClose} className={`js-btn-subtle js-press min-h-[34px] rounded-full px-4 text-[13px] font-medium ${RING_CLS}`}>
           Cancel
         </button>
-        <button type="submit" form={formId} disabled={!title.trim()} className={`js-btn-ink js-press min-h-[34px] rounded-full px-4 text-[13px] font-medium disabled:opacity-45 ${ringCls}`}>
+        <button type="submit" form={formId} disabled={!title.trim()} className={`js-btn-ink js-press min-h-[34px] rounded-full px-4 text-[13px] font-medium disabled:opacity-45 ${RING_CLS}`}>
           {isExisting ? "Save" : "Create"}
         </button>
       </div>
@@ -172,30 +177,30 @@ export function EventEditorModal({
 
   return (
     <ModalShell open={open} title={isExisting ? "Edit event" : "New event"} onClose={onClose} footer={footer} initialFocusRef={titleRef} maxWidthClassName="max-w-[500px]">
-      <form id={formId} onSubmit={handleSubmit} className="space-y-3.5">
+      <form id={formId} onSubmit={handleSubmit} noValidate className="space-y-3.5">
         <div>
-          <label htmlFor="folio-ev-title" className={labelCls}>Title</label>
+          <label htmlFor="folio-ev-title" className={LABEL_CLS}>Title</label>
           <input
-            id="folio-ev-title" ref={titleRef} type="text" required value={title}
-            onChange={(e) => setTitle(e.target.value)} placeholder="Lab submission, exam review…"
+            id="folio-ev-title" ref={titleRef} type="text" aria-required="true" value={title}
+            onChange={(e) => { setTitle(e.target.value); clearError(); }} placeholder="Lab submission, exam review…"
             className="js-field min-h-[36px] w-full rounded-xl px-3.5 py-2 text-[14px] text-[var(--fg)] placeholder:text-[var(--muted)] focus:outline-none"
           />
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <span className={labelCls}>Start date</span>
-            <DatePickerPopover value={date} onChange={setDate} weekStartsOn={weekStartsOn} ariaLabel="Start date" />
+            <span className={LABEL_CLS}>Start date</span>
+            <DatePickerPopover value={date} onChange={(next) => { setDate(next); clearError(); }} weekStartsOn={weekStartsOn} ariaLabel="Start date" />
           </div>
           <div>
-            <span className={labelCls}>End date</span>
+            <span className={LABEL_CLS}>End date</span>
             <div className="flex items-center gap-1.5">
               <DatePickerPopover
-                value={endDate} onChange={setEndDate} weekStartsOn={weekStartsOn}
+                value={endDate} onChange={(next) => { setEndDate(next); clearError(); }} weekStartsOn={weekStartsOn}
                 placeholder="Optional" ariaLabel="End date" align="right" className="min-w-0 flex-1"
               />
               {endDate && (
-                <button type="button" aria-label="Clear end date" onClick={() => setEndDate("")} className={`js-btn-ghost js-press flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${ringCls}`}>
+                <button type="button" aria-label="Clear end date" onClick={() => { setEndDate(""); clearError(); }} className={`js-btn-ghost js-press flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${RING_CLS}`}>
                   <X className="h-3.5 w-3.5" strokeWidth={1.8} />
                 </button>
               )}
@@ -204,83 +209,64 @@ export function EventEditorModal({
         </div>
 
         <div>
-          <div className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface-alt)]/50 px-3 py-1.5">
-            <span className="text-[13px] font-medium text-[var(--fg)]">All day</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={allDay}
-              aria-label="All day"
-              onClick={() => setAllDay((v) => !v)}
-              className={`inline-flex h-7 shrink-0 items-center rounded-full px-0.5 ${ringCls}`}
-            >
-              <span
-                className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 transition-colors duration-[220ms] ease-[var(--ease-out)] motion-reduce:transition-none ${
-                  allDay
-                    ? "bg-[var(--accent)]"
-                    : "bg-[var(--toggle-track-off)] ring-1 ring-inset ring-[var(--line-strong)]/40"
-                }`}
-              >
-                <span
-                  className={`h-4 w-4 rounded-full shadow-sm transition-transform duration-[220ms] ease-[var(--ease-out)] motion-reduce:transition-none ${
-                    allDay
-                      ? "translate-x-4 bg-[var(--toggle-thumb-on)]"
-                      : "translate-x-0 bg-[var(--toggle-thumb-off)]"
-                  }`}
-                />
-              </span>
-            </button>
-          </div>
+          <button
+            type="button" role="switch" aria-checked={allDay}
+            onClick={() => { setAllDay((v) => !v); clearError(); }}
+            className={`js-row-interactive -mx-2 flex min-h-[38px] w-[calc(100%+1rem)] items-center justify-between rounded-[10px] px-2 py-1.5 text-left text-[13.5px] font-medium text-[var(--fg)] ${RING_CLS}`}
+          >
+            <span>All day</span>
+            <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-[220ms] ease-[var(--ease-out)] motion-reduce:transition-none ${allDay ? "bg-[var(--accent)]" : "bg-[var(--toggle-track-off)] ring-1 ring-inset ring-[var(--line-strong)]/40"}`}>
+              <span className={`h-4 w-4 rounded-full shadow-sm transition-transform duration-[220ms] ease-[var(--ease-out)] motion-reduce:transition-none ${allDay ? "translate-x-4 bg-[var(--toggle-thumb-on)]" : "translate-x-0 bg-[var(--toggle-thumb-off)]"}`} />
+            </span>
+          </button>
 
           <CollapsibleRegion open={!allDay}>
-            <div className="grid grid-cols-2 gap-3 pt-3.5">
+            <div className="grid grid-cols-2 gap-3 pt-3">
               <div>
-                <span className={labelCls}>Start time</span>
-                <AppSelect value={startTime} onChange={setStartTime} options={timeOptions} searchable={false} ariaLabel="Start time" triggerClassName="tabular-nums" />
+                <span className={LABEL_CLS}>Start time</span>
+                <AppSelect value={startTime} onChange={handleStartTimeChange} options={timeOptions} searchable={false} ariaLabel="Start time" triggerClassName="tabular-nums" />
               </div>
               <div>
-                <span className={labelCls}>End time</span>
-                <AppSelect value={endTime} onChange={setEndTime} options={timeOptions} searchable={false} align="right" ariaLabel="End time" triggerClassName="tabular-nums" />
+                <span className={LABEL_CLS}>End time</span>
+                <AppSelect value={endTime} onChange={(next) => { setEndTime(next); clearError(); }} options={timeOptions} searchable={false} align="right" ariaLabel="End time" triggerClassName="tabular-nums" />
               </div>
             </div>
           </CollapsibleRegion>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <EventColorSwatches value={color} onChange={(next) => { setColor(next); clearError(); }} />
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <span className={labelCls}>Category</span>
+            <span className={LABEL_CLS}>Category</span>
             <AppSelect<CalendarCategory> value={category} onChange={setCategory} options={CATEGORY_OPTIONS} searchable={false} ariaLabel="Category" />
           </div>
           <div>
-            <span className={labelCls}>Color</span>
-            <AppSelect<CalendarColor> value={color} onChange={setColor} options={COLOR_OPTIONS} searchable={false} ariaLabel="Color" />
-          </div>
-          <div>
-            <span className={labelCls}>Status</span>
+            <span className={LABEL_CLS}>Status</span>
             <AppSelect<CalendarEventStatus> value={status} onChange={setStatus} options={STATUS_OPTIONS} searchable={false} align="right" ariaLabel="Status" />
           </div>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="folio-ev-location" className={labelCls}>Location</label>
+            <label htmlFor="folio-ev-location" className={LABEL_CLS}>Location</label>
             <input
               id="folio-ev-location" type="text" value={location}
-              onChange={(e) => setLocation(e.target.value)} placeholder="Room 204, library…"
+              onChange={(e) => { setLocation(e.target.value); clearError(); }} placeholder="Room 204, library…"
               className="js-field min-h-[36px] w-full rounded-xl px-3 py-2 text-[13.5px] text-[var(--fg)] placeholder:text-[var(--muted)] focus:outline-none"
             />
           </div>
           <div>
-            <span className={labelCls}>Linked resource</span>
+            <span className={LABEL_CLS}>Linked resource</span>
             <AppSelect value={linkedResourceId} onChange={setLinkedResourceId} options={resourceOptions} align="right" ariaLabel="Linked resource" />
           </div>
         </div>
 
         <div>
-          <label htmlFor="folio-ev-notes" className={labelCls}>Notes</label>
+          <label htmlFor="folio-ev-notes" className={LABEL_CLS}>Notes</label>
           <textarea
             id="folio-ev-notes" rows={2} value={notes}
-            onChange={(e) => setNotes(e.target.value)} placeholder="Details, checklist, links…"
+            onChange={(e) => { setNotes(e.target.value); clearError(); }} placeholder="Details, checklist, links…"
             className="js-field w-full resize-none rounded-xl px-3 py-2 text-[13.5px] text-[var(--fg)] placeholder:text-[var(--muted)] focus:outline-none"
           />
         </div>

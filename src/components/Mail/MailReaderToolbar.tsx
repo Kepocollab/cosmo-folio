@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -39,6 +39,26 @@ export const MailReaderToolbar = memo(function MailReaderToolbar({
   onDelete,
 }: MailReaderToolbarProps) {
   const eventLikely = isMailEventLikely(message);
+  const prevStarRef = useRef<{ id: string; starred: boolean }>({
+    id: message.id,
+    starred: message.isStarred,
+  });
+  const [popState, setPopState] = useState<{ id: string; seq: number }>({
+    id: "",
+    seq: 0,
+  });
+
+  useLayoutEffect(() => {
+    const prev = prevStarRef.current;
+    if (prev.id === message.id && !prev.starred && message.isStarred) {
+      setPopState((cur) => ({ id: message.id, seq: cur.seq + 1 }));
+    } else if (prev.id !== message.id || !message.isStarred) {
+      setPopState((cur) => (cur.id === "" ? cur : { id: "", seq: cur.seq }));
+    }
+    prevStarRef.current = { id: message.id, starred: message.isStarred };
+  }, [message.id, message.isStarred]);
+
+  const isPoppingStar = message.isStarred && popState.id === message.id && popState.seq > 0;
 
   return (
     <div
@@ -52,7 +72,7 @@ export const MailReaderToolbar = memo(function MailReaderToolbar({
             <button
               type="button"
               onClick={onBack}
-              aria-label="Back to inbox"
+              aria-label={message.isArchived ? "Back to archive" : "Back to inbox"}
               className="js-btn-ghost inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-[var(--fg)] md:hidden"
             >
               <ArrowLeft className="h-4 w-4 shrink-0" strokeWidth={1.85} />
@@ -87,15 +107,25 @@ export const MailReaderToolbar = memo(function MailReaderToolbar({
           aria-pressed={message.isStarred}
           className="js-btn-ghost inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
         >
-          <Star
-            key={message.isStarred ? "starred" : "unstarred"}
-            className={`h-4 w-4 ${
-              message.isStarred
-                ? "js-star-pop fill-[var(--warn)] text-[var(--warn)]"
-                : ""
-            }`}
-            strokeWidth={1.75}
-          />
+          <span className="relative h-4 w-4" aria-hidden="true">
+            <Star
+              className={`absolute inset-0 h-4 w-4 transition-[opacity,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-opacity ${
+                message.isStarred
+                  ? "scale-90 opacity-0 motion-reduce:scale-100"
+                  : "scale-100 opacity-100"
+              }`}
+              strokeWidth={1.75}
+            />
+            <Star
+              key={isPoppingStar ? `pop-${popState.seq}` : "filled-idle"}
+              className={`absolute inset-0 h-4 w-4 fill-[var(--warn)] text-[var(--warn)] transition-[opacity,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-opacity ${
+                message.isStarred
+                  ? `scale-100 opacity-100${isPoppingStar ? " js-star-pop" : ""}`
+                  : "scale-90 opacity-0 motion-reduce:scale-100"
+              }`}
+              strokeWidth={1.75}
+            />
+          </span>
         </button>
 
         <span aria-hidden="true" className="mx-0.5 h-3.5 w-px shrink-0 bg-[var(--line)]" />

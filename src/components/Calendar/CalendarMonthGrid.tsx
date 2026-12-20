@@ -79,7 +79,6 @@ export const CalendarMonthGrid = memo(function CalendarMonthGrid({
               const isSelected = cell.iso === selectedDate;
               const isDropTarget =
                 Boolean(drag) && drag?.hoverIso === cell.iso && drag?.fromIso !== cell.iso;
-              const isJustDroppedCell = lastDropped?.targetIso === cell.iso;
               const hasOverflow = dayEvents.length > maxSlots;
               const visibleEvents = hasOverflow ? dayEvents.slice(0, maxSlots - 1) : dayEvents;
               const overflowCount = hasOverflow ? dayEvents.length - (maxSlots - 1) : 0;
@@ -95,16 +94,25 @@ export const CalendarMonthGrid = memo(function CalendarMonthGrid({
                   onDoubleClick={() => onQuickAdd(cell.iso)}
                   className={`group relative flex h-[90px] cursor-pointer flex-col overflow-hidden p-1 transition-colors duration-150 sm:h-[112px] lg:h-[118px] lg:p-1.5 ${
                     isDropTarget
-                      ? "z-10 bg-[color-mix(in_srgb,var(--accent)_10%,var(--surface))] shadow-[inset_0_0_0_1.5px_var(--accent)]"
+                      ? "z-10 bg-[color-mix(in_srgb,var(--accent)_10%,var(--surface))]"
                       : isSelected
-                        ? "z-[1] bg-[color-mix(in_srgb,var(--accent)_5%,var(--surface))] shadow-[inset_0_0_0_1.5px_var(--accent)]"
-                        : isJustDroppedCell
-                          ? "bg-[color-mix(in_srgb,var(--accent)_6%,var(--surface))]"
-                          : !cell.inCurrentMonth
-                            ? "bg-[var(--surface-alt)] text-[var(--muted)] hover:bg-[var(--surface-hover)]"
-                            : "bg-[var(--surface)] hover:bg-[var(--surface-alt)]"
+                        ? "z-[1] bg-[color-mix(in_srgb,var(--accent)_5%,var(--surface))]"
+                        : !cell.inCurrentMonth
+                          ? "bg-[color-mix(in_srgb,var(--bg)_58%,var(--surface))] text-[var(--muted)] hover:bg-[var(--surface-alt)]"
+                          : "bg-[var(--surface)] hover:bg-[var(--surface-alt)]"
                   }`}
                 >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-0 border-[1.5px] transition-opacity duration-150 ${
+                      isDropTarget
+                        ? "border-dashed border-[var(--accent)] opacity-100"
+                        : isSelected
+                          ? "border-[var(--accent)] opacity-100"
+                          : "border-transparent opacity-0"
+                    }`}
+                  />
+
                   <div className="mb-0.5 flex shrink-0 items-center justify-between">
                     <button
                       type="button"
@@ -114,7 +122,7 @@ export const CalendarMonthGrid = memo(function CalendarMonthGrid({
                       }}
                       aria-label={`Select ${ariaDate}`}
                       aria-pressed={isSelected}
-                      className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[12px] font-medium tabular-nums transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] sm:px-1.5 sm:text-[13px] ${
+                      className={`js-press inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[12px] font-medium tabular-nums transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] sm:px-1.5 sm:text-[13px] ${
                         isToday
                           ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)]"
                           : isDropTarget || isSelected
@@ -149,6 +157,8 @@ export const CalendarMonthGrid = memo(function CalendarMonthGrid({
                       const isDone = ev.status === "done";
                       const isProvisional = ev.status === "provisional";
                       const isBeingDragged = drag?.event.id === ev.id;
+                      const isJustDropped =
+                        lastDropped?.eventId === ev.id && lastDropped.targetIso === cell.iso;
                       const cellTitle = compactEventTitle(ev.title);
 
                       return (
@@ -167,23 +177,31 @@ export const CalendarMonthGrid = memo(function CalendarMonthGrid({
                             isBeingDragged
                               ? "opacity-30 outline-1 outline-dashed outline-[var(--line-strong)]"
                               : ""
-                          }`}
+                          } ${isJustDropped ? "cal-drop-settle" : ""}`}
                         >
                           <span
                             aria-hidden="true"
                             className={`flex h-3 w-full items-center rounded-full px-1 min-[480px]:hidden ${
-                              isProvisional ? `border border-dashed ${sw.border} ${sw.pill}` : isDone ? "bg-[var(--surface-hover)]" : sw.pill
+                              isProvisional
+                                ? `border border-dashed ${sw.border} ${sw.pill}`
+                                : isDone
+                                  ? "bg-[var(--surface-hover)] opacity-55"
+                                  : sw.pill
                             }`}
                           >
                             <span className={`h-[4px] w-full rounded-full ${isDone ? "bg-[var(--muted)]" : sw.dot}`} />
                           </span>
                           <span
                             className={`hidden min-h-[24px] w-full min-w-0 items-center gap-1.5 rounded-[6px] px-1.5 py-[2px] text-[11.5px] leading-[16px] font-medium tracking-[-0.01em] transition-colors duration-150 min-[480px]:flex sm:rounded-[7px] lg:px-2 ${sw.pill} ${
-                              isProvisional ? "outline-1 outline-dashed outline-[var(--line-strong)]/75 -outline-offset-1" : ""
+                              isProvisional ? `border border-dashed ${sw.border}` : ""
                             }`}
                           >
                             <span className={`h-2.5 w-[3px] shrink-0 rounded-full ${sw.dot}`} />
-                            <span className="flex min-w-0 flex-1 items-center overflow-hidden">
+                            <span
+                              className={`flex min-w-0 flex-1 items-center overflow-hidden ${
+                                !ev.startTime ? "md:group-hover/ev:pr-3.5" : ""
+                              }`}
+                            >
                               <span
                                 data-done={isDone ? "true" : "false"}
                                 className={`js-strikethrough-line max-w-full truncate ${isDone ? "text-[var(--muted)]" : "text-[var(--fg)]"}`}
@@ -196,7 +214,7 @@ export const CalendarMonthGrid = memo(function CalendarMonthGrid({
                                 {ev.startTime}
                               </span>
                             )}
-                            <GripVertical className="pointer-events-none absolute top-1/2 right-1 hidden h-3 w-3 -translate-y-1/2 text-[var(--muted)] opacity-0 transition-opacity duration-150 group-hover/ev:opacity-65 sm:block" />
+                            <GripVertical className="pointer-events-none absolute top-1/2 right-1 hidden h-3 w-3 -translate-y-1/2 text-[var(--muted)] opacity-0 transition-opacity duration-150 group-hover/ev:opacity-65 md:block" />
                           </span>
                         </button>
                       );
@@ -217,7 +235,7 @@ export const CalendarMonthGrid = memo(function CalendarMonthGrid({
                   {isDropTarget && drag && draggedSwatch && (
                     <div
                       aria-hidden="true"
-                      className={`pointer-events-none absolute inset-x-1 bottom-1 z-20 flex items-center gap-1.5 truncate rounded-[6px] border border-dashed bg-[var(--surface)] px-1.5 py-[2px] text-[11.5px] font-medium shadow-[var(--shadow-card)] ${draggedSwatch.border} text-[var(--fg)]`}
+                      className={`cal-drop-preview pointer-events-none absolute inset-x-1 bottom-1 z-20 flex items-center gap-1.5 truncate rounded-[6px] border border-dashed bg-[var(--surface)] px-1.5 py-[2px] text-[11.5px] font-medium shadow-[var(--shadow-card)] ${draggedSwatch.border} text-[var(--fg)]`}
                     >
                       <span className={`h-2.5 w-[3px] shrink-0 rounded-full ${draggedSwatch.dot}`} />
                       <span className="truncate">{compactEventTitle(drag.event.title)}</span>
@@ -241,15 +259,18 @@ export const CalendarMonthGrid = memo(function CalendarMonthGrid({
               left: 0,
               top: 0,
               width: drag.width,
-              transform: `translate3d(${drag.initialX - drag.offsetX}px, ${drag.initialY - drag.offsetY}px, 0) scale(1.03)`,
+              transform: `translate3d(${drag.initialX - drag.offsetX}px, ${drag.initialY - drag.offsetY}px, 0)`,
               pointerEvents: "none",
               zIndex: 90,
               willChange: "transform",
             }}
-            className={`flex items-center gap-2 rounded-[10px] border bg-[var(--surface)] px-3 py-2 text-[12.5px] font-semibold text-[var(--fg)] shadow-[var(--shadow-popover)] ${draggedSwatch.border}`}
           >
-            <span className={`h-3.5 w-1.5 shrink-0 rounded-full ${draggedSwatch.dot}`} />
-            <span className="min-w-0 flex-1 truncate">{drag.event.title}</span>
+            <div
+              className={`cal-ghost-lift flex items-center gap-2 rounded-[10px] border bg-[var(--surface)] px-3 py-2 text-[12.5px] font-semibold text-[var(--fg)] shadow-[var(--shadow-popover)] ${draggedSwatch.border}`}
+            >
+              <span className={`h-3.5 w-1.5 shrink-0 rounded-full ${draggedSwatch.dot}`} />
+              <span className="min-w-0 flex-1 truncate">{drag.event.title}</span>
+            </div>
           </div>,
           document.body,
         )}

@@ -1,11 +1,13 @@
-import { memo, useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Calendar, CalendarPlus, Check, Inbox, MapPin } from "lucide-react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Inbox } from "lucide-react";
 import type { CalendarEvent, MailAccount, MailAttachment, MailMessage, ResourceItem } from "../../types";
-import { formatEventDateLabel, formatMailFullDate, formatMailShortDate } from "./mailHelpers";
+import { formatMailFullDate } from "./mailHelpers";
 import { MailAttachmentGallery } from "./MailAttachmentGallery";
 import { MailReaderToolbar } from "./MailReaderToolbar";
 import { MailReplyBox } from "./MailReplyBox";
 import { MailSenderAvatar } from "./MailSenderAvatar";
+import { MailSuggestedEventCard } from "./MailSuggestedEventCard";
+import { MailThreadReplies } from "./MailThreadReplies";
 
 export interface MailReaderPaneProps {
   message: MailMessage | null;
@@ -37,6 +39,13 @@ export const MailReaderPane = memo(function MailReaderPane({
   const draftsRef = useRef<Map<string, string>>(new Map());
   const prevMailIdRef = useRef<string | null>(null);
   const lastReplyTriggerRef = useRef(replyTriggerRev);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [message?.id]);
 
   useEffect(() => {
     const prevId = prevMailIdRef.current;
@@ -124,7 +133,10 @@ export const MailReaderPane = memo(function MailReaderPane({
         onDelete={onDelete}
       />
 
-      <div className="js-scroll-contain min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-8 sm:py-7">
+      <div
+        ref={scrollContainerRef}
+        className="js-scroll-contain min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-8 sm:py-7"
+      >
         <article
           key={message.id}
           className="js-mail-sheet-enter mx-auto w-full max-w-[740px]"
@@ -167,54 +179,12 @@ export const MailReaderPane = memo(function MailReaderPane({
             </div>
           </header>
 
-          {suggested && (
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--surface-alt)] px-4 py-3">
-              <div className="flex min-w-0 items-start gap-2.5">
-                <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fg)]" strokeWidth={1.8} />
-                <div className="min-w-0">
-                  <p className="truncate text-[13.5px] font-medium text-[var(--fg)]">
-                    {suggested.title}
-                  </p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums text-[12px] text-[var(--muted)]">
-                    <span>{formatEventDateLabel(suggested.date)}</span>
-                    {suggested.startTime && (
-                      <span>
-                        · {suggested.startTime}
-                        {suggested.endTime ? `–${suggested.endTime}` : ""}
-                      </span>
-                    )}
-                    {suggested.location && (
-                      <span className="inline-flex items-center gap-1">
-                        · <MapPin className="h-3 w-3 shrink-0" strokeWidth={1.8} />
-                        {suggested.location}
-                      </span>
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              {scheduledEvent && onJumpToCalendar ? (
-                <button
-                  type="button"
-                  onClick={() => onJumpToCalendar(scheduledEvent.date, scheduledEvent.id)}
-                  className="js-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--ok-tint)] px-3.5 text-[12.5px] font-medium text-[var(--ok)] hover:border-[var(--line-strong)]"
-                >
-                  <Check className="js-copy-pop h-3.5 w-3.5 shrink-0" strokeWidth={2.1} />
-                  <span>In Calendar · View</span>
-                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onAddToCalendar(message)}
-                  className="js-btn-ink inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium"
-                >
-                  <CalendarPlus className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
-                  <span>Add to Calendar</span>
-                </button>
-              )}
-            </div>
-          )}
+          <MailSuggestedEventCard
+            message={message}
+            scheduledEvent={scheduledEvent}
+            onAddToCalendar={onAddToCalendar}
+            onJumpToCalendar={onJumpToCalendar}
+          />
 
           <div className="js-reading-measure mt-5 space-y-4 break-words select-text text-[15.5px] leading-[1.7] text-[var(--fg)] sm:text-[16.5px]">
             {paragraphs.map((para, idx) => (
@@ -232,42 +202,7 @@ export const MailReaderPane = memo(function MailReaderPane({
             onOpenResource={onOpenResource}
           />
 
-          {message.thread.length > 0 && (
-            <section
-              aria-label="Conversation replies"
-              className="mt-6 space-y-2.5 border-t border-[var(--line)] pt-5"
-            >
-              <p className="tabular-nums text-[12.5px] font-medium text-[var(--muted)]">
-                {message.thread.length} {message.thread.length === 1 ? "reply" : "replies"}
-              </p>
-              {message.thread.map((reply) => (
-                <div
-                  key={reply.id}
-                  className={`rounded-xl px-4 py-3.5 ${
-                    reply.isSelf ? "bg-[var(--surface-alt)]" : "bg-[var(--surface-alt)]/65"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <MailSenderAvatar name={reply.fromName} email={reply.fromEmail} size="xs" />
-                      <span className="truncate text-[13.5px] font-medium text-[var(--fg)]">
-                        {reply.isSelf ? `${reply.fromName} (You)` : reply.fromName}
-                      </span>
-                    </div>
-                    <time
-                      dateTime={reply.dateIso}
-                      className="shrink-0 tabular-nums text-[11.5px] text-[var(--muted)]"
-                    >
-                      {formatMailShortDate(reply.dateIso)}
-                    </time>
-                  </div>
-                  <p className="mt-2 max-w-[68ch] break-words whitespace-pre-line select-text text-[14.5px] leading-[1.65] text-[var(--fg)]/92">
-                    {reply.body}
-                  </p>
-                </div>
-              ))}
-            </section>
-          )}
+          <MailThreadReplies mailId={message.id} thread={message.thread} />
 
           <MailReplyBox
             open={replyOpen}

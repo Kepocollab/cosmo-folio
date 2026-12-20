@@ -1,6 +1,7 @@
 import { memo, useMemo } from "react";
 import { Archive, CheckCheck } from "lucide-react";
 import type { MailAccount } from "../../types";
+import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { AppSelect, type AppSelectOption } from "../shared/AppSelect";
 
 export interface MailHeaderProps {
@@ -68,20 +69,23 @@ export const MailHeader = memo(function MailHeader({
         </button>
       </div>
 
-      {!showArchived && unreadCount > 0 && (
-        <div className="flex shrink-0 items-center">
-          <button
-            type="button"
-            onClick={onMarkAllRead}
-            title="Mark all inbox messages as read"
-            aria-label="Mark all read"
-            className="js-btn-ghost inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium whitespace-nowrap"
-          >
-            <CheckCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
-            <span>Mark all read</span>
-          </button>
-        </div>
-      )}
+      <AnimatedBanner
+        show={!showArchived && unreadCount > 0}
+        bannerKey="mail-mark-all-read"
+        variant="pill"
+        className="flex shrink-0 items-center"
+      >
+        <button
+          type="button"
+          onClick={onMarkAllRead}
+          title="Mark all inbox messages as read"
+          aria-label="Mark all read"
+          className="js-btn-ghost inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium whitespace-nowrap"
+        >
+          <CheckCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
+          <span>Mark all read</span>
+        </button>
+      </AnimatedBanner>
     </div>
   );
 });

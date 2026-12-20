@@ -62,7 +62,7 @@ export const AppTopBar = memo(function AppTopBar({
           type="button"
           onClick={() => onNavigateTab("resources")}
           aria-label="Folio home"
-          className="js-press inline-flex h-8 min-w-[28px] items-center justify-center gap-2 rounded-lg px-1 text-[var(--fg)] hover:bg-[var(--surface-hover)]/80"
+          className="js-press inline-flex h-8 min-w-[28px] items-center justify-center gap-2 rounded-lg px-1 min-[480px]:ps-1.5 min-[480px]:pe-2 text-[var(--fg)] hover:bg-[var(--surface-hover)]/80"
         >
           <FolioMark className="h-5 w-5 shrink-0" />
           <span className="hidden min-[480px]:inline font-display text-[15px] font-semibold tracking-[-0.02em] text-[var(--fg)]">
@@ -102,11 +102,24 @@ export const AppTopBar = memo(function AppTopBar({
           aria-label={themeLabel}
           className="js-btn-ghost hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:inline-flex"
         >
-          {theme === "dark" ? (
-            <Sun className="h-4 w-4" strokeWidth={1.75} />
-          ) : (
-            <Moon className="h-4 w-4" strokeWidth={1.75} />
-          )}
+          <span className="relative h-4 w-4" aria-hidden="true">
+            <Sun
+              strokeWidth={1.75}
+              className={`absolute inset-0 h-4 w-4 transition-[transform,opacity] duration-200 ease-[var(--ease-out)] motion-reduce:transition-opacity ${
+                theme === "dark"
+                  ? "rotate-0 scale-100 opacity-100"
+                  : "-rotate-45 scale-75 opacity-0 motion-reduce:rotate-0 motion-reduce:scale-100"
+              }`}
+            />
+            <Moon
+              strokeWidth={1.75}
+              className={`absolute inset-0 h-4 w-4 transition-[transform,opacity] duration-200 ease-[var(--ease-out)] motion-reduce:transition-opacity ${
+                theme === "dark"
+                  ? "rotate-45 scale-75 opacity-0 motion-reduce:rotate-0 motion-reduce:scale-100"
+                  : "rotate-0 scale-100 opacity-100"
+              }`}
+            />
+          </span>
         </button>
 
         <SettingsPopover
@@ -122,7 +135,7 @@ export const AppTopBar = memo(function AppTopBar({
           onClick={onPrimaryNew}
           title={primaryLabel}
           aria-label={primaryLabel}
-          className="js-btn-primary ml-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium whitespace-nowrap lg:w-auto lg:px-3"
+          className="js-btn-primary ml-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium whitespace-nowrap lg:w-auto lg:ps-2.5 lg:pe-3.5"
         >
           <Plus className="h-4 w-4 shrink-0" strokeWidth={2} />
           <span className="hidden lg:inline">New</span>

@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Send } from "lucide-react";
 import type { MailAccount } from "../../types";
-import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { AppSelect, type AppSelectOption } from "../shared/AppSelect";
+import { CollapsibleRegion } from "../shared/CollapsibleRegion";
 import { ModalShell } from "../shared/ModalShell";
 
 export interface MailComposeModalProps {
@@ -30,8 +30,10 @@ export function MailComposeModal({
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [displayError, setDisplayError] = useState<string | null>(null);
 
   const toInputRef = useRef<HTMLInputElement | null>(null);
+  const formId = useId();
   const fromLabelId = useId();
   const toId = useId();
   const subjectId = useId();
@@ -44,6 +46,7 @@ export function MailComposeModal({
     setSubject("");
     setBody("");
     setError(null);
+    setDisplayError(null);
   }, [open, defaultAccountId, accounts]);
 
   const accountOptions = useMemo<ReadonlyArray<AppSelectOption<string>>>(
@@ -61,12 +64,16 @@ export function MailComposeModal({
     const cleanTo = toEmail.trim();
     const cleanBody = body.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanTo)) {
-      setError("Enter a valid recipient email address.");
+      const msg = "Enter a valid recipient email address.";
+      setError(msg);
+      setDisplayError(msg);
       toInputRef.current?.focus();
       return;
     }
     if (!cleanBody) {
-      setError("Write a message before sending.");
+      const msg = "Write a message before sending.";
+      setError(msg);
+      setDisplayError(msg);
       return;
     }
     setError(null);
@@ -100,9 +107,9 @@ export function MailComposeModal({
             Cancel
           </button>
           <button
-            type="button"
+            type="submit"
+            form={formId}
             disabled={!canSubmit}
-            onClick={submitForm}
             className="js-btn-ink inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium"
           >
             <Send className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} />
@@ -111,7 +118,7 @@ export function MailComposeModal({
         </>
       }
     >
-      <form onSubmit={handleFormSubmit} className="space-y-3.5" noValidate>
+      <form id={formId} onSubmit={handleFormSubmit} className="space-y-3.5" noValidate>
         <div>
           <span
             id={fromLabelId}
@@ -168,12 +175,15 @@ export function MailComposeModal({
         </div>
 
         <div>
-          <label
-            htmlFor={bodyId}
-            className="mb-1.5 block text-[12.5px] font-medium text-[var(--muted)]"
-          >
-            Message
-          </label>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <label
+              htmlFor={bodyId}
+              className="text-[12.5px] font-medium text-[var(--muted)]"
+            >
+              Message
+            </label>
+            <span className="hidden text-[12px] text-[var(--muted)] sm:inline">⌘↵ to send</span>
+          </div>
           <textarea
             id={bodyId}
             value={body}
@@ -193,9 +203,16 @@ export function MailComposeModal({
           />
         </div>
 
-        <AnimatedBanner show={Boolean(error)} bannerKey="mail-compose-err" role="alert" className="text-[12.5px] font-medium text-[var(--danger)]">
-          {error ?? ""}
-        </AnimatedBanner>
+        <CollapsibleRegion open={Boolean(error)}>
+          {displayError && (
+            <p
+              role={error ? "alert" : undefined}
+              className="pt-0.5 text-[12.5px] font-medium text-[var(--danger)]"
+            >
+              {displayError}
+            </p>
+          )}
+        </CollapsibleRegion>
       </form>
     </ModalShell>
   );

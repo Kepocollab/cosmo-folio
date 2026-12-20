@@ -4,21 +4,22 @@ import { AppTopBar } from "./components/Layout/AppTopBar";
 import { CommandPalette } from "./components/Layout/CommandPalette";
 import { WorkspaceTabHost } from "./components/Layout/WorkspaceTabHost";
 import { ErrorBoundary } from "./components/shared/ErrorBoundary";
-import { hasFloatingOverlay } from "./components/shared/ModalShell";
 import { ToastBanner } from "./components/shared/ToastBanner";
+import { useGlobalShortcuts } from "./hooks/useGlobalShortcuts";
 import { useTheme } from "./hooks/useTheme";
+import { useToast } from "./hooks/useToast";
 import { downloadBlobFile, parseWorkspaceBackup, serializeWorkspaceBackup } from "./lib/workspaceBackup";
 import { useWorkspaceStore } from "./store/useWorkspaceStore";
-import type { CalendarEvent, MailMessage, MainTab, ResourceItem, ToastItem } from "./types";
+import type { CalendarEvent, MailMessage, MainTab, ResourceItem } from "./types";
 
 const TAB_ORDER: readonly MainTab[] = ["resources", "calendar", "mail"];
-const VIEW_GLIDE_MS = 320;
-const TOAST_AUTO_DISMISS_MS = 4500;
+const VIEW_EXIT_MS = 220;
 
 export function App() {
   const store = useWorkspaceStore();
   const { state } = store;
   const { theme, setTheme, toggleTheme } = useTheme();
+  const { toast, showToast, dismissToast, pauseToast, resumeToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<MainTab>("resources");
   const [viewDir, setViewDir] = useState(0);
@@ -29,36 +30,11 @@ export function App() {
   const [activeResourceId, setActiveResourceId] = useState<string | null>(null);
   const [calendarFocus, setCalendarFocus] = useState<{ eventId?: string; date: string; rev: number } | null>(null);
   const [mailFocus, setMailFocus] = useState<{ mailId: string; rev: number } | null>(null);
-  const [toast, setToast] = useState<ToastItem | null>(null);
 
   const activeTabRef = useRef<MainTab>(activeTab);
   activeTabRef.current = activeTab;
   const leaveTimerRef = useRef<number | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
   const seqRef = useRef(0);
-
-  const dismissToast = useCallback(() => {
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = null;
-    }
-    setToast(null);
-  }, []);
-
-  const showToast = useCallback((message: string, options?: Pick<ToastItem, "tone" | "action">) => {
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    seqRef.current += 1;
-    setToast({
-      id: `toast-${seqRef.current}`,
-      message,
-      tone: options?.tone ?? "neutral",
-      action: options?.action,
-    });
-    toastTimerRef.current = window.setTimeout(() => {
-      toastTimerRef.current = null;
-      setToast(null);
-    }, TOAST_AUTO_DISMISS_MS);
-  }, []);
 
   const handleNotify = useCallback(
     (msg: string, tone?: "neutral" | "accent" | "danger") => showToast(msg, { tone }),
@@ -67,7 +43,6 @@ export function App() {
 
   useEffect(() => () => {
     if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
   }, []);
 
   const handleNavigateTab = useCallback((next: MainTab) => {
@@ -81,37 +56,19 @@ export function App() {
     leaveTimerRef.current = window.setTimeout(() => {
       leaveTimerRef.current = null;
       setLeavingTab(null);
-    }, VIEW_GLIDE_MS);
+    }, VIEW_EXIT_MS);
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-      const key = event.key.toLowerCase();
+  const handleToggleSearch = useCallback(() => setSearchOpen((prev) => !prev), []);
+  const handleCloseSearch = useCallback(() => setSearchOpen(false), []);
 
-      if (key === "k") {
-        if (!searchOpen && hasFloatingOverlay()) return;
-        event.preventDefault();
-        setSearchOpen((prev) => !prev);
-        return;
-      }
-
-      const digit =
-        /^Digit([1-3])$/.exec(event.code)?.[1] ??
-        (key === "1" || key === "2" || key === "3" ? key : null);
-      if (digit) {
-        if (!searchOpen && hasFloatingOverlay()) return;
-        const target = TAB_ORDER[Number(digit) - 1];
-        if (target) {
-          event.preventDefault();
-          if (searchOpen) setSearchOpen(false);
-          handleNavigateTab(target);
-        }
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [searchOpen, handleNavigateTab]);
+  useGlobalShortcuts({
+    searchOpen,
+    onToggleSearch: handleToggleSearch,
+    onCloseSearch: handleCloseSearch,
+    onNavigateTab: handleNavigateTab,
+    tabOrder: TAB_ORDER,
+  });
 
   const unreadMailCount = useMemo(
     () => state.messages.filter((m) => !m.isArchived && m.isUnread).length,
@@ -213,7 +170,6 @@ export function App() {
   }, [store, showToast]);
 
   const handleOpenSearch = useCallback(() => setSearchOpen(true), []);
-  const handleCloseSearch = useCallback(() => setSearchOpen(false), []);
   const handleCloseNewModal = useCallback(() => setNewModalTab(null), []);
   const handlePrimaryNew = useCallback(() => setNewModalTab(activeTab), [activeTab]);
 
@@ -286,7 +242,12 @@ export function App() {
             onSelectMessage={handleSelectMessageFromPalette}
           />
 
-          <ToastBanner toast={toast} onDismiss={dismissToast} />
+          <ToastBanner
+            toast={toast}
+            onDismiss={dismissToast}
+            onPause={pauseToast}
+            onResume={resumeToast}
+          />
         </div>
       </ErrorBoundary>
     </MotionConfig>

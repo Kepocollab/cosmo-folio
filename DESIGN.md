@@ -214,7 +214,16 @@ motion:
     duration: 380ms
     timingFunction: "cubic-bezier(0.22, 0.61, 0.36, 1)"
   view-enter:
-    duration: 420ms
+    duration: 320ms
+    timingFunction: "cubic-bezier(0.22, 0.61, 0.36, 1)"
+  view-exit:
+    duration: 200ms
+    timingFunction: "cubic-bezier(0.22, 0.61, 0.36, 1)"
+  toast-enter:
+    duration: 320ms
+    timingFunction: "cubic-bezier(0.22, 0.61, 0.36, 1)"
+  toast-exit:
+    duration: 180ms
     timingFunction: "cubic-bezier(0.22, 0.61, 0.36, 1)"
   chat-message:
     duration: 380ms
@@ -232,12 +241,12 @@ motion:
 
 Folio standardizes six reusable UI primitives across all three tabs:
 
-- **`SlidingSegmentedControl`** — Primary tab bar (`Resources` · `Calendar` · `Mail`), Calendar view switcher (`Month` · `Week` · `Agenda`), and Mail/Resource filter bars with a smooth sliding indicator pill.
-- **`AnimatedTabPanel`** — Directional horizontal view and tab glides with interruptible CSS animations and zero layout jump.
-- **`CollapsibleRegion`** — Smooth `grid-template-rows: 0fr <-> 1fr` disclosure panels with automatic `aria-hidden` and `inert` focus protection when collapsed.
-- **`AppSelect`** — Portaled custom selector replacing every native `<select>`, featuring a rotating chevron, viewport clamping, keyboard navigation, and `220ms`/`140ms` GPU open/close motion.
+- **`SlidingSegmentedControl`** — Primary tab bar (`Resources` · `Calendar` · `Mail`), Calendar view switcher (`Month` · `Week` · `Agenda`), and Mail/Resource filter bars with a composite-only `clip-path` sliding indicator pill.
+- **`AnimatedTabPanel`** — Directional horizontal view and tab glides (`220ms`) with interruptible CSS animations and zero layout jump.
+- **`CollapsibleRegion`** — Asymmetric CSS Grid disclosure (`0fr -> 1fr` `300ms` open / `1fr -> 0fr` `200ms` close) with automatic `aria-hidden` and `inert` focus protection when collapsed.
+- **`AppSelect`** — Portaled custom selector replacing every native `<select>`, featuring a rotating chevron (`220ms`), rendered-width viewport clamping, keyboard navigation, and `220ms`/`180ms` GPU open/close motion.
 - **`DatePickerPopover`** — Portaled custom calendar replacing every native `<input type="date">`, with a fixed 6-row 42-cell grid (`0 px` vertical shift) and horizontal month glide.
-- **`ModalShell`** — Accessible `role="dialog" aria-modal="true"` container (`max-h-[88vh]`, `overscroll-contain` scrollable body, pinned footer, smooth scrim + card GPU exit).
+- **`ModalShell`** — Accessible `role="dialog" aria-modal="true"` container (`max-h-[88dvh]`, `overscroll-contain` scrollable body with scroll-edge cue, pinned footer, smooth scrim + card GPU exit).
 
 ```yaml
 components:

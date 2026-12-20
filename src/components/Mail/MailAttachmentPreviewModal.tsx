@@ -1,8 +1,51 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, ChevronLeft, ChevronRight, FolderPlus } from "lucide-react";
 import { themeAwareSvgUrl, useIsDarkTheme } from "../../lib/themedSvg";
 import type { MailAttachment } from "../../types";
+import { AnimatedTabPanel } from "../shared/AnimatedTabPanel";
 import { ModalShell } from "../shared/ModalShell";
+import { MAIL_SAVED_PILL_CLASS } from "./MailSuggestedEventCard";
+
+function renderPreviewBlocks(text: string): ReactNode[] {
+  const blocks: ReactNode[] = [];
+  let bullets: string[] = [];
+  const flushBullets = (key: string) => {
+    if (bullets.length === 0) return;
+    blocks.push(
+      <ul key={key} className="list-disc space-y-1 pl-5 text-[14.5px] text-[var(--fg)]/90">
+        {bullets.map((item, i) => (
+          <li key={i}>{item}</li>
+        ))}
+      </ul>,
+    );
+    bullets = [];
+  };
+  text.split("\n").forEach((line, idx) => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("- ")) {
+      bullets.push(trimmed.slice(2));
+      return;
+    }
+    flushBullets(`ul-${idx}`);
+    if (!trimmed) {
+      blocks.push(<div key={`sp-${idx}`} className="h-1.5" />);
+    } else if (trimmed.startsWith("#")) {
+      blocks.push(
+        <h3 key={`h-${idx}`} className="font-display text-[17px] font-semibold tracking-[-0.015em] text-[var(--fg)]">
+          {trimmed.replace(/^#+\s*/, "")}
+        </h3>,
+      );
+    } else {
+      blocks.push(
+        <p key={`p-${idx}`} className="text-[14.5px] text-[var(--fg)]/90">
+          {trimmed}
+        </p>,
+      );
+    }
+  });
+  flushBullets("ul-end");
+  return blocks;
+}
 
 const KIND_LABELS: Record<MailAttachment["resourceKind"], string> = {
   pdf: "PDF document",
@@ -32,29 +75,41 @@ export function MailAttachmentPreviewModal({
   const displayAtt = attachment ?? lastAttRef.current;
 
   const [slideIndex, setSlideIndex] = useState(0);
+  const [slideDir, setSlideDir] = useState(0);
   const isDark = useIsDarkTheme();
 
   useEffect(() => {
     setSlideIndex(0);
+    setSlideDir(0);
   }, [attachment?.id]);
 
   const slides = displayAtt?.slides ?? [];
   const activeSlide = slides[Math.min(slideIndex, Math.max(0, slides.length - 1))];
+
+  const goPrevSlide = useCallback(() => {
+    setSlideDir(-1);
+    setSlideIndex((i) => Math.max(0, i - 1));
+  }, []);
+
+  const goNextSlide = useCallback(() => {
+    setSlideDir(1);
+    setSlideIndex((i) => Math.min(slides.length - 1, i + 1));
+  }, [slides.length]);
 
   useEffect(() => {
     if (!attachment || slides.length <= 1) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft") {
         e.preventDefault();
-        setSlideIndex((i) => Math.max(0, i - 1));
+        goPrevSlide();
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
-        setSlideIndex((i) => Math.min(slides.length - 1, i + 1));
+        goNextSlide();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [attachment, slides.length]);
+  }, [attachment, slides.length, goPrevSlide, goNextSlide]);
 
   const footer = displayAtt ? (
     <>
@@ -72,7 +127,7 @@ export function MailAttachmentPreviewModal({
             onClose();
             onOpenResource(savedResourceId);
           }}
-          className="js-press inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--ok-tint)] px-3.5 text-[13px] font-medium text-[var(--ok)] hover:border-[var(--line-strong)]"
+          className={`${MAIL_SAVED_PILL_CLASS} px-3.5 text-[13px]`}
         >
           <Check className="js-copy-pop h-3.5 w-3.5 shrink-0" strokeWidth={2.1} />
           <span>Saved · Open</span>
@@ -147,37 +202,40 @@ export function MailAttachmentPreviewModal({
             </div>
           ) : displayAtt.resourceKind === "slides" && activeSlide ? (
             <div className="space-y-3">
-              <div
-                key={activeSlide.id}
-                className="js-tab-glide flex aspect-[16/9] w-full flex-col justify-between rounded-[14px] bg-[var(--surface-alt)] p-6 sm:p-8"
+              <AnimatedTabPanel
+                panelKey={activeSlide.id}
+                direction={slideDir}
+                className="overflow-hidden rounded-[14px]"
               >
-                <div>
-                  <p className="tabular-nums text-[12px] font-medium text-[var(--muted)]">
-                    Slide {slideIndex + 1} of {slides.length}
-                  </p>
-                  <h3 className="mt-2 font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--fg)] sm:text-[26px]">
-                    {activeSlide.title}
-                  </h3>
-                  <ul className="mt-4 space-y-2 text-[14.5px] leading-relaxed text-[var(--fg)]/90 sm:text-[15.5px]">
-                    {activeSlide.bullets.map((bullet, idx) => (
-                      <li key={idx} className="flex items-start gap-2.5">
-                        <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--muted)]" />
-                        <span>{bullet}</span>
-                      </li>
-                    ))}
-                  </ul>
+                <div className="flex aspect-[16/9] w-full flex-col justify-between rounded-[14px] bg-[var(--surface-alt)] p-6 sm:p-8">
+                  <div>
+                    <p className="tabular-nums text-[12px] font-medium text-[var(--muted)]">
+                      Slide {slideIndex + 1} of {slides.length}
+                    </p>
+                    <h3 className="mt-2 font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--fg)] sm:text-[26px]">
+                      {activeSlide.title}
+                    </h3>
+                    <ul className="mt-4 space-y-2 text-[14.5px] leading-relaxed text-[var(--fg)]/90 sm:text-[15.5px]">
+                      {activeSlide.bullets.map((bullet, idx) => (
+                        <li key={idx} className="flex items-start gap-2.5">
+                          <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--muted)]" />
+                          <span>{bullet}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  {activeSlide.footer && (
+                    <p className="text-[12px] text-[var(--muted)]">{activeSlide.footer}</p>
+                  )}
                 </div>
-                {activeSlide.footer && (
-                  <p className="text-[12px] text-[var(--muted)]">{activeSlide.footer}</p>
-                )}
-              </div>
+              </AnimatedTabPanel>
 
               {slides.length > 1 && (
                 <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     disabled={slideIndex <= 0}
-                    onClick={() => setSlideIndex((i) => Math.max(0, i - 1))}
+                    onClick={goPrevSlide}
                     aria-label="Previous slide"
                     className="js-btn-subtle inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[12.5px] font-medium disabled:opacity-45"
                   >
@@ -190,7 +248,7 @@ export function MailAttachmentPreviewModal({
                   <button
                     type="button"
                     disabled={slideIndex >= slides.length - 1}
-                    onClick={() => setSlideIndex((i) => Math.min(slides.length - 1, i + 1))}
+                    onClick={goNextSlide}
                     aria-label="Next slide"
                     className="js-btn-subtle inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[12.5px] font-medium disabled:opacity-45"
                   >
@@ -203,32 +261,7 @@ export function MailAttachmentPreviewModal({
           ) : (
             <div className="rounded-[14px] bg-[var(--surface-alt)] px-5 py-5 sm:px-6">
               <div className="js-reading-measure space-y-2.5 text-[15px] leading-[1.7] text-[var(--fg)]">
-                {displayAtt.previewText.split("\n").map((line, idx) => {
-                  const trimmed = line.trim();
-                  if (!trimmed) return <div key={idx} className="h-1.5" />;
-                  if (trimmed.startsWith("#")) {
-                    return (
-                      <h3
-                        key={idx}
-                        className="font-display text-[17px] font-semibold tracking-[-0.015em] text-[var(--fg)]"
-                      >
-                        {trimmed.replace(/^#+\s*/, "")}
-                      </h3>
-                    );
-                  }
-                  if (trimmed.startsWith("- ")) {
-                    return (
-                      <p key={idx} className="pl-3 text-[14.5px] text-[var(--fg)]/90">
-                        · {trimmed.slice(2)}
-                      </p>
-                    );
-                  }
-                  return (
-                    <p key={idx} className="text-[14.5px] text-[var(--fg)]/90">
-                      {trimmed}
-                    </p>
-                  );
-                })}
+                {renderPreviewBlocks(displayAtt.previewText)}
               </div>
             </div>
           )}

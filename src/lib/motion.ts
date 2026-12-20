@@ -7,7 +7,7 @@ export const EASE_OUT = [0.22, 0.61, 0.36, 1] as const;
 export const CHAT_EASE = [0.25, 0.1, 0.25, 1] as const;
 
 export const TWEEN_SHEET: Transition = {
-  duration: 0.44,
+  duration: 0.38,
   ease: EASE_OUT,
 };
 
@@ -37,11 +37,11 @@ export const TWEEN_PILL: Transition = {
 };
 
 const TWEEN_TAP: Transition = {
-  duration: 0.16,
+  duration: 0.15,
   ease: EASE_OUT,
 };
 
-/** Damped tactile press target for interactive motion buttons (160ms, zero bounce). */
+/** Damped tactile press target for interactive motion buttons (150ms, zero bounce). */
 export const TAP_SPRING: {
   readonly scale: number;
   readonly transition: Transition;

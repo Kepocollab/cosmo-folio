@@ -25,7 +25,7 @@
   }
 
   .js-media-frame {
-    outline: 1px solid color-mix(in srgb, var(--fg) 8%, transparent);
+    outline: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
     outline-offset: -1px;
   }
 
@@ -36,7 +36,7 @@
     }
   }
 
-  .js-card-lift:active:not(:disabled) {
+  .js-card-lift:active:not(:disabled):not(:has(button:active)) {
     transform: scale(0.985);
   }
 

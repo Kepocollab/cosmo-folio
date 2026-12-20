@@ -1,11 +1,13 @@
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
-import { X } from "lucide-react";
+import { AlertCircle, Check, X } from "lucide-react";
 import { BANNER_VARIANTS } from "../../lib/motion";
 import type { ToastItem } from "../../types";
 
 export interface ToastBannerProps {
   toast: ToastItem | null;
   onDismiss: () => void;
+  onPause?: () => void;
+  onResume?: () => void;
 }
 
 const REDUCED_BANNER: Variants = {
@@ -20,7 +22,7 @@ const TONE_TEXT_CLASS: Record<NonNullable<ToastItem["tone"]>, string> = {
   danger: "text-[var(--danger)]",
 };
 
-export function ToastBanner({ toast, onDismiss }: ToastBannerProps) {
+export function ToastBanner({ toast, onDismiss, onPause, onResume }: ToastBannerProps) {
   const reduced = useReducedMotion();
 
   const handleAction = () => {
@@ -35,7 +37,7 @@ export function ToastBanner({ toast, onDismiss }: ToastBannerProps) {
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className="pointer-events-none fixed inset-x-0 bottom-5 z-[160] grid place-items-center px-4"
+      className="no-print pointer-events-none fixed inset-x-0 bottom-5 z-[160] grid place-items-center px-4"
     >
       <AnimatePresence>
         {toast && (
@@ -45,8 +47,20 @@ export function ToastBanner({ toast, onDismiss }: ToastBannerProps) {
             initial="initial"
             animate="animate"
             exit="exit"
-            className="js-glass-frosted pointer-events-auto [grid-area:1/1] flex max-w-[min(92vw,440px)] items-center gap-2.5 py-1.5 pl-4 pr-1.5 text-[13px] font-medium text-[var(--fg)]"
+            onMouseEnter={onPause}
+            onMouseLeave={onResume}
+            onFocusCapture={onPause}
+            onBlurCapture={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onResume?.();
+            }}
+            className="js-glass-frosted pointer-events-auto [grid-area:1/1] flex max-w-[min(92vw,440px)] items-center gap-2 py-1.5 pl-3.5 pr-1.5 text-[13px] font-medium text-[var(--fg)]"
           >
+            {toast.tone === "accent" && (
+              <Check className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" strokeWidth={2.2} aria-hidden="true" />
+            )}
+            {toast.tone === "danger" && (
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[var(--danger)]" strokeWidth={2} aria-hidden="true" />
+            )}
             <span className={`min-w-0 truncate ${TONE_TEXT_CLASS[toast.tone ?? "neutral"]}`}>
               {toast.message}
             </span>

@@ -108,9 +108,27 @@ export function AppSelect<T extends string = string>({
 
   useLayoutEffect(() => { if (open) measure(); }, [open, measure]);
 
+  useLayoutEffect(() => {
+    if (!open || !pos || typeof window === "undefined") return;
+    const menu = menuRef.current;
+    if (!menu) return;
+    const renderedWidth = menu.offsetWidth;
+    if (renderedWidth <= 0) return;
+    const pad = 8;
+    const vw = window.innerWidth;
+    const triggerRect = triggerRef.current?.getBoundingClientRect();
+    let nextLeft = align === "right" && triggerRect ? triggerRect.right - renderedWidth : pos.left;
+    nextLeft = Math.max(pad, Math.min(nextLeft, Math.max(pad, vw - renderedWidth - pad)));
+    const nextMaxWidth = Math.min(pos.maxWidth, Math.max(pos.minWidth, vw - nextLeft - pad));
+    if (Math.abs(nextLeft - pos.left) > 0.5 || Math.abs(nextMaxWidth - pos.maxWidth) > 0.5) {
+      setPos((prev) => (prev ? { ...prev, left: nextLeft, maxWidth: nextMaxWidth } : prev));
+    }
+  }, [open, pos, align, filtered.length]);
+
   useEffect(() => {
     if (!open) return;
     const raf = showSearch ? requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true })) : null;
+    let viewportRaf = 0;
     const onPointer = (e: PointerEvent) => {
       const target = e.target as Node | null;
       if (target && (triggerRef.current?.contains(target) || menuRef.current?.contains(target))) return;
@@ -122,7 +140,11 @@ export function AppSelect<T extends string = string>({
     };
     const onViewport = (e: Event) => {
       if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
-      measure();
+      if (viewportRaf !== 0) return;
+      viewportRaf = requestAnimationFrame(() => {
+        viewportRaf = 0;
+        measure();
+      });
     };
     window.addEventListener("pointerdown", onPointer);
     window.addEventListener("keydown", onEscape, true);
@@ -130,6 +152,7 @@ export function AppSelect<T extends string = string>({
     window.addEventListener("scroll", onViewport, true);
     return () => {
       if (raf !== null) cancelAnimationFrame(raf);
+      if (viewportRaf !== 0) cancelAnimationFrame(viewportRaf);
       window.removeEventListener("pointerdown", onPointer);
       window.removeEventListener("keydown", onEscape, true);
       window.removeEventListener("resize", onViewport);
@@ -177,7 +200,12 @@ export function AppSelect<T extends string = string>({
     else if (!inSearchInput && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) handleTypeahead(e.key);
   };
 
-  const origin = pos?.placement === "top" ? (align === "right" ? "bottom right" : "bottom left") : (align === "right" ? "top right" : "top left");
+  const triggerLeft = open ? triggerRef.current?.getBoundingClientRect().left : undefined;
+  const horizontalOrigin =
+    align === "right" || (pos && triggerLeft !== undefined && pos.left < triggerLeft - 4)
+      ? "right"
+      : "left";
+  const origin = `${pos?.placement === "top" ? "bottom" : "top"} ${horizontalOrigin}`;
   const widthClass = variant === "field" ? (/\bw-/.test(className) ? "" : "w-full") : "inline-block";
 
   return (
@@ -191,7 +219,7 @@ export function AppSelect<T extends string = string>({
       >
         <span className={`min-w-0 truncate ${selected ? "text-[var(--fg)]" : "text-[var(--muted)]"}`}>{selected?.label ?? placeholder}</span>
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 transition-transform duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] motion-reduce:transition-none ${open ? "rotate-180 text-[var(--fg)]" : "text-[var(--muted)]"}`}
+          className={`h-3.5 w-3.5 shrink-0 transition-transform duration-[220ms] ease-[var(--ease-out)] motion-reduce:transition-none ${open ? "rotate-180 text-[var(--fg)]" : "text-[var(--muted)]"}`}
           strokeWidth={1.8}
         />
       </button>
@@ -216,7 +244,7 @@ export function AppSelect<T extends string = string>({
                   />
                 </div>
               )}
-              <div id={listboxId} role="listbox" aria-label={ariaLabel} style={{ maxHeight: pos.maxHeight }} className="overscroll-contain space-y-0.5 overflow-y-auto">
+              <div id={listboxId} role="listbox" aria-label={ariaLabel} aria-labelledby={ariaLabelledBy} style={{ maxHeight: pos.maxHeight }} className="overscroll-contain space-y-0.5 overflow-y-auto">
                 {filtered.length === 0 ? (
                   <p className="px-2.5 py-2 text-center text-[12px] text-[var(--muted)]">No matches</p>
                 ) : (
@@ -228,10 +256,10 @@ export function AppSelect<T extends string = string>({
                         key={opt.value} id={`${listboxId}-opt-${idx}`} ref={(el) => { optRefs.current[idx] = el; }}
                         type="button" role="option" aria-selected={isSelected} disabled={opt.disabled}
                         onMouseEnter={() => { if (!opt.disabled) setHighlighted(idx); }} onClick={() => commit(opt)}
-                        className={`flex min-h-[32px] w-full items-center justify-between gap-2 rounded-[10px] px-2.5 py-1.5 text-left text-[13px] transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] ${opt.disabled ? "cursor-not-allowed text-[var(--muted)]/55" : isActive ? "bg-[var(--surface-alt)] text-[var(--fg)]" : "text-[var(--fg)]"} ${isSelected ? "font-medium" : ""}`}
+                        className={`flex min-h-[32px] w-full items-center justify-between gap-2 rounded-[10px] px-2.5 py-1.5 text-left text-[13px] transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] ${opt.disabled ? "cursor-not-allowed text-[var(--muted)]/55" : isActive ? "bg-[var(--surface-hover)] text-[var(--fg)]" : "text-[var(--fg)]"} ${isSelected ? "font-medium" : ""}`}
                       >
                         <span className="truncate">{opt.label}</span>
-                        {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--fg)]" strokeWidth={2.1} />}
+                        {isSelected && <Check className="js-copy-pop h-3.5 w-3.5 shrink-0 text-[var(--fg)]" strokeWidth={2.1} />}
                       </button>
                     );
                   })
