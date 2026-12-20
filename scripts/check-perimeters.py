@@ -37,7 +37,7 @@ DATE_INPUT_RE = re.compile(
 SELECT_TAG_RE = re.compile(r"<select(?:\s|>|/)")
 TS_DIRECTIVE_RE = re.compile(r"@ts-(?:ignore|nocheck)\b")
 ANY_TYPE_RE = re.compile(
-    r":\s*any\b|\bas\s+any\b|<any>|,\s*any\s*>|<\s*any\s*,|\bany\s*\[\s*\]|(?<!\|)\|\s*any\b|(?<!&)\&\s*any\b"
+    r":\s*any\b|\bas\s+any\b|[<,]\s*any\s*(?=[>,]|\|(?!\|)|&(?!&))|\bany\s*\[\s*\]|(?<!\|)\|\s*any\b|(?<!&)\&\s*any\b|\(\s*any\s*\)"
 )
 OUTLINE_AUTO_RE = re.compile(r"outline\s*:\s*auto\b", re.I)
 TRANSITION_DECL_RE = re.compile(r"\btransition(?:-property)?\s*:\s*([^;{}]+)", re.I)

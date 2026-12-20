@@ -129,6 +129,19 @@ describe("mailSentenceParser & dynamic folder/category inference", () => {
     expect(eu[0]).toMatchObject({ date: "2026-05-18", startTime: "10:00" });
     const badEu = extractMailSuggestedEvents(makeMail({ id: "m-bad-eu", body: "Workshop on 31/02/2026." }), "2026-01-10");
     expect(badEu).toHaveLength(0);
+
+    const euInline = findInlineDateTimeMatches("Workshop on 21/01/2027 (grade 9/10) or 31/02/2026.");
+    expect(euInline.filter((m) => m.kind === "date").map((m) => m.text)).toEqual(["21/01/2027"]);
+
+    expect(parseQuickEventInput("Exam prep 21/01/2027 14:00-15:00 Room 204", "2026-12-20")).toMatchObject({
+      title: "Exam prep", date: "2027-01-21", startTime: "14:00", endTime: "15:00", location: "Room 204",
+    });
+    expect(parseQuickEventInput("Shallow review Fri 14:00 Hall", "2026-12-16")).toMatchObject({
+      title: "Shallow review", date: "2026-12-18", startTime: "14:00", location: "Hall",
+    });
+    expect(parseQuickEventInput("Meet Fri 14:00 C++ Lab", "2026-12-16")).toMatchObject({
+      title: "Meet", date: "2026-12-18", startTime: "14:00", location: "C++ Lab",
+    });
   });
 
   it("infers folders dynamically with General fallback and recognizes generic course codes", () => {

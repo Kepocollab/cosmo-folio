@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Check } from "lucide-react";
+import type { ResourceItem } from "../../types";
 import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { SlidingSegmentedControl, type SegmentedOption } from "../shared/SlidingSegmentedControl";
 import { isPdfMastheadLine } from "./resourceHelpers";
 import { HEADING_CLS, MarkdownCodeBlock, parseMarkdownBlocks, renderInline, toggleCheckboxLine } from "./markdownHelpers";
+import { WikiLinkPopover, useWikiAutocomplete } from "./WikiLinkPopover";
 
 export interface ResourceMarkdownEditorProps {
+  resourceId?: string;
+  allResources?: ResourceItem[];
   content: string;
-  onChange: (nextContent: string) => void;
+  onChange: (nextContent: string) => boolean | void;
   kind?: "note" | "pdf";
   fileSizeLabel?: string;
   docLabel?: string;
@@ -49,13 +53,14 @@ function applyTabIndent(el: HTMLTextAreaElement, outdent: boolean): { value: str
 }
 
 export function ResourceMarkdownEditor({
-  content, onChange, kind = "note", fileSizeLabel, docLabel, initialMode = "read", onWikiLink, isWikiLinkResolved,
+  resourceId, allResources, content, onChange, kind = "note", fileSizeLabel, docLabel, initialMode = "read", onWikiLink, isWikiLinkResolved,
 }: ResourceMarkdownEditorProps) {
   const [mode, setMode] = useState<EditorMode>(initialMode);
   const [hasToggledMode, setHasToggledMode] = useState(false);
   const [draft, setDraft] = useState<string>(content);
   const [copiedCodeKey, setCopiedCodeKey] = useState<number | null>(null);
   const [showSaved, setShowSaved] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const onChangeRef = useRef(onChange);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -80,8 +85,13 @@ export function ResourceMarkdownEditor({
       const value = pendingRef.current;
       pendingRef.current = null;
       if (value !== lastCommittedRef.current) {
+        if (onChangeRef.current(value) === false) {
+          pendingRef.current = value;
+          if (!silent && mountedRef.current) { setShowSaved(false); setSaveFailed(true); }
+          return;
+        }
         lastCommittedRef.current = value;
-        onChangeRef.current(value);
+        if (mountedRef.current) setSaveFailed(false);
         if (!silent) triggerSaved();
       }
     }
@@ -127,7 +137,10 @@ export function ResourceMarkdownEditor({
     timerRef.current = setTimeout(() => flushPending(false), 180);
   };
 
+  const wiki = useWikiAutocomplete({ draft, allResources, resourceId, textareaRef, onApplyText: handleDraftChange });
+
   const handleTextareaKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (wiki.handleKeyDown(e)) return;
     if (e.key !== "Tab") return;
     e.preventDefault();
     const el = e.currentTarget;
@@ -138,18 +151,22 @@ export function ResourceMarkdownEditor({
 
   const handleModeChange = (nextMode: EditorMode) => {
     if (nextMode === mode) return;
-    if (mode === "edit") flushPending(false);
+    if (mode === "edit") { wiki.close(); flushPending(false); }
     setHasToggledMode(true);
     setMode(nextMode);
   };
 
   const handleToggleCheckbox = (lineIndex: number) => {
     const nextValue = toggleCheckboxLine(draft, lineIndex);
+    if (timerRef.current !== null) { clearTimeout(timerRef.current); timerRef.current = null; }
+    if (onChangeRef.current(nextValue) === false) {
+      if (mountedRef.current) { setShowSaved(false); setSaveFailed(true); }
+      return;
+    }
     setDraft(nextValue);
     pendingRef.current = null;
-    if (timerRef.current !== null) { clearTimeout(timerRef.current); timerRef.current = null; }
     lastCommittedRef.current = nextValue;
-    onChangeRef.current(nextValue);
+    setSaveFailed(false);
     triggerSaved();
   };
 
@@ -185,7 +202,10 @@ export function ResourceMarkdownEditor({
           )}
         </div>
         <div className="flex items-center gap-2.5 text-[12.5px] text-[var(--muted)]">
-          <AnimatedBanner show={showSaved} bannerKey="md-saved" variant="pill" role="status" className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--ok)]">
+          <AnimatedBanner show={saveFailed} bannerKey="md-save-failed" variant="pill" role="alert" className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--danger)]">
+            <span>Save failed</span>
+          </AnimatedBanner>
+          <AnimatedBanner show={showSaved && !saveFailed} bannerKey="md-saved" variant="pill" role="status" className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--ok)]">
             <Check className="h-3 w-3" strokeWidth={2.3} /><span>Saved</span>
           </AnimatedBanner>
           <span className="tabular-nums">{metaText}</span>
@@ -254,16 +274,24 @@ export function ResourceMarkdownEditor({
               </article>
             )
           ) : (
-            <textarea
-              ref={textareaRef}
-              value={draft}
-              onChange={(e) => handleDraftChange(e.target.value)}
-              onKeyDown={handleTextareaKeyDown}
-              onBlur={() => flushPending(false)}
-              aria-label="Document markdown editor"
-              spellCheck={false}
-              className="min-h-[60vh] w-full resize-none rounded-lg border-0 bg-transparent p-0 font-mono-code text-[14px] leading-[1.72] text-[var(--fg)] outline-none focus:outline-none focus:shadow-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
-            />
+            <div className="relative w-full">
+              <textarea
+                ref={textareaRef} value={draft}
+                onChange={(e) => { handleDraftChange(e.target.value); wiki.sync(e.currentTarget); }}
+                onClick={(e) => wiki.sync(e.currentTarget)}
+                onKeyUp={(e) => { if (!["ArrowDown", "ArrowUp", "Enter", "Tab", "Escape"].includes(e.key)) wiki.sync(e.currentTarget); }}
+                onKeyDown={handleTextareaKeyDown}
+                onBlur={() => { wiki.close(); flushPending(false); }}
+                aria-label="Document markdown editor" spellCheck={false} {...wiki.ariaProps}
+                className="min-h-[60vh] w-full resize-none rounded-lg border-0 bg-transparent p-0 font-mono-code text-[14px] leading-[1.72] text-[var(--fg)] outline-none focus:outline-none focus:shadow-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
+              />
+              {wiki.isOpen && (
+                <WikiLinkPopover
+                  listboxId={wiki.listboxId} candidates={wiki.candidates} activeIndex={wiki.activeIndex}
+                  topOffset={wiki.topOffset} onHighlight={wiki.setActiveIndex} onSelect={wiki.select}
+                />
+              )}
+            </div>
           )}
         </div>
       </div>

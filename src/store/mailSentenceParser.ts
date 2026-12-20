@@ -59,6 +59,14 @@ export function inferCategoryFromText(text: string, accountId?: string, subjectT
   return "personal";
 }
 
+function parseSlashDate(text: string, m: RegExpExecArray, baseRef: string): string | null {
+  if (/\b(?:grade|score|part|page|v)\s*$/i.test(text.slice(Math.max(0, m.index - 10), m.index))) return null;
+  if (/^\s*(?:of|full|more)\b/i.test(text.slice(m.index + m[0].length, m.index + m[0].length + 6))) return null;
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  const isEuro = a > 12 && b >= 1 && b <= 12;
+  return resolveRollover(baseRef, (isEuro ? b : a) - 1, isEuro ? a : b, m[3]);
+}
+
 export function extractDateFromClause(text: string, refIso: string): ParsedDateResult {
   const baseRef = resolveRef(refIso);
   const isoM = ISO_RE.exec(text);
@@ -68,12 +76,7 @@ export function extractDateFromClause(text: string, refIso: string): ParsedDateR
   const dm = DAY_MONTH_RE.exec(text);
   if (dm) { const r = resolveRollover(baseRef, MONTHS[dm[2].toLowerCase()], Number(dm[1]), dm[3]); if (r) return { date: r, explicit: true }; }
   const sd = SLASH_DATE_RE.exec(text);
-  if (sd && !/\b(?:grade|score|part|page|v)\s*$/i.test(text.slice(Math.max(0, sd.index - 10), sd.index)) && !/^\s*(?:of|full|more)\b/i.test(text.slice(sd.index + sd[0].length, sd.index + sd[0].length + 6))) {
-    const [a, b] = [Number(sd[1]), Number(sd[2])];
-    const isEuro = a > 12 && b >= 1 && b <= 12;
-    const r = resolveRollover(baseRef, (isEuro ? b : a) - 1, isEuro ? a : b, sd[3]);
-    if (r) return { date: r, explicit: true };
-  }
+  if (sd) { const r = parseSlashDate(text, sd, baseRef); if (r) return { date: r, explicit: true }; }
   const inD = IN_DAYS_RE.exec(text);
   if (inD) {
     const raw = (inD[1] ?? inD[2] ?? "").toLowerCase();
@@ -228,7 +231,8 @@ export function extractMailSuggestedEvents(mail: MailMessage, refIso?: string): 
   return results;
 }
 
-export function findInlineDateTimeMatches(text: string): InlineMatch[] {
+export function findInlineDateTimeMatches(text: string, refIso?: string): InlineMatch[] {
+  const baseRef = resolveRef(refIso);
   const candidates: InlineMatch[] = [];
   const add = (re: RegExp, kind: InlineMatch["kind"], check?: (m: RegExpExecArray) => boolean) => {
     const g = new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`);
@@ -238,6 +242,7 @@ export function findInlineDateTimeMatches(text: string): InlineMatch[] {
   add(new RegExp(TIME_RANGE_SRC, "gi"), "time", (m) => Boolean(m[2] || m[4] || m[6] || m[8]));
   add(new RegExp(SINGLE_TIME_SRC, "gi"), "time", (m) => isValidClock(Number(m[1] ?? m[5]), Number(m[2] ?? m[3] ?? 0), (m[4] ?? m[6])?.toLowerCase()));
   add(ISO_RE, "date", (m) => isValidIsoDate(m[0]));
+  add(SLASH_DATE_RE, "date", (m) => Boolean(parseSlashDate(text, m, baseRef)));
   add(MONTH_DAY_RE, "date"); add(DAY_MONTH_RE, "date"); add(IN_DAYS_RE, "date");
   add(/\b(?:tomorrow|today|tonight|this\s+weekend|next\s+week)\b/i, "date");
   add(WEEKDAY_RE, "date", (m) => m[2].length > 5 || Boolean(m[1]) || /^[A-Z]/.test(m[2]));
@@ -263,7 +268,7 @@ export function parseQuickEventInput(query: string, refIso?: string): MailSugges
   const dateInfo = extractDateFromClause(trimmed, baseRef);
   const timeInfo = extractTimeFromClause(trimmed);
   if (!dateInfo.explicit && !timeInfo.startTime) return null;
-  const matches = findInlineDateTimeMatches(trimmed);
+  const matches = findInlineDateTimeMatches(trimmed, baseRef);
   let location = extractLocationFromClause(trimmed);
   if (!location && matches.length > 0) {
     const tail = trimmed.slice(matches[matches.length - 1].end).replace(/^[\s,–—-]+/, "").trim();
@@ -271,7 +276,10 @@ export function parseQuickEventInput(query: string, refIso?: string): MailSugges
   }
   let title = trimmed;
   for (const m of [...matches].reverse()) title = `${title.slice(0, m.start)} ${title.slice(m.end)}`;
-  if (location) title = title.replace(location, " ");
+  if (location) {
+    const escapedLoc = location.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    title = title.replace(new RegExp(`(?<![A-Za-z0-9])${escapedLoc}(?![A-Za-z0-9])`, "i"), " ");
+  }
   title = cleanEventTitle(title.replace(/\b(?:on|at|in|from|by|before)\s*$/i, "").replace(/\b(?:on|at|in|from)\s+(?=[,]|$)/gi, " "));
   if (title.replace(/[^a-zA-Z]/g, "").length < 2) return null;
   return { title: title.slice(0, 80), date: dateInfo.explicit ? dateInfo.date : baseRef, startTime: timeInfo.startTime, endTime: timeInfo.endTime, location, category: inferCategoryFromText(trimmed) };

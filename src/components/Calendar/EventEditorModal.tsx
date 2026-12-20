@@ -27,8 +27,8 @@ export interface EventEditorModalProps {
   defaultEndTime?: string;
   resources: ResourceItem[];
   weekStartsOn?: 0 | 1;
-  onSave: (ev: CalendarEvent) => void;
-  onDelete?: (ev: CalendarEvent) => void;
+  onSave: (ev: CalendarEvent) => boolean | void;
+  onDelete?: (ev: CalendarEvent) => boolean | void;
   onClose: () => void;
 }
 
@@ -126,8 +126,7 @@ export function EventEditorModal({
       },
       linkedResourceIds,
     );
-    onSave(saved);
-    onClose();
+    if (onSave(saved) !== false) onClose();
   };
 
   const swapTransition = reduced ? { duration: 0.1 } : { duration: 0.15, ease: EASE_OUT };
@@ -158,7 +157,7 @@ export function EventEditorModal({
                 transition={swapTransition} className="[grid-area:1/1] flex items-center gap-1.5"
               >
                 <button
-                  type="button" onClick={() => { setConfirmDelete(false); onDelete(initialEvent); onClose(); }}
+                  type="button" onClick={() => { setConfirmDelete(false); if (onDelete(initialEvent) !== false) onClose(); }}
                   className={`js-press inline-flex min-h-[34px] items-center rounded-full bg-[var(--danger-btn)] px-3 text-[13px] font-medium text-[var(--danger-fg)] transition-colors hover:bg-[var(--danger-btn-hover)] ${RING_CLS}`}
                 >
                   Confirm delete

@@ -5,7 +5,7 @@ export interface ResourceSlideEditorProps {
   slides: SlideDeckItem[];
   activeIndex: number;
   onSelectIndex: (idx: number) => void;
-  onChange: (nextSlides: SlideDeckItem[]) => void;
+  onChange: (nextSlides: SlideDeckItem[]) => boolean | void;
   onDone: () => void;
 }
 
@@ -25,7 +25,7 @@ export function ResourceSlideEditor({
 
   const updateCurrent = (patch: Partial<Omit<SlideDeckItem, "id">>) => {
     if (!current) return;
-    onChange(slides.map((s, idx) => (idx === safeIndex ? { ...s, ...patch } : s)));
+    if (onChange(slides.map((s, idx) => (idx === safeIndex ? { ...s, ...patch } : s))) === false) return;
   };
 
   const handleAddSlide = () => {
@@ -36,14 +36,14 @@ export function ResourceSlideEditor({
       footer: current?.footer ?? "",
     };
     const nextSlides = [...slides, nextSlide];
-    onChange(nextSlides);
+    if (onChange(nextSlides) === false) return;
     onSelectIndex(nextSlides.length - 1);
   };
 
   const handleDeleteSlide = () => {
     if (!current) return;
     const nextSlides = slides.filter((_s, idx) => idx !== safeIndex);
-    onChange(nextSlides);
+    if (onChange(nextSlides) === false) return;
     onSelectIndex(Math.max(0, Math.min(safeIndex, nextSlides.length - 1)));
   };
 
@@ -53,7 +53,7 @@ export function ResourceSlideEditor({
     const nextSlides = [...slides];
     const [item] = nextSlides.splice(safeIndex, 1);
     nextSlides.splice(target, 0, item);
-    onChange(nextSlides);
+    if (onChange(nextSlides) === false) return;
     onSelectIndex(target);
   };
 

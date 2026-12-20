@@ -59,7 +59,7 @@ export function EventResourcePicker({
           {selectedResources.map((res) => (
             <span
               key={res.id}
-              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] py-1 pl-2.5 pr-1 text-[12px] font-medium text-[var(--fg)]"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] py-0.5 pl-2.5 pr-0.5 text-[12px] font-medium text-[var(--fg)]"
             >
               <ResourceKindIcon
                 kind={res.kind}
@@ -70,7 +70,7 @@ export function EventResourcePicker({
                 type="button"
                 onClick={() => handleRemove(res.id)}
                 aria-label={`Unlink ${res.title}`}
-                className={`js-press inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--fg)] ${RING_CLS}`}
+                className={`js-press inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--fg)] ${RING_CLS}`}
               >
                 <X className="h-3 w-3" strokeWidth={2} />
               </button>

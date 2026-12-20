@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { FolderDown, LayoutGrid, List, Search, Star, X } from "lucide-react";
+import { FolderDown, FolderUp, LayoutGrid, List, Search, Star, X } from "lucide-react";
 import type { ResourceSectionId, ResourceSortMode } from "../../types";
 import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { AppSelect, type AppSelectOption } from "../shared/AppSelect";
@@ -26,6 +26,7 @@ export interface ResourcesFilterBarProps {
   folderFilter: string;
   onFolderChange: (next: string) => void;
   onExportFolder?: () => void;
+  onImportPack?: () => void;
   sortMode: ResourceSortMode;
   onSortChange: (next: ResourceSortMode) => void;
 }
@@ -39,7 +40,7 @@ const SORT_OPTIONS: ReadonlyArray<AppSelectOption<ResourceSortMode>> = [
 export const ResourcesFilterBar = memo(function ResourcesFilterBar({
   sectionOptions, section, onSelectSection, viewMode, onViewModeChange,
   searchQuery, onSearchChange, searchInputRef, favoritesOnly, onToggleFavoritesOnly,
-  folders, folderFilter, onFolderChange, onExportFolder, sortMode, onSortChange,
+  folders, folderFilter, onFolderChange, onExportFolder, onImportPack, sortMode, onSortChange,
 }: ResourcesFilterBarProps) {
   const [starPop, setStarPop] = useState(false);
   const [showRightFade, setShowRightFade] = useState(false);
@@ -172,11 +173,25 @@ export const ResourcesFilterBar = memo(function ResourcesFilterBar({
             <button
               type="button"
               onClick={onExportFolder}
+              aria-label={`Export ${folderFilter} folder pack`}
               title={`Export ${folderFilter} folder pack`}
-              className="js-press inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 text-[12.5px] font-medium text-[var(--muted)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
+              className="js-press inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[12.5px] font-medium text-[var(--muted)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] sm:px-3"
             >
               <FolderDown className="h-3.5 w-3.5" strokeWidth={1.8} />
               <span className="hidden sm:inline">Export folder</span>
+            </button>
+          )}
+
+          {onImportPack && (
+            <button
+              type="button"
+              onClick={onImportPack}
+              aria-label="Import folder pack"
+              title="Import folder pack (.json)"
+              className="js-press inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[12.5px] font-medium text-[var(--muted)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] sm:px-3"
+            >
+              <FolderUp className="h-3.5 w-3.5" strokeWidth={1.8} />
+              <span className="hidden sm:inline">Import pack</span>
             </button>
           )}
 

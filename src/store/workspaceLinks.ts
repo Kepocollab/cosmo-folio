@@ -240,11 +240,17 @@ export function mergeFolderPackIntoState(
     resMap.set(cloned.id, cloned);
   }
   const evMap = new Map<string, CalendarEvent>(stateEvents.map((e) => [e.id, e]));
-  const normalizedEvents = packEvents.map((ev) => {
-    const cloned = structuredClone(ev);
-    return withEventResourceIds(cloned, getEventResourceIds(cloned));
-  });
-  for (const ev of normalizedEvents) evMap.set(ev.id, ev);
+  const normalizedEvents: CalendarEvent[] = [];
+  for (const incomingEv of packEvents) {
+    const prevEv = evMap.get(incomingEv.id);
+    const cloned = structuredClone(incomingEv);
+    const mergedIds = prevEv
+      ? [...getEventResourceIds(cloned), ...getEventResourceIds(prevEv)]
+      : getEventResourceIds(cloned);
+    const merged = withEventResourceIds(cloned, mergedIds);
+    evMap.set(merged.id, merged);
+    normalizedEvents.push(merged);
+  }
   return {
     resources: syncResourceEventLinksBatch(Array.from(resMap.values()), stateEvents, normalizedEvents),
     events: Array.from(evMap.values()),

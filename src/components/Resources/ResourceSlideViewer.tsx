@@ -8,7 +8,7 @@ import { ResourceSlideEditor } from "./ResourceSlideEditor";
 export interface ResourceSlideViewerProps {
   slides: SlideDeckItem[];
   deckTitle?: string;
-  onChange?: (nextSlides: SlideDeckItem[]) => void;
+  onChange?: (nextSlides: SlideDeckItem[]) => boolean | void;
 }
 
 interface OutgoingSlide {

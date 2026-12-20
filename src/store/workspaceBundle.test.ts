@@ -6,7 +6,7 @@ import { getEventResourceIds, linkResourceAndEvent, mergeImportedIcsEvents, unli
 import {
   WORKSPACE_STORAGE_KEY, addResource, archiveMail, deleteResource, getState, importFolderPack,
   importMailMessage, linkResourceToEvent, markAllRead, moveEventDate, moveTimedEvent, planMailBundle,
-  resetDemoData, restoreWorkspaceSnapshot, saveAttachmentToResources, sendNewMail, sendReply,
+  resetDemoData, restoreEvent, restoreMail, restoreResource, restoreWorkspaceSnapshot, saveAttachmentToResources, sendNewMail, sendReply,
   startBlankWorkspace, subscribe, toggleEventDone, toggleMailRead, toggleMailStar, toggleResourceFavorite,
   unarchiveMail, unlinkResourceFromEvent, updateCalendarPrefs, updateResource, updateUserProfile, upsertEvent,
 } from "./workspaceStore";
@@ -175,6 +175,11 @@ describe("workspaceStore N-to-N links, bundle undo & new actions", () => {
     expect(unarchiveMail("mail-advisor-check")).toBe(false);
     expect(startBlankWorkspace()).toBe(false);
     expect(resetDemoData()).toBe(false);
+    const beforeLen = [getState().resources.length, getState().events.length, getState().messages.length];
+    expect(restoreResource({ ...getState().resources[0], id: "res-quota-tmp" }, 0)).toBe(false);
+    expect(restoreEvent({ id: "evt-quota-tmp", title: "Q", date: "2026-06-01", category: "personal", color: "ink", status: "confirmed" }, 0)).toBe(false);
+    expect(restoreMail({ ...getState().messages[0], id: "mail-quota-tmp" }, 0)).toBe(false);
+    expect([getState().resources.length, getState().events.length, getState().messages.length]).toEqual(beforeLen);
     expect(dispatched.some((e) => e.type === "folio:storage-error")).toBe(true);
     expect(notify).not.toHaveBeenCalled();
     expect(getState().calendarPrefs).toEqual({ weekStartsOn: 1, showWeekends: true });
@@ -197,11 +202,18 @@ describe("workspaceStore N-to-N links, bundle undo & new actions", () => {
     expect(importFolderPack({ folder: "Empty", resources: [], events: [] })).toBe(false);
     const updatedRes = { ...before.resources[0], title: "Updated Graphs Pack", linkedEventIds: [] };
     const newRes = { ...before.resources[0], id: "res-pack-new", title: "Pack Bonus Note", linkedEventIds: undefined };
+    const existingEv = before.events.find((e) => (e.linkedResourceIds?.length ?? 0) > 0);
+    expect(existingEv).toBeDefined();
+    if (!existingEv) return;
+    const localResId = existingEv.linkedResourceIds?.[0];
+    const updatedEv: CalendarEvent = {
+      ...existingEv, title: "Updated Event Pack", linkedResourceId: undefined, linkedResourceIds: [],
+    };
     const newEvt: CalendarEvent = {
       id: "evt-pack-new", title: "Pack Review", date: "2026-06-15",
       category: "course", color: "blue", status: "confirmed", linkedResourceId: "res-pack-new",
     };
-    expect(importFolderPack({ folder: "CS 201 Algorithms", resources: [updatedRes, newRes], events: [newEvt] })).toBe(true);
+    expect(importFolderPack({ folder: "CS 201 Algorithms", resources: [updatedRes, newRes], events: [updatedEv, newEvt] })).toBe(true);
     const after = getState();
     expect(after.resources).toHaveLength(resCount + 1);
     expect(after.events).toHaveLength(evtCount + 1);
@@ -209,6 +221,10 @@ describe("workspaceStore N-to-N links, bundle undo & new actions", () => {
     const mergedExisting = after.resources.find((r) => r.id === before.resources[0].id);
     expect(mergedExisting?.title).toBe("Updated Graphs Pack");
     expect(mergedExisting?.linkedEventIds).toEqual(before.resources[0].linkedEventIds);
+    const mergedEv = after.events.find((e) => e.id === existingEv.id);
+    expect(mergedEv?.title).toBe("Updated Event Pack");
+    expect(mergedEv?.linkedResourceIds).toEqual(existingEv.linkedResourceIds);
+    if (localResId) expect(after.resources.find((r) => r.id === localResId)?.linkedEventIds).toContain(existingEv.id);
     expect(after.resources.find((r) => r.id === "res-pack-new")?.linkedEventIds).toContain("evt-pack-new");
   });
 });

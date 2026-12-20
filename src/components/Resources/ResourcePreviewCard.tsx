@@ -1,8 +1,9 @@
-import { memo, useEffect, useRef, useState, type MouseEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Calendar, Mail, Star, Trash2 } from "lucide-react";
 import type { ResourceItem } from "../../types";
 import { ResourceCardMedia } from "./ResourceCardMedia";
 import { formatResourceKindLabel } from "./resourceHelpers";
+import { getChecklistProgress } from "./wikiLinkHelpers";
 
 export interface ResourcePreviewCardProps {
   resource: ResourceItem;
@@ -52,6 +53,10 @@ export const ResourcePreviewCard = memo(function ResourcePreviewCard({
   const metaLine = [resource.folder, hideKindLabel ? "" : formatResourceKindLabel(resource.kind)]
     .filter(Boolean)
     .join(" · ");
+  const checklist = useMemo(
+    () => (resource.kind === "note" || resource.kind === "pdf" ? getChecklistProgress(resource.content) : null),
+    [resource.kind, resource.content],
+  );
   const hasLinks = linkedEventCount > 0 || hasMailLink;
 
   return (
@@ -95,6 +100,14 @@ export const ResourcePreviewCard = memo(function ResourcePreviewCard({
             {metaLine && (
               <span className="min-w-0 truncate text-[12.5px] leading-[1.35] text-[var(--muted)]">
                 {metaLine}
+              </span>
+            )}
+            {checklist && (
+              <span
+                aria-label={`${checklist.done} of ${checklist.total} items checked`}
+                className="shrink-0 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] px-1.5 py-px text-[11.5px] font-medium leading-[1.3] tabular-nums text-[var(--muted)]"
+              >
+                {checklist.done}/{checklist.total}
               </span>
             )}
             {hasLinks && (

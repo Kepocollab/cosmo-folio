@@ -54,7 +54,7 @@ export function ResourceSpreadsheetViewer({ title, sheet, onChange, onNotify }: 
     if (cancelCommitRef.current) { cancelCommitRef.current = false; setEditing(null); return; }
     const current = rows[origRow]?.[colIdx] ?? "";
     const nextRows = nextValue === current ? rows : updateSheetCell(rows, columns.length, origRow, colIdx, nextValue);
-    if (nextValue !== current) onChange({ columns, rows: nextRows });
+    if (nextValue !== current && onChange({ columns, rows: nextRows }) === false) { setEditing(null); return; }
     setEditing(nextCell && nextRows[nextCell.row] ? { row: nextCell.row, col: nextCell.col, value: nextRows[nextCell.row]?.[nextCell.col] ?? "" } : null);
   };
 
@@ -62,21 +62,21 @@ export function ResourceSpreadsheetViewer({ title, sheet, onChange, onNotify }: 
     if (cancelHeaderRef.current) { cancelHeaderRef.current = false; setEditingHeader(null); return; }
     const trimmed = raw.trim();
     if (trimmed && trimmed !== columns[colIdx]) {
-      onChange({ columns: columns.map((c, idx) => (idx === colIdx ? trimmed : c)), rows });
+      if (onChange({ columns: columns.map((c, idx) => (idx === colIdx ? trimmed : c)), rows }) === false) { setEditingHeader(null); return; }
     }
     setEditingHeader(null);
   };
 
   const handleAddRow = () => {
     const nextRows = [...rows, Array.from({ length: columns.length }, () => "")];
-    onChange({ columns, rows: nextRows });
+    if (onChange({ columns, rows: nextRows }) === false) return;
     if (nextRows.length > PAGE_THRESHOLD) setPage(Math.floor((nextRows.length - 1) / PAGE_SIZE));
     setEditing({ row: nextRows.length - 1, col: 0, value: "" });
   };
 
   const handleAddColumn = () => {
     const nextCols = [...columns, `Column ${columns.length + 1}`];
-    onChange({ columns: nextCols, rows: rows.map((r) => [...Array.from({ length: columns.length }, (_v, i) => r[i] ?? ""), ""]) });
+    if (onChange({ columns: nextCols, rows: rows.map((r) => [...Array.from({ length: columns.length }, (_v, i) => r[i] ?? ""), ""]) }) === false) return;
     setEditingHeader({ col: nextCols.length - 1, value: nextCols[nextCols.length - 1] });
   };
 
@@ -84,16 +84,16 @@ export function ResourceSpreadsheetViewer({ title, sheet, onChange, onNotify }: 
     if (columns.length <= 1) return;
     const prevSheet: SpreadsheetData = { columns: [...columns], rows: rows.map((r) => [...r]) };
     const colName = columns[colIdx] || `Column ${colIdx + 1}`;
+    if (onChange({ columns: columns.filter((_c, idx) => idx !== colIdx), rows: rows.map((r) => r.filter((_v, idx) => idx !== colIdx)) }) === false) return;
     setEditing(null); setEditingHeader(null);
     if (effectiveSort?.col === colIdx) setSort(null);
-    if (onChange({ columns: columns.filter((_c, idx) => idx !== colIdx), rows: rows.map((r) => r.filter((_v, idx) => idx !== colIdx)) }) === false) return;
     onNotify?.(`Deleted column "${colName}"`, "neutral", { label: "Undo", onClick: () => { onChange(prevSheet); } });
   };
 
   const handleDeleteRow = (origRow: number) => {
     const prevSheet: SpreadsheetData = { columns: [...columns], rows: rows.map((r) => [...r]) };
-    setEditing(null);
     if (onChange({ columns, rows: rows.filter((_r, idx) => idx !== origRow) }) === false) return;
+    setEditing(null);
     onNotify?.("Deleted row", "neutral", { label: "Undo", onClick: () => { onChange(prevSheet); } });
   };
 

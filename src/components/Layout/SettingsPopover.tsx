@@ -13,8 +13,8 @@ export interface SettingsPopoverProps {
   onThemeChange: (theme: ThemeMode) => void;
   onExportWorkspace: () => void;
   onImportWorkspace: (file: File) => void;
-  onStartBlankWorkspace: () => void;
-  onResetDemoData: () => void;
+  onStartBlankWorkspace: () => boolean | void;
+  onResetDemoData: () => boolean | void;
 }
 
 type ConfirmAction = "blank" | "reset" | null;
@@ -163,9 +163,8 @@ export function SettingsPopover({
   }, [open, close, updatePosition]);
 
   const handleConfirm = (action: Exclude<ConfirmAction, null>) => {
-    if (action === "blank") onStartBlankWorkspace();
-    else onResetDemoData();
-    close(true, false);
+    const ok = action === "blank" ? onStartBlankWorkspace() : onResetDemoData();
+    if (ok !== false) close(true, false);
   };
 
   const swapVariants = reduced ? REDUCED_POPOVER : RESET_SWAP_VARIANTS;
@@ -238,7 +237,7 @@ export function SettingsPopover({
                   type="button" onClick={() => importInputRef.current?.click()}
                   className="js-press flex h-8 w-full items-center justify-between rounded-[10px] px-2.5 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--surface-hover)]"
                 >
-                  <span>Import backup (.json)</span>
+                  <span>Import backup / folder pack (.json)</span>
                   <Upload className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" strokeWidth={1.8} />
                 </button>
 

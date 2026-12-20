@@ -93,9 +93,9 @@ export const deleteResource = (id: string): ResourceItem | null => {
   const s = getState(); const { found, next } = removeById(s.resources, id);
   return found && commit({ ...s, resources: next, events: unlinkResourceFromEvents(s.events, id) }) ? found : null;
 };
-export const restoreResource = (item: ResourceItem, index?: number, extraEventIds?: ReadonlyArray<string>): void => {
+export const restoreResource = (item: ResourceItem, index?: number, extraEventIds?: ReadonlyArray<string>): boolean => {
   const s = getState(); const resources = insertAt(s.resources, item, index);
-  if (resources !== s.resources) commit({ ...s, resources, events: restoreResourceLinks(s.events, item, extraEventIds) });
+  return resources !== s.resources ? commit({ ...s, resources, events: restoreResourceLinks(s.events, item, extraEventIds) }) : false;
 };
 export function upsertEvent(event: CalendarEvent): CalendarEvent | null {
   const s = getState(); const prev = s.events.find((e) => e.id === event.id);
@@ -138,9 +138,9 @@ export const deleteEvent = (id: string): CalendarEvent | null => {
   const s = getState(); const { found, next } = removeById(s.events, id);
   return found && commit({ ...s, events: next, resources: unlinkEventFromResources(s.resources, id) }) ? found : null;
 };
-export const restoreEvent = (event: CalendarEvent, index?: number, extraResourceIds?: ReadonlyArray<string>): void => {
+export const restoreEvent = (event: CalendarEvent, index?: number, extraResourceIds?: ReadonlyArray<string>): boolean => {
   const s = getState(); const events = insertAt(s.events, event, index);
-  if (events !== s.events) commit({ ...s, events, resources: restoreEventLinks(s.resources, event, extraResourceIds) });
+  return events !== s.events ? commit({ ...s, events, resources: restoreEventLinks(s.resources, event, extraResourceIds) }) : false;
 };
 export const linkResourceToEvent = (resourceId: string, eventId: string): boolean => {
   const s = getState(); const res = linkResourceAndEvent(s.resources, s.events, resourceId, eventId);
@@ -164,9 +164,9 @@ export const deleteMail = (id: string): MailMessage | null => {
   const s = getState(); const { found, next } = removeById(s.messages, id);
   return found && commit({ ...s, messages: next }) ? found : null;
 };
-export const restoreMail = (message: MailMessage, index?: number): void => {
+export const restoreMail = (message: MailMessage, index?: number): boolean => {
   const s = getState(); const messages = insertAt(s.messages, message, index);
-  if (messages !== s.messages) commit({ ...s, messages });
+  return messages !== s.messages ? commit({ ...s, messages }) : false;
 };
 export const importMailMessage = (message: MailMessage): boolean => {
   const s = getState();

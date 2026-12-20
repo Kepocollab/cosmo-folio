@@ -27,7 +27,7 @@ function makeState(): WorkspaceState {
 }
 
 describe("workspaceBackup", () => {
-  it("round-trips wrapped and bare WorkspaceState payloads including new optional fields", () => {
+  it("round-trips Folio backup envelope payloads and rejects bare WorkspaceState", () => {
     const original = makeState();
     (original as WorkspaceState & { userProfile?: { name: string; email: string } }).userProfile = {
       name: "Alex Chen",
@@ -38,7 +38,7 @@ describe("workspaceBackup", () => {
     expect(restored).not.toBeNull();
     expect(restored?.resources.length).toBe(original.resources.length);
     expect(restored?.events.length).toBe(original.events.length);
-    expect(parseWorkspaceBackup(JSON.stringify(original))?.version).toBe(1);
+    expect(parseWorkspaceBackup(JSON.stringify(original))).toBeNull();
   });
 
   it("rejects malformed JSON, oversized payloads, wrong schema version, and duplicate IDs", () => {
@@ -172,7 +172,7 @@ describe("workspaceBackup", () => {
   it("enforces strict ISO-8601 timestamps, nested unique IDs, sheet bounds, and Folio envelope app tag", () => {
     expect(parseWorkspaceBackup(JSON.stringify({ state: makeState() }))).toBeNull();
     expect(parseWorkspaceBackup(JSON.stringify({ app: "Other", state: makeState() }))).toBeNull();
-    for (const badTs of ["1", "foo 2020", "2026-02-30T10:00:00Z"]) {
+    for (const badTs of ["1", "foo 2020", "2026-02-30T10:00:00Z", "2026-05-12", "2026-05-12T10:30:00"]) {
       const s = makeState();
       s.resources[0].createdAt = badTs;
       expect(isValidWorkspaceState(s)).toBe(false);
@@ -193,8 +193,10 @@ describe("workspaceBackup", () => {
     expect(isValidWorkspaceState(dupAtt)).toBe(false);
 
     const dupSlide = makeState();
-    const sr = dupSlide.resources.find((r) => (r.slides?.length ?? 0) > 0) ?? dupSlide.resources[0];
-    if (sr.slides) sr.slides = [sr.slides[0], { ...sr.slides[0] }];
+    const sr = dupSlide.resources.find((r) => (r.slides?.length ?? 0) > 0);
+    expect(Array.isArray(sr?.slides)).toBe(true);
+    if (!sr?.slides) return;
+    sr.slides = [sr.slides[0], { ...sr.slides[0] }];
     expect(isValidWorkspaceState(dupSlide)).toBe(false);
 
     const wideSheet = makeState();

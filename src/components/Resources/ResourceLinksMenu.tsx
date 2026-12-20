@@ -7,7 +7,9 @@ import { formatShortDate, todayIso } from "../../lib/isoDate";
 import { POPOVER_VARIANTS, REDUCED_POPOVER } from "../../lib/motion";
 import { resolveImageExtension, slugifyFilename } from "../../lib/workspaceBackup";
 import { getEventResourceIds } from "../../store/workspaceLinks";
-import type { CalendarCategory, CalendarEvent, MailAttachment, ResourceItem } from "../../types";
+import type { CalendarEvent, CalendarCategory, MailAttachment, ResourceItem } from "../../types";
+import { ResourceKindIcon } from "./ResourceCardMedia";
+import { findBacklinks } from "./wikiLinkHelpers";
 
 export interface ComposeDraftRequest {
   toEmail?: string;
@@ -18,8 +20,10 @@ export interface ComposeDraftRequest {
 
 export interface ResourceLinksMenuProps {
   resource: ResourceItem;
+  allResources?: ResourceItem[];
   events: CalendarEvent[];
   onCloseReader: () => void;
+  onOpenResource?: (id: string, edit?: boolean) => void;
   onOpenEventDraft: (draft: CalendarEvent) => void;
   onOpenComposeDraft: (draft: ComposeDraftRequest) => void;
   onLinkEvent: (resourceId: string, eventId: string) => void;
@@ -90,7 +94,7 @@ function computePos(rect: DOMRect): MenuPos {
 }
 
 export function ResourceLinksMenu({
-  resource, events, onCloseReader, onOpenEventDraft, onOpenComposeDraft, onLinkEvent, onUnlinkEvent,
+  resource, allResources, events, onCloseReader, onOpenResource, onOpenEventDraft, onOpenComposeDraft, onLinkEvent, onUnlinkEvent,
 }: ResourceLinksMenuProps) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<MenuPos>({ top: 56, left: 16, width: 296, maxHeight: 340 });
@@ -114,6 +118,11 @@ export function ResourceLinksMenu({
       return a.date.localeCompare(b.date);
     }),
     [events, linkedIdSet],
+  );
+
+  const backlinks = useMemo(
+    () => (allResources && onOpenResource ? findBacklinks(allResources, resource.id, resource.title) : []),
+    [allResources, onOpenResource, resource.id, resource.title],
   );
 
   const closeMenu = useCallback((restoreFocus = false) => {
@@ -214,11 +223,30 @@ export function ResourceLinksMenu({
                 </button>
               </div>
 
-              <div className="flex min-h-0 flex-1 flex-col">
-                <div className="px-3 pt-2.5 pb-1 text-[11.5px] font-semibold tracking-[0.04em] uppercase text-[var(--muted)]">
-                  Link to event
-                </div>
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5 pt-0.5">
+              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+                {backlinks.length > 0 && onOpenResource && (
+                  <div className="border-b border-[var(--line)] p-1.5">
+                    <div className="px-2 pt-1.5 pb-1 text-[11.5px] font-medium text-[var(--muted)]">
+                      Referenced by
+                    </div>
+                    {backlinks.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => { closeMenu(false); onOpenResource(item.id, false); }}
+                        className="js-row-interactive flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-[var(--fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring-edge)]"
+                      >
+                        <ResourceKindIcon kind={item.kind} className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
+                        <span className="min-w-0 flex-1 truncate font-medium" title={item.title}>{item.title}</span>
+                        <span className="max-w-[84px] shrink-0 truncate text-[11.5px] text-[var(--muted)]">{item.folder}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="p-1.5">
+                  <div className="px-2 pt-1.5 pb-1 text-[11.5px] font-medium text-[var(--muted)]">
+                    Link to event
+                  </div>
                   {sortedEvents.length === 0 ? (
                     <p className="px-2.5 py-3 text-[12.5px] text-[var(--muted)]">No calendar events yet.</p>
                   ) : (

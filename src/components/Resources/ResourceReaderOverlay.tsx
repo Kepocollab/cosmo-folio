@@ -128,7 +128,9 @@ export function ResourceReaderOverlay({
     if (cancelTitleRef.current) { cancelTitleRef.current = false; setTitleDraft(item.title); return; }
     const trimmed = titleDraft.trim();
     if (!trimmed) { setTitleDraft(item.title); return; }
-    if (trimmed !== item.title) onUpdate(item.id, { title: trimmed });
+    if (trimmed !== item.title && onUpdate(item.id, { title: trimmed }) === false) {
+      setTitleDraft(item.title);
+    }
   };
 
   const resourceTitleSet = useMemo(
@@ -197,7 +199,8 @@ export function ResourceReaderOverlay({
               )}
               {onOpenEventDraft && onOpenComposeDraft && onLinkEvent && onUnlinkEvent && (
                 <ResourceLinksMenu
-                  resource={resource} events={events} onCloseReader={onClose}
+                  resource={resource} allResources={allResources} events={events} onCloseReader={onClose}
+                  onOpenResource={onSelectResource}
                   onOpenEventDraft={onOpenEventDraft} onOpenComposeDraft={onOpenComposeDraft}
                   onLinkEvent={onLinkEvent} onUnlinkEvent={onUnlinkEvent}
                 />
@@ -227,7 +230,8 @@ export function ResourceReaderOverlay({
             )}
             {(resource.kind === "note" || resource.kind === "pdf") && (
               <ResourceMarkdownEditor
-                key={resource.id} content={resource.content} kind={resource.kind} fileSizeLabel={resource.fileSizeLabel}
+                key={resource.id} resourceId={resource.id} allResources={allResources}
+                content={resource.content} kind={resource.kind} fileSizeLabel={resource.fileSizeLabel}
                 docLabel={pdfDocLabel} initialMode={initialEdit ? "edit" : "read"}
                 onWikiLink={allResources && onSelectResource ? handleWikiLink : undefined}
                 isWikiLinkResolved={allResources && onSelectResource ? (t) => resourceTitleSet.has(t.trim().toLowerCase()) : undefined}

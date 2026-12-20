@@ -104,12 +104,12 @@ describe("motion tokens and focus hygiene", () => {
     ).toEqual([]);
   });
 
-  it("uses --surface-active token in glass.css and provides .js-touch-visible", () => {
+  it("removes dead .js-segmented-active selector and provides .js-touch-visible", () => {
     const files = readStyleFiles();
     const glassCss = files.find((f) => f.name === "glass.css")?.content ?? "";
     const baseCss = files.find((f) => f.name === "base.css")?.content ?? "";
-    expect(glassCss).not.toMatch(/#2c2c31/i);
-    expect(glassCss).toContain("var(--surface-active)");
+    expect(glassCss).not.toContain("js-segmented-active");
+    expect(glassCss).not.toContain("--surface-active");
     expect(baseCss).toMatch(/\.js-touch-visible\s*\{/);
   });
 });

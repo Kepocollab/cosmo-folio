@@ -23,6 +23,10 @@ const KIND_LABEL: Record<MailAttachment["resourceKind"], string> = {
   note: "Note",
 };
 
+const isEmlPdfPlaceholder = (att: MailAttachment): boolean =>
+  att.resourceKind === "pdf" &&
+  /Binary PDF content is not persisted via \.eml import/i.test(att.previewText);
+
 const INNER_PAPER_CLASS =
   "h-full w-full overflow-hidden rounded-[6px] bg-[var(--surface)] shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-[1.015] motion-reduce:transition-none motion-reduce:group-hover:scale-100";
 
@@ -189,7 +193,7 @@ export const MailAttachmentGallery = memo(function MailAttachmentGallery({
                     {att.filename}
                   </p>
                   <p className="mt-0.5 tabular-nums text-[12px] text-[var(--muted)]">
-                    {KIND_LABEL[att.resourceKind]} · {att.sizeLabel}
+                    {isEmlPdfPlaceholder(att) ? "PDF placeholder" : KIND_LABEL[att.resourceKind]} · {att.sizeLabel}
                   </p>
                 </div>
 

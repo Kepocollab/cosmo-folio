@@ -69,10 +69,10 @@ describe("workspaceStore", () => {
     expect(getState().resources).toHaveLength(14);
     expect(deleteResource("missing-resource")).toBeNull();
 
-    restoreResource(created, 2);
+    expect(restoreResource(created, 2)).toBe(true);
     expect(getState().resources[2].id).toBe(created.id);
     expect(getState().resources).toHaveLength(15);
-    restoreResource(created, 0);
+    expect(restoreResource(created, 0)).toBe(false);
     expect(getState().resources).toHaveLength(15);
   });
 
@@ -120,7 +120,7 @@ describe("workspaceStore", () => {
     const deleted = deleteEvent(added.id);
     expect(deleted?.id).toBe(added.id);
     expect(deleteEvent("missing-event")).toBeNull();
-    restoreEvent(added, 1);
+    expect(restoreEvent(added, 1)).toBe(true);
     expect(getState().events[1].id).toBe(added.id);
   });
 
@@ -170,7 +170,7 @@ describe("workspaceStore", () => {
     const removed = deleteMail(sent.id);
     expect(removed?.id).toBe(sent.id);
     expect(deleteMail("missing-mail")).toBeNull();
-    restoreMail(sent, 0);
+    expect(restoreMail(sent, 0)).toBe(true);
     expect(getState().messages[0].id).toBe(sent.id);
   });
 

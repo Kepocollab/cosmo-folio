@@ -116,14 +116,14 @@ export const MailView = memo(function MailView({
     const ok = msg.isArchived ? workspaceActions.unarchiveMail(msg.id) : workspaceActions.archiveMail(msg.id);
     if (!ok) return;
     selectNeighbor(msg.id);
-    onNotify(msg.isArchived ? "Moved back to inbox" : "Message archived", "neutral", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
+    onNotify(msg.isArchived ? "Moved back to inbox" : "Message archived", "neutral", { label: "Undo", onClick: () => { if (workspaceActions.restoreWorkspaceSnapshot(snapshot)) onNotify("Undid archive change", "neutral"); } });
   }, [onNotify, selectNeighbor]);
 
   const handleDeleteMessage = useCallback((msg: MailMessage) => {
     const snapshot = captureWorkspaceSnapshot(getState());
     if (!workspaceActions.deleteMail(msg.id)) return;
     if (msg.id === selectedMailId) selectNeighbor(msg.id);
-    onNotify("Message deleted", "neutral", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
+    onNotify("Message deleted", "neutral", { label: "Undo", onClick: () => { if (workspaceActions.restoreWorkspaceSnapshot(snapshot)) onNotify("Message restored", "neutral"); } });
   }, [selectedMailId, selectNeighbor, onNotify]);
 
   const handleOpenAddToCalendar = useCallback((mail: MailMessage, suggested?: MailSuggestedEvent) => {
@@ -137,11 +137,12 @@ export const MailView = memo(function MailView({
     handleOpenAddToCalendar(mail, firstUnscheduled ?? suggestedList[0]);
   }, [events, handleOpenAddToCalendar]);
 
-  const handleSaveCalendarEvent = useCallback((ev: CalendarEvent) => {
+  const handleSaveCalendarEvent = useCallback((ev: CalendarEvent): boolean => {
     const snapshot = captureWorkspaceSnapshot(getState());
-    if (!workspaceActions.upsertEvent(ev)) return;
+    if (!workspaceActions.upsertEvent(ev)) return false;
     setEventEditorOpen(false);
-    onNotify(`Added "${ev.title}" to Calendar`, "accent", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
+    onNotify(`Added "${ev.title}" to Calendar`, "accent", { label: "Undo", onClick: () => { if (workspaceActions.restoreWorkspaceSnapshot(snapshot)) onNotify("Event removed", "neutral"); } });
+    return true;
   }, [onNotify]);
 
   const handleSaveAttachment = useCallback((att: MailAttachment) => {
@@ -194,7 +195,7 @@ export const MailView = memo(function MailView({
         onMarkAllRead={() => {
           const snapshot = captureWorkspaceSnapshot(getState());
           if (!workspaceActions.markAllRead(selectedAccountId ?? undefined)) return;
-          onNotify("All messages marked as read", "neutral", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
+          onNotify("All messages marked as read", "neutral", { label: "Undo", onClick: () => { if (workspaceActions.restoreWorkspaceSnapshot(snapshot)) onNotify("Restored unread status", "neutral"); } });
         }}
       />
 

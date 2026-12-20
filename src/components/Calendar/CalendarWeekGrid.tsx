@@ -3,7 +3,7 @@ import { computeConflictIdsByDate } from "../../lib/scheduleConflicts";
 import type { CalendarEvent, CalendarPrefs } from "../../types";
 import { CalendarWeekAllDayRow } from "./CalendarWeekAllDayRow";
 import { CalendarWeekEventChip } from "./CalendarWeekEventChip";
-import { buildWeekDays, formatAriaDate, indexEventsByDate, todayIso } from "./calendarUtils";
+import { buildWeekDays, formatAriaDate, indexEventsByDate, shiftIsoDate, todayIso } from "./calendarUtils";
 import {
   ROW_HEIGHT, computeWeekHourBounds, formatMinutesHm, hourFromColumnClick,
   layoutWeekDayEvents, pad2, parseMinutes, resolveDayTimedSlices,
@@ -25,7 +25,7 @@ export interface CalendarWeekGridProps {
   onQuickAdd: (iso: string, startTime?: string, endTime?: string) => void;
   onSelectEvent: (ev: CalendarEvent) => void;
   onMoveEvent?: (ev: CalendarEvent, fromIso: string, targetIso: string) => void;
-  onMoveTimedEvent?: (ev: CalendarEvent, targetIso: string, startTime: string, endTime: string) => void;
+  onMoveTimedEvent?: (ev: CalendarEvent, targetIso: string, startTime: string, endTime: string, endDate?: string) => void;
 }
 
 export const CalendarWeekGrid = memo(function CalendarWeekGrid({
@@ -70,10 +70,18 @@ export const CalendarWeekGrid = memo(function CalendarWeekGrid({
     const startMin = parseMinutes(ev.startTime);
     if (startMin === null) return;
     const rawEnd = parseMinutes(ev.endTime);
-    const curEnd = rawEnd && rawEnd > startMin ? rawEnd : Math.min(23 * 60 + 59, startMin + 60);
-    const nextEnd = Math.max(startMin + 15, Math.min(23 * 60 + 59, curEnd + deltaMinutes));
-    if (nextEnd === curEnd) return;
-    onMoveTimedEvent(ev, ev.date, formatMinutesHm(startMin), formatMinutesHm(nextEnd));
+    const hasEndDate = Boolean(ev.endDate && ev.endDate > ev.date);
+    const isOvernight = hasEndDate || (rawEnd !== null && rawEnd < startMin);
+    const curEndAbs = rawEnd !== null ? (isOvernight ? rawEnd + 1440 : rawEnd) : startMin + 60;
+    const curDur = Math.max(15, curEndAbs - startMin);
+    const nextDur = Math.max(isOvernight ? 30 : 15, Math.min(isOvernight ? 1440 : 1439 - startMin, curDur + deltaMinutes));
+    if (nextDur === curDur) return;
+    const nextEndAbs = startMin + nextDur;
+    const crossesMidnight = nextEndAbs > 1440;
+    const nextEndTime = nextEndAbs === 1440 ? "23:59" : formatMinutesHm(crossesMidnight ? nextEndAbs - 1440 : nextEndAbs);
+    const nextEndDate = crossesMidnight ? (shiftIsoDate(ev.date, 1) ?? ev.endDate) : ev.date;
+    if (isOvernight) onMoveTimedEvent(ev, ev.date, formatMinutesHm(startMin), nextEndTime, nextEndDate);
+    else onMoveTimedEvent(ev, ev.date, formatMinutesHm(startMin), nextEndTime);
   }, [onMoveTimedEvent]);
 
   const hours = useMemo(() => Array.from({ length: Math.max(1, endHour - startHour) }, (_, i) => startHour + i), [startHour, endHour]);

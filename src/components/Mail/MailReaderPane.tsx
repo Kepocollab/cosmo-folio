@@ -60,7 +60,9 @@ export const MailReaderPane = memo(function MailReaderPane({
 }: MailReaderPaneProps) {
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyText, setReplyText] = useState("");
+  const [pulsedIdx, setPulsedIdx] = useState<number | null>(null);
   const lastReplyTriggerRef = useRef(replyTriggerRev);
+  const pulseTimerRef = useRef<number | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const eventsSectionRef = useRef<HTMLDivElement | null>(null);
 
@@ -72,7 +74,11 @@ export const MailReaderPane = memo(function MailReaderPane({
     const saved = message?.id ? readReplyDraft(message.id) : "";
     setReplyOpen(Boolean(saved));
     setReplyText(saved);
+    setPulsedIdx(null);
+    if (pulseTimerRef.current !== null) { window.clearTimeout(pulseTimerRef.current); pulseTimerRef.current = null; }
   }, [message?.id]);
+
+  useEffect(() => () => { if (pulseTimerRef.current !== null) window.clearTimeout(pulseTimerRef.current); }, []);
 
   useEffect(() => {
     if (replyTriggerRev === lastReplyTriggerRef.current) return;
@@ -97,21 +103,20 @@ export const MailReaderPane = memo(function MailReaderPane({
   );
 
   const handleInlineMatchClick = useCallback((matchText: string) => {
-    if (!message) return;
-    if (eventEntries.length > 0 && eventsSectionRef.current) {
-      const q = matchText.trim().toLowerCase();
-      const cards = eventsSectionRef.current.querySelectorAll<HTMLElement>("[data-suggestion-date]");
-      const hitIdx = eventEntries.findIndex(({ suggested, scheduled }) => {
-        const item = scheduled ?? suggested;
-        const fields = [item.date, formatEventDateLabel(item.date), item.startTime, item.endTime, item.location, item.title].filter(Boolean).map((s) => String(s).toLowerCase());
-        return fields.some((f) => f.includes(q) || q.includes(f));
-      });
-      const target = (hitIdx >= 0 ? cards[hitIdx] : null) ?? cards[0] ?? eventsSectionRef.current;
-      target.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
-      return;
-    }
-    onAddToCalendar(message);
-  }, [message, eventEntries, onAddToCalendar]);
+    if (!message || eventEntries.length === 0 || !eventsSectionRef.current) return;
+    const q = matchText.trim().toLowerCase();
+    const cards = eventsSectionRef.current.querySelectorAll<HTMLElement>("[data-suggestion-date]");
+    const hitIdx = eventEntries.findIndex(({ suggested, scheduled }) => {
+      const item = scheduled ?? suggested;
+      const fields = [item.date, formatEventDateLabel(item.date), item.startTime, item.endTime, item.location, item.title].filter(Boolean).map((s) => String(s).toLowerCase());
+      return fields.some((f) => f.includes(q) || q.includes(f));
+    });
+    if (hitIdx < 0 || !cards[hitIdx]) return;
+    cards[hitIdx].scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
+    setPulsedIdx(hitIdx);
+    if (pulseTimerRef.current !== null) window.clearTimeout(pulseTimerRef.current);
+    pulseTimerRef.current = window.setTimeout(() => { setPulsedIdx(null); pulseTimerRef.current = null; }, 1200);
+  }, [message, eventEntries]);
 
   const handlePlanEmail = useCallback(() => {
     if (!message) return;
@@ -123,7 +128,7 @@ export const MailReaderPane = memo(function MailReaderPane({
     if (result.savedResources.length > 0) parts.push(`${result.savedResources.length} attachment${result.savedResources.length === 1 ? "" : "s"}`);
     onNotify?.(`Planned ${parts.join(" · ")} — check Calendar & Resources`, "accent", {
       label: "Undo",
-      onClick: () => { workspaceActions.restoreWorkspaceSnapshot(result.snapshot); onNotify?.("Undid planned email bundle", "neutral"); },
+      onClick: () => { if (workspaceActions.restoreWorkspaceSnapshot(result.snapshot)) onNotify?.("Undid planned email bundle", "neutral"); },
     });
   }, [message, unscheduled, unsavedAttCount, onNotify]);
 
@@ -224,6 +229,7 @@ export const MailReaderPane = memo(function MailReaderPane({
                   suggestedEvent={suggested}
                   scheduledEvent={scheduled}
                   allEvents={events}
+                  isPulsed={pulsedIdx === idx}
                   onAddToCalendar={onAddToCalendar}
                   onJumpToCalendar={onJumpToCalendar}
                 />
@@ -231,7 +237,7 @@ export const MailReaderPane = memo(function MailReaderPane({
             </div>
           )}
 
-          <MailBodyParagraphs body={message.body} onMatchClick={handleInlineMatchClick} />
+          <MailBodyParagraphs body={message.body} hasSuggestions={eventEntries.length > 0} onMatchClick={handleInlineMatchClick} />
 
           <MailAttachmentGallery
             mail={message} resources={resources} onPreview={onPreviewAttachment}

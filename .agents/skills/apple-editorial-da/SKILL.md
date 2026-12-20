@@ -126,9 +126,9 @@ outerRadius = innerRadius + padding [+ borderWidth]
 | :--- | :--- | :--- | :--- |
 | Tactile press | `--dur-press`, `.js-press`, `TAP_SPRING` | `150ms` (`150–160ms`) | `scale(0.96)` chips/buttons; `scale(0.985–0.992)` list rows |
 | Hover / border / fill | `--dur-fast` | `190ms` (`160–220ms`) | Background, border, and ink shift only (no row wobble) |
-| Origin popover / menu | `POPOVER_VARIANTS` | `220ms` in / `140ms` out | `scale(0.96 -> 1)` + `opacity`, origin matched to trigger |
+| Origin popover / menu | `POPOVER_VARIANTS` | `220ms` in / `180ms` out | `scale(0.96 -> 1)` + `opacity`, origin matched to trigger |
 | Modal / overlay exit | `TWEEN_DRAWER_EXIT`, `DIALOG_VARIANTS`, `SCRIM_VARIANTS` | `140–220ms` (`<= 220ms`) | Exits are always strictly `<= 220ms` and brisker than entrances |
-| Drawers & accordions | `CollapsibleRegion`, `.js-grid-expand` | `280–440ms` | CSS Grid `0fr <-> 1fr` + `opacity` + `-4px` inner glide |
+| Drawers & accordions | `CollapsibleRegion`, `.js-grid-expand` | `200–220ms` in / `160ms` out (`180ms` unmount) | Compositor-only `opacity` + `translate3d(0, -4px, 0)` reveal (zero `grid-template-rows` animation) |
 | Views, tabs & cards | `.js-view-glide`, `.js-tab-glide`, `PANEL_VARIANTS` | `380–500ms` (`300–320ms` tab glide) | Directional `translate3d` glide + `opacity` (CSS `@keyframes` rest at `transform: none`; Motion v12 variants omit `transitionEnd`) |
 | Capped list stagger | `STAGGER_CONTAINER`, `staggerDelay()`, `.js-mail-list-enter` | `<= 45ms` / item | **Capped at 6–8 items** (`<= 360ms` total) so lists never feel sluggish |
 
@@ -142,8 +142,8 @@ Never ship raw `{open && <div />}` pop-ins, native form dropdowns, or ad-hoc mot
 | :--- | :--- | :--- |
 | **Top tabs & segmented filters** | `SlidingSegmentedControl` | Smooth sliding indicator pill (`.js-sliding-pill-animated`), zero `layoutId`, full arrow-key support |
 | **Tab / view transitions** | `AnimatedTabPanel` | Directional `.js-tab-glide` / `.js-view-glide`, interruptible CSS keyframes, `transform: none` at rest |
-| **Expand / collapse sections** | `CollapsibleRegion` | `.js-grid-expand` (`grid-template-rows: 0fr <-> 1fr` + `opacity` + `visibility`), automatic `aria-hidden` + `inert` |
-| **Dropdown selectors** | `AppSelect` | Replaces ALL native `<select>`; portaled to `document.body`, rotating chevron (`280ms`), `220ms` in / `140ms` out |
+| **Expand / collapse sections** | `CollapsibleRegion` | `.js-grid-expand` (compositor-only `opacity` + `translate3d` + `visibility`, `200ms`/`220ms` in, `160ms` out, `180ms` unmount, `display: none` when closed), automatic `aria-hidden` + `inert` |
+| **Dropdown selectors** | `AppSelect` | Replaces ALL native `<select>`; portaled to `document.body`, rotating chevron (`220ms`), `220ms` in / `180ms` out |
 | **Date selectors** | `DatePickerPopover` | Replaces ALL `<input type="date">`; portaled popover, fixed 6-row 42-cell grid (`0 px` height jump), horizontal month glide |
 | **Modals & dialogs** | `ModalShell` | `role="dialog" aria-modal="true"`, `max-h-[88vh] flex flex-col`, `overscroll-contain` body, pinned footer, `SCRIM_VARIANTS` + `DIALOG_VARIANTS`, smooth GPU exit before unmount |
 | **Tactile & micro feedback** | `.js-press`, `.js-btn-primary`, `.js-btn-ink`, `.js-copy-pop`, `.js-star-pop`, `.js-strikethrough-line` | `150ms` press compression, subtle scale pop on copy/star, left-to-right `::after` `scaleX` completion strike |
@@ -152,11 +152,11 @@ Never ship raw `{open && <div />}` pop-ins, native form dropdowns, or ad-hoc mot
 
 ## 7. WKWebView & 120Hz Stability Guardrails
 
-- **Composite-Only Properties:** Animate **only** `transform` (`translate3d`, `scale`, `rotate`), `opacity`, `clip-path`, or CSS Grid `0fr <-> 1fr`. Never animate `width`, `font-size`, `margin`, `box-shadow`, or `height: "auto"`.
+- **Composite-Only Properties:** Animate **only** `transform` (`translate3d`, `scale`, `rotate`), `opacity`, or `clip-path`. Never animate `width`, `font-size`, `margin`, `box-shadow`, `grid-template-rows`, or `height: "auto"`.
 - **Forbidden Motion Patterns:**
   - **ZERO `layoutId`** — causes blocked clicks, geometry thrashing, and dropped frames in WKWebView and 120Hz displays.
   - **ZERO `AnimatePresence mode="wait"`** — stalls rapid user tab/view switching.
-  - **ZERO `height: "auto"`** — replace with `CollapsibleRegion` (`0fr <-> 1fr`).
+  - **ZERO `height: "auto"`** — replace with `CollapsibleRegion` (compositor-only `opacity` + `translate3d`, zero `grid-template-rows` animation).
 - **Motion v12 Exit Transform Safety:** In Motion v12 (`motion-dom`), do **not** put `transitionEnd: { transform: "none" }` on resting `animate` states — it sets `latestValues.transform = "none"` and suppresses `buildTransform()` during `exit`, killing exit `scale`/`y`/`x` animations. Use `transform: none` only at the end of CSS `@keyframes` (`.js-view-glide`, `.js-tab-glide`).
 - **Zero Scrollbar Shift:** Set `overflow-y: scroll` + `overscroll-behavior: contain` on main page scrollers (`.js-scroll-page`) and `overflow-x: clip` on `html, body` so scrollbar presence never shifts layout horizontally (`CLS = 0`).
 - **Virtualization & Layer Hygiene:** Apply `content-visibility: auto`, `contain: layout paint style`, and `contain-intrinsic-size` on dense repeating items (`.js-thumb-card`, `.js-mail-row`). Keep `backdrop-filter` blur `<= 16px`.

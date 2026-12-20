@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 
 /**
- * Keeps collapsible children mounted across close transitions so CSS Grid
- * `1fr -> 0fr` glides symmetrically without 1-frame snap-shut jumps, while
- * keeping initially collapsed regions unmounted (zero ghost DOM or Tab stops).
+ * Keeps collapsible children mounted across close transitions so compositor-only
+ * opacity and translate3d collapse exits glide symmetrically without 1-frame
+ * snap-shut jumps, while keeping initially collapsed regions unmounted (zero
+ * ghost DOM or Tab stops).
  */
 export function useCollapsibleMounted(open: boolean, delayMs = 220): boolean {
   const [mounted, setMounted] = useState(open);

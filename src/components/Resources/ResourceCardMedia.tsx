@@ -17,7 +17,8 @@ const SUP_MAP: Readonly<Record<string, string>> = {
   "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5",
   "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-", "⁺": "+", "ⁿ": "n", "ⁱ": "i",
 };
-const SUP_RUN_RE = /(\S?)([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿⁱ]+)/g;
+const SUP_RUN_RE = /([^\s⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿⁱ]*)([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿⁱ]+)/g;
+const SUP_CLS = "whitespace-nowrap align-[0.3em] text-[0.76em] font-medium leading-none";
 
 /** Render Unicode superscript runs (e.g. PDP⁻¹, ℝⁿ) as crisp <sup> glyphs at miniature preview sizes. */
 function renderMiniText(text: string): ReactNode {
@@ -29,8 +30,11 @@ function renderMiniText(text: string): ReactNode {
   while ((m = SUP_RUN_RE.exec(text)) !== null) {
     if (m.index > last) parts.push(text.slice(last, m.index));
     const normalized = Array.from(m[2], (ch) => SUP_MAP[ch] ?? ch).join("");
-    const sup = <sup className="whitespace-nowrap align-[0.3em] text-[0.76em] font-medium leading-none">{normalized}</sup>;
-    parts.push(m[1] ? <span key={m.index} className="whitespace-nowrap">{m[1]}{sup}</span> : <sup key={m.index} className="whitespace-nowrap align-[0.3em] text-[0.76em] font-medium leading-none">{normalized}</sup>);
+    parts.push(
+      m[1]
+        ? <span key={m.index} className="whitespace-nowrap">{m[1]}<sup className={SUP_CLS}>{normalized}</sup></span>
+        : <sup key={m.index} className={SUP_CLS}>{normalized}</sup>,
+    );
     last = m.index + m[0].length;
   }
   if (last < text.length) parts.push(text.slice(last));
@@ -70,7 +74,7 @@ function parseMiniNote(raw: string, fallbackTitle: string): { title: string; blo
 function parseMiniPdf(raw: string, fallbackTitle: string, isLocalPdf?: boolean, pageCount?: number) {
   const nonEmpty = raw.replace(/\r\n?/g, "\n").split("\n").map((l) => l.trim()).filter(Boolean);
   const localLabel = pageCount ? `LOCAL PDF · ${pageCount} ${pageCount === 1 ? "PAGE" : "PAGES"}` : "LOCAL PDF";
-  if (nonEmpty.length === 0) return { masthead: isLocalPdf ? localLabel : "DOCUMENT", heading: fallbackTitle, lines: [] as string[] };
+  if (nonEmpty.length === 0) return { masthead: isLocalPdf ? localLabel : "HANDOUT · MARKDOWN", heading: fallbackTitle, lines: [] as string[] };
   const first = nonEmpty[0];
   const isMasthead = !isLocalPdf && isPdfMastheadLine(first);
   const rest = isMasthead ? nonEmpty.slice(1) : nonEmpty;

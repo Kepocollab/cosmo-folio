@@ -23,7 +23,7 @@ const MAX_BACKUP_BYTES = 5_000_000;
 const MAX_COLLECTION_ITEMS = 5_000;
 const MAX_SHEET_COLUMNS = 100;
 const MAX_SHEET_ROWS = 5_000;
-const ISO_TS_RE = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2}))?$/;
+const ISO_TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
 const VALID_KINDS = new Set<ResourceKind>(["note", "pdf", "slides", "spreadsheet", "image"]);
 const VALID_CATS = new Set(["course", "exam", "deadline", "club", "community", "personal"]);
 const VALID_COLORS = new Set(["blue", "green", "amber", "red", "violet", "ink"]);
@@ -149,7 +149,6 @@ export function parseWorkspaceBackup(raw: string): WorkspaceState | null {
   if (!isStr(raw) || !withinByteLimit(raw)) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (isValidWorkspaceState(parsed)) return parsed;
     if (isObj(parsed) && parsed.app === "Folio" && "state" in parsed && isValidWorkspaceState(parsed.state)) return parsed.state;
     return null;
   } catch {

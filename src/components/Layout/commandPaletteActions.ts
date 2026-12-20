@@ -159,8 +159,16 @@ export function buildPaletteResults(
   if (!/^go\s+(?:to\s+)?(?:today|resources|calendar|mail)\b/i.test(trimmed)) {
     const parsed = parseQuickEventInput(trimmed, todayIso());
     if (parsed) {
-      const prioritizeQuickAdd = Boolean(parsed.startTime) || matches.length === 0;
-      matches.push(toQuickEventEntry(parsed, prioritizeQuickAdd ? 100 : 0.1));
+      const isCreateCommand = /^(?:add|new|create|schedule|book|meet)\s+/i.test(trimmed);
+      const hasExplicitDate = /\b(?:today|tonight|tomorrow|next\s+week|this\s+weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}|in\s+\d+\s+days?)\b/i.test(trimmed);
+      const isDanglingMatch = !isCreateCommand && !parsed.startTime && matches.length > 0 && parsed.title.trim().split(/\s+/).filter(Boolean).length <= 1;
+      if (!isDanglingMatch) {
+        const prioritizeQuickAdd =
+          matches.length === 0 ||
+          isCreateCommand ||
+          (Boolean(parsed.startTime) && hasExplicitDate && !matches.some((m) => m.kind === "event" && m.score >= 3));
+        matches.push(toQuickEventEntry(parsed, prioritizeQuickAdd ? 100 : 0.1));
+      }
     }
   }
   matches.sort((a, b) => b.score - a.score);

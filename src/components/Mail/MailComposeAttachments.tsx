@@ -52,7 +52,7 @@ export function MailComposeAttachments({
           {attachments.map((att) => (
             <span
               key={att.id}
-              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] py-1 pl-2.5 pr-1 text-[12px] font-medium text-[var(--fg)]"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] py-0.5 pl-2.5 pr-0.5 text-[12px] font-medium text-[var(--fg)]"
             >
               <ResourceKindIcon
                 kind={att.resourceKind}
@@ -66,7 +66,7 @@ export function MailComposeAttachments({
                 type="button"
                 onClick={() => handleRemove(att.id)}
                 aria-label={`Remove ${att.filename}`}
-                className="js-press inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--fg)]"
+                className="js-press inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--fg)]"
               >
                 <X className="h-3 w-3" strokeWidth={2} />
               </button>

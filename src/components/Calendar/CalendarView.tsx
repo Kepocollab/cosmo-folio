@@ -200,22 +200,24 @@ export const CalendarView = memo(function CalendarView({
   const handleUpdatePrefs = useCallback((next: CalendarPrefs) => workspaceActions.updateCalendarPrefs(next), []);
   const handleSelectEvent = useCallback((ev: CalendarEvent) => setDetailEventId(ev.id), []);
 
-  const handleSaveEvent = useCallback((ev: CalendarEvent) => {
+  const handleSaveEvent = useCallback((ev: CalendarEvent): boolean => {
     const isEdit = editorState.mode === "edit";
     const snapshot = captureWorkspaceSnapshot(getState());
     const saved = workspaceActions.upsertEvent(ev);
-    if (!saved) return;
+    if (!saved) return false;
     closeEditor();
     jumpToIso(saved.date);
-    onNotify(isEdit ? "Event updated" : "Event added", "accent", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
+    onNotify(isEdit ? "Event updated" : "Event added", "accent", { label: "Undo", onClick: () => { if (workspaceActions.restoreWorkspaceSnapshot(snapshot)) onNotify("Event change undone", "neutral"); } });
+    return true;
   }, [editorState.mode, closeEditor, jumpToIso, onNotify]);
 
-  const handleDeleteEvent = useCallback((ev: CalendarEvent) => {
+  const handleDeleteEvent = useCallback((ev: CalendarEvent): boolean => {
     const snapshot = captureWorkspaceSnapshot(getState());
-    if (!workspaceActions.deleteEvent(ev.id)) return;
+    if (!workspaceActions.deleteEvent(ev.id)) return false;
     setDetailEventId((cur) => (cur === ev.id ? null : cur));
     if (editorState.event?.id === ev.id) closeEditor();
-    onNotify(`Deleted "${compactEventTitle(ev.title)}"`, "neutral", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
+    onNotify(`Deleted "${compactEventTitle(ev.title)}"`, "neutral", { label: "Undo", onClick: () => { if (workspaceActions.restoreWorkspaceSnapshot(snapshot)) onNotify("Event restored", "neutral"); } });
+    return true;
   }, [editorState.event, closeEditor, onNotify]);
 
   const handleMoveEvent = useCallback((ev: CalendarEvent, fromIso: string, targetIso: string) => {
@@ -223,15 +225,18 @@ export const CalendarView = memo(function CalendarView({
     if (!workspaceActions.moveEventDate(ev.id, targetIso, fromIso)) return;
     setSelectedDate(targetIso);
     triggerDropSettle(ev.id, targetIso);
-    onNotify(`Moved "${compactEventTitle(ev.title)}" to ${formatShortDate(targetIso)}`, "neutral", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
+    onNotify(`Moved "${compactEventTitle(ev.title)}" to ${formatShortDate(targetIso)}`, "neutral", { label: "Undo", onClick: () => { if (workspaceActions.restoreWorkspaceSnapshot(snapshot)) onNotify("Event move undone", "neutral"); } });
   }, [triggerDropSettle, onNotify]);
 
-  const handleMoveTimedEvent = useCallback((ev: CalendarEvent, targetIso: string, startTime: string, endTime: string) => {
+  const handleMoveTimedEvent = useCallback((ev: CalendarEvent, targetIso: string, startTime: string, endTime: string, endDate?: string) => {
     const snapshot = captureWorkspaceSnapshot(getState());
-    if (!workspaceActions.moveTimedEvent(ev.id, targetIso, startTime, endTime)) return;
+    const ok = endDate !== undefined
+      ? Boolean(workspaceActions.upsertEvent({ ...ev, date: targetIso, startTime, endTime, endDate: endDate > targetIso ? endDate : undefined }))
+      : workspaceActions.moveTimedEvent(ev.id, targetIso, startTime, endTime);
+    if (!ok) return;
     setSelectedDate(targetIso);
     triggerDropSettle(ev.id, targetIso);
-    onNotify(`Updated "${compactEventTitle(ev.title)}" · ${startTime}–${endTime}`, "neutral", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
+    onNotify(`Updated "${compactEventTitle(ev.title)}" · ${startTime}–${endTime}`, "neutral", { label: "Undo", onClick: () => { if (workspaceActions.restoreWorkspaceSnapshot(snapshot)) onNotify("Event change undone", "neutral"); } });
   }, [triggerDropSettle, onNotify]);
 
   return (
@@ -277,7 +282,7 @@ export const CalendarView = memo(function CalendarView({
         event={detailEvent} resources={resources} messages={messages} onToggleDone={handleToggleDone}
         onEdit={(ev) => { setDetailEventId(null); setEditorState({ open: true, mode: "edit", event: ev, defaultDate: ev.date }); }}
         onDelete={handleDeleteEvent} onOpenResource={onOpenResource} onOpenMail={onOpenMail}
-        onOpenComposeDraft={onOpenComposeDraft} onClose={() => setDetailEventId(null)}
+        onOpenComposeDraft={onOpenComposeDraft} onNotify={onNotify} onClose={() => setDetailEventId(null)}
       />
       <EventEditorModal
         open={editorState.open} mode={editorState.mode} initialEvent={editorState.event} defaultDate={editorState.defaultDate}

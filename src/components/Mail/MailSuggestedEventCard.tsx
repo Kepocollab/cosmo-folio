@@ -21,6 +21,7 @@ export interface MailSuggestedEventCardProps {
   suggestedEvent: MailSuggestedEvent;
   scheduledEvent?: CalendarEvent;
   allEvents?: ReadonlyArray<CalendarEvent>;
+  isPulsed?: boolean;
   onAddToCalendar: (mail: MailMessage, suggested?: MailSuggestedEvent) => void;
   onJumpToCalendar?: (dateIso: string, eventId?: string) => void;
 }
@@ -30,6 +31,7 @@ export const MailSuggestedEventCard = memo(function MailSuggestedEventCard({
   suggestedEvent,
   scheduledEvent,
   allEvents,
+  isPulsed = false,
   onAddToCalendar,
   onJumpToCalendar,
 }: MailSuggestedEventCardProps) {
@@ -37,7 +39,19 @@ export const MailSuggestedEventCard = memo(function MailSuggestedEventCard({
   const conflicts = useMemo(
     () =>
       display.startTime && allEvents && allEvents.length > 0
-        ? findEventConflicts(display, allEvents, scheduledEvent?.id)
+        ? findEventConflicts(
+            {
+              date: display.date,
+              endDate:
+                "endDate" in display && typeof display.endDate === "string"
+                  ? display.endDate
+                  : undefined,
+              startTime: display.startTime,
+              endTime: display.endTime,
+            },
+            allEvents,
+            scheduledEvent?.id,
+          )
         : [],
     [display, allEvents, scheduledEvent?.id],
   );
@@ -49,7 +63,15 @@ export const MailSuggestedEventCard = memo(function MailSuggestedEventCard({
       : `Overlaps ${conflicts[0].title}${conflicts.length > 1 ? ` +${conflicts.length - 1}` : ""}`;
 
   return (
-    <div data-suggestion-date={display.date} className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface-alt)] px-3.5 py-2">
+    <div
+      data-suggestion-date={display.date}
+      data-pulse={isPulsed ? "true" : undefined}
+      className={`flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2 transition-colors duration-300 ease-[var(--ease-out)] motion-reduce:transition-none ${
+        isPulsed
+          ? "border-[var(--line-strong)] bg-[var(--surface-hover)] outline outline-1 outline-[var(--line-strong)]"
+          : "border-[var(--line)] bg-[var(--surface-alt)]"
+      }`}
+    >
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
         <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fg)]" strokeWidth={1.8} />
         <div className="min-w-0">
@@ -57,7 +79,7 @@ export const MailSuggestedEventCard = memo(function MailSuggestedEventCard({
             <p className="truncate text-[13.5px] font-medium text-[var(--fg)]">
               {display.title}
             </p>
-            {hasTimeSlot && (
+            {hasTimeSlot && (!scheduledEvent || conflicts.length > 0) && (
               <span
                 title={
                   conflicts.length > 0

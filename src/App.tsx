@@ -182,22 +182,26 @@ export function App() {
         onClick: () => {
           for (const timer of scheduledIds) window.clearTimeout(timer);
           for (const id of removedPdfIds) blobTimersRef.current.delete(id);
-          workspaceActions.restoreWorkspaceSnapshot(snapshot);
+          if (workspaceActions.restoreWorkspaceSnapshot(snapshot)) showToast("Workspace restored", { tone: "neutral" });
         },
       },
     });
   }, [resetSelection, schedulePdfBlobPrune, showToast]);
 
-  const handleResetDemoData = useCallback(() => {
+  const handleResetDemoData = useCallback((): boolean => {
     const snapshot = captureWorkspaceSnapshot(getState());
     const pdfIds = snapshot.resources.filter((r) => r.hasLocalPdfBlob).map((r) => r.id);
-    if (workspaceActions.resetDemoData()) showUndoRestore("Demo workspace restored", snapshot, pdfIds);
+    if (!workspaceActions.resetDemoData()) return false;
+    showUndoRestore("Demo workspace restored", snapshot, pdfIds);
+    return true;
   }, [showUndoRestore]);
 
-  const handleStartBlankWorkspace = useCallback(() => {
+  const handleStartBlankWorkspace = useCallback((): boolean => {
     const snapshot = captureWorkspaceSnapshot(getState());
     const pdfIds = snapshot.resources.filter((r) => r.hasLocalPdfBlob).map((r) => r.id);
-    if (workspaceActions.startBlankWorkspace()) showUndoRestore("Started blank workspace", snapshot, pdfIds);
+    if (!workspaceActions.startBlankWorkspace()) return false;
+    showUndoRestore("Started blank workspace", snapshot, pdfIds);
+    return true;
   }, [showUndoRestore]);
 
   const handleImportWorkspace = useCallback((file: File) => {
@@ -206,6 +210,10 @@ export function App() {
       if (!parsed) {
         const pack = parseFolderPack(raw);
         if (!pack) { showToast("Invalid backup or folder-pack JSON file", { tone: "danger" }); return; }
+        if (pack.resources.length === 0 && pack.events.length === 0) {
+          showToast("Folder pack contains no resources or events.", { tone: "neutral" });
+          return;
+        }
         const snapshot = captureWorkspaceSnapshot(getState());
         if (!workspaceActions.importFolderPack(pack)) return;
         showUndoRestore(
@@ -228,7 +236,7 @@ export function App() {
     handleJumpToCalendar(created.date, created.id);
     showToast(`Created "${created.title}"`, {
       tone: "accent",
-      action: { label: "Undo", onClick: () => { workspaceActions.deleteEvent(created.id); } },
+      action: { label: "Undo", onClick: () => { if (workspaceActions.deleteEvent(created.id)) showToast("Removed created event", { tone: "neutral" }); } },
     });
   }, [handleJumpToCalendar, showToast]);
 

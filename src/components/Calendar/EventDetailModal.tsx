@@ -27,10 +27,11 @@ export interface EventDetailModalProps {
   messages?: MailMessage[];
   onToggleDone: (id: string) => void;
   onEdit: (ev: CalendarEvent) => void;
-  onDelete: (ev: CalendarEvent) => void;
+  onDelete: (ev: CalendarEvent) => boolean | void;
   onOpenResource: (resourceId: string, edit?: boolean) => void;
   onOpenMail?: (mailId: string) => void;
   onOpenComposeDraft?: (draft: EventDetailComposeDraft) => void;
+  onNotify?: (msg: string, tone?: "neutral" | "accent" | "danger") => void;
   onClose: () => void;
 }
 
@@ -39,7 +40,7 @@ const ARROW_CLS =
 const RING_CLS = "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]";
 
 export function EventDetailModal({
-  event, resources, messages, onToggleDone, onEdit, onDelete, onOpenResource, onOpenMail, onOpenComposeDraft, onClose,
+  event, resources, messages, onToggleDone, onEdit, onDelete, onOpenResource, onOpenMail, onOpenComposeDraft, onNotify, onClose,
 }: EventDetailModalProps) {
   const reduced = useReducedMotion();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -55,10 +56,7 @@ export function EventDetailModal({
   useEffect(() => {
     setConfirmDelete(false);
     setExportedIcs(false);
-    if (exportTimerRef.current !== null) {
-      window.clearTimeout(exportTimerRef.current);
-      exportTimerRef.current = null;
-    }
+    if (exportTimerRef.current !== null) { window.clearTimeout(exportTimerRef.current); exportTimerRef.current = null; }
   }, [event?.id, event === null]);
 
   useEffect(() => () => { if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current); }, []);
@@ -96,7 +94,7 @@ export function EventDetailModal({
       linkedEventIds: [shown.id],
     });
     if (!item) return;
-    workspaceActions.linkResourceToEvent(item.id, shown.id);
+    if (!workspaceActions.linkResourceToEvent(item.id, shown.id)) onNotify?.("Note created, but linking to event failed.", "danger");
     onClose();
     onOpenResource(item.id, true);
   };
@@ -154,7 +152,7 @@ export function EventDetailModal({
               transition={swapTransition} className="[grid-area:1/1] flex items-center gap-1.5"
             >
               <button
-                type="button" onClick={() => { setConfirmDelete(false); onDelete(shown); onClose(); }}
+                type="button" onClick={() => { setConfirmDelete(false); if (onDelete(shown) !== false) onClose(); }}
                 className={`js-press inline-flex min-h-[34px] items-center rounded-full bg-[var(--danger-btn)] px-3 text-[13px] font-medium text-[var(--danger-fg)] transition-colors hover:bg-[var(--danger-btn-hover)] ${RING_CLS}`}
               >
                 Confirm delete

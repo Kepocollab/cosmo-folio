@@ -25,7 +25,7 @@ function rangesOverlap(a: [number, number], b: [number, number]): boolean {
   return a[0] < b[1] && b[0] < a[1];
 }
 
-function getSpilloverRange(event: CalendarEvent): [number, number] | null {
+function getSpilloverRange(event: { date: string; endDate?: string; startTime?: string; endTime?: string }): [number, number] | null {
   if (!event.endDate || event.endDate <= event.date) return null;
   const start = parseTimeMinutes(event.startTime);
   const rawEnd = parseTimeMinutes(event.endTime);
@@ -33,26 +33,30 @@ function getSpilloverRange(event: CalendarEvent): [number, number] | null {
   return [0, rawEnd];
 }
 
-/** Find timed events on the same date (including previous-day overnight spillover) that overlap `candidate`. */
+/** Find timed events overlapping `candidate`, including overnight spillover in both directions. */
 export function findEventConflicts(
-  candidate: { date: string; startTime?: string; endTime?: string },
+  candidate: { date: string; endDate?: string; startTime?: string; endTime?: string },
   events: ReadonlyArray<CalendarEvent>,
   ignoreEventId?: string,
 ): CalendarEvent[] {
   const candidateRange = getTimeRange(candidate.startTime, candidate.endTime);
   if (!candidateRange) return [];
+  const candidateSpill = getSpilloverRange(candidate);
   const prevDay = shiftIsoDate(candidate.date, -1);
+  const nextDay = candidateSpill ? shiftIsoDate(candidate.date, 1) : null;
   const conflicts: CalendarEvent[] = [];
   for (const event of events) {
     if (ignoreEventId && event.id === ignoreEventId) continue;
-    const eventRange =
-      event.date === candidate.date
-        ? getTimeRange(event.startTime, event.endTime)
-        : prevDay && event.date === prevDay
-          ? getSpilloverRange(event)
-          : null;
-    if (!eventRange) continue;
-    if (rangesOverlap(candidateRange, eventRange)) conflicts.push(event);
+    if (event.date === candidate.date) {
+      const eventRange = getTimeRange(event.startTime, event.endTime);
+      if (eventRange && rangesOverlap(candidateRange, eventRange)) conflicts.push(event);
+    } else if (prevDay && event.date === prevDay) {
+      const prevSpill = getSpilloverRange(event);
+      if (prevSpill && rangesOverlap(candidateRange, prevSpill)) conflicts.push(event);
+    } else if (candidateSpill && nextDay && event.date === nextDay) {
+      const nextRange = getTimeRange(event.startTime, event.endTime);
+      if (nextRange && rangesOverlap(candidateSpill, nextRange)) conflicts.push(event);
+    }
   }
   return conflicts;
 }

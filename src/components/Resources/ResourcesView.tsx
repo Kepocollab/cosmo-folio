@@ -1,9 +1,8 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { Upload } from "lucide-react";
 import { EASE_OUT, REDUCED_FADE } from "../../lib/motion";
 import { deletePdfBlob, savePdfBlob } from "../../lib/pdfBlobStore";
-import { downloadBlobFile, serializeFolderPack, slugifyFilename } from "../../lib/workspaceBackup";
 import { captureWorkspaceSnapshot } from "../../store/undoHistory";
 import { getEventResourceIds } from "../../store/workspaceLinks";
 import { getState, workspaceActions } from "../../store/workspaceStore";
@@ -16,9 +15,10 @@ import { ResourcesFilterBar } from "./ResourcesFilterBar";
 import { ResourcesListView } from "./ResourcesListView";
 import { ResourcesSections } from "./ResourcesSections";
 import {
-  collectFolders, computeLinkIndices, computeSectionCounts, filterAndSortResources, importFileAsResource,
+  collectFolders, computeLinkIndices, computeSectionCounts, filterAndSortResources,
   RESOURCE_IMPORT_ACCEPT, RESOURCE_SECTION_INDEX, RESOURCE_SECTIONS, type ResourceDraft,
 } from "./resourceHelpers";
+import { useResourceImports } from "./useResourceImports";
 import { useResourcesKeyboardShortcuts } from "./useResourcesKeyboardShortcuts";
 
 type NotifyFn = (msg: string, tone?: "neutral" | "accent" | "danger", action?: ToastAction) => void;
@@ -75,6 +75,7 @@ export const ResourcesView = memo(function ResourcesView({
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const filePickerRef = useRef<HTMLInputElement | null>(null);
+  const packPickerRef = useRef<HTMLInputElement | null>(null);
   const blobTimersRef = useRef<Map<string, number>>(new Map());
   const isNewOpen = newModalOpen || localNewOpen;
   useEffect(() => () => { for (const t of blobTimersRef.current.values()) window.clearTimeout(t); blobTimersRef.current.clear(); }, []);
@@ -132,14 +133,17 @@ export const ResourcesView = memo(function ResourcesView({
   const handleOpenNew = useCallback(() => setLocalNewOpen(true), []);
   const handleToggleFavorite = useCallback((id: string) => workspaceActions.toggleResourceFavorite(id), []);
   const handleUpdateResource = useCallback((id: string, patch: ResourceUpdatePatch): boolean => Boolean(workspaceActions.updateResource(id, patch)), []);
-  const handleLinkEvent = useCallback((resId: string, evId: string) => { workspaceActions.linkResourceToEvent(resId, evId); }, []);
-  const handleUnlinkEvent = useCallback((resId: string, evId: string) => { workspaceActions.unlinkResourceFromEvent(resId, evId); }, []);
+  const handleLinkEvent = useCallback((resId: string, evId: string) => workspaceActions.linkResourceToEvent(resId, evId), []);
+  const handleUnlinkEvent = useCallback((resId: string, evId: string) => workspaceActions.unlinkResourceFromEvent(resId, evId), []);
   const handleRestoreSample = useCallback(() => {
     const snapshot = captureWorkspaceSnapshot(getState());
     const pdfIds = snapshot.resources.filter((r) => r.hasLocalPdfBlob).map((r) => r.id);
     if (!workspaceActions.resetDemoData()) return;
     const timers = pdfIds.length ? scheduleBlobPrune(pdfIds) : [];
-    onNotify("Sample workspace restored", "accent", { label: "Undo", onClick: () => { cancelBlobPrune(pdfIds, timers); workspaceActions.restoreWorkspaceSnapshot(snapshot); } });
+    onNotify("Sample workspace restored", "accent", {
+      label: "Undo",
+      onClick: () => { if (workspaceActions.restoreWorkspaceSnapshot(snapshot)) cancelBlobPrune(pdfIds, timers); },
+    });
   }, [cancelBlobPrune, onNotify, scheduleBlobPrune]);
   const handleResetFilters = useCallback(() => { setSectionDir(0); setSection("all"); setFolderFilter("all"); setFavoritesOnly(false); setSearchQuery(""); }, []);
 
@@ -167,47 +171,16 @@ export const ResourcesView = memo(function ResourcesView({
     const timers = pdfIds.length ? scheduleBlobPrune(pdfIds) : [];
     onNotify(`Deleted "${removed.title}"`, "neutral", {
       label: "Undo",
-      onClick: () => { cancelBlobPrune(pdfIds, timers); workspaceActions.restoreResource(removed, idx >= 0 ? idx : 0, extraEventIds); },
+      onClick: () => {
+        const restored: boolean | void = workspaceActions.restoreResource(removed, idx >= 0 ? idx : 0, extraEventIds);
+        if (restored !== false) cancelBlobPrune(pdfIds, timers);
+      },
     });
   }, [resources, events, activeResourceId, cancelBlobPrune, onSelectResource, onNotify, scheduleBlobPrune]);
 
-  const handleExportFolder = useCallback(() => {
-    if (effectiveFolder === "all") return;
-    const folderRes = resources.filter((r) => r.folder === effectiveFolder);
-    const resIds = new Set(folderRes.map((r) => r.id));
-    const evIds = new Set(folderRes.flatMap((r) => r.linkedEventIds ?? []));
-    const folderEvs = events.filter((ev) => evIds.has(ev.id) || getEventResourceIds(ev).some((id) => resIds.has(id)));
-    downloadBlobFile(`${slugifyFilename(effectiveFolder, "folder")}-pack.json`, serializeFolderPack(effectiveFolder, folderRes, folderEvs), "application/json;charset=utf-8");
-    onNotify(`Exported "${effectiveFolder}" (${folderRes.length} ${folderRes.length === 1 ? "item" : "items"})`, "accent");
-  }, [effectiveFolder, resources, events, onNotify]);
-
-  const importFilesBatch = useCallback(async (files: File[]) => {
-    const created: ResourceItem[] = [];
-    const skipped: Array<{ name: string; error: string }> = [];
-    for (const file of files) {
-      try {
-        const res = await importFileAsResource(file, dropTargetFolder);
-        if (!res.ok) { skipped.push({ name: file.name, error: res.error }); continue; }
-        const saved = workspaceActions.addResource(res.draft);
-        if (!saved) { skipped.push({ name: file.name, error: "Could not save (browser storage full)." }); continue; }
-        created.push(saved);
-        if (res.pdfBlob) void savePdfBlob(saved.id, res.pdfBlob).then((ok) => { if (!ok) workspaceActions.updateResource(saved.id, { hasLocalPdfBlob: false }); });
-      } catch { skipped.push({ name: file.name, error: `Could not read "${file.name}".` }); }
-    }
-    const names = skipped.slice(0, 3).map((s) => s.name).join(", ") + (skipped.length > 3 ? ` +${skipped.length - 3}` : "");
-    if (created.length && skipped.length) onNotify(`Imported ${created.length} into ${dropTargetFolder} · Skipped ${skipped.length}: ${names}`, "neutral");
-    else if (created.length === 1) onNotify(`Imported "${created[0].title}" into ${dropTargetFolder}`, "accent");
-    else if (created.length > 1) onNotify(`Imported ${created.length} files into ${dropTargetFolder}`, "accent");
-    else if (skipped.length === 1) onNotify(skipped[0].error, "danger");
-    else if (skipped.length > 1) onNotify(`Skipped ${skipped.length} files: ${names}`, "danger");
-    else onNotify("Drop Markdown, text, CSV, TSV, SVG, image, or PDF files to import", "neutral");
-  }, [dropTargetFolder, onNotify]);
-
-  const handleEmptyImport = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    e.target.value = "";
-    if (files.length > 0) void importFilesBatch(files);
-  }, [importFilesBatch]);
+  const { handleExportFolder, importFilesBatch, handleEmptyImport, handleImportPackFile } = useResourceImports({
+    resources, events, effectiveFolder, dropTargetFolder, onNotify,
+  });
 
   useResourcesKeyboardShortcuts({
     enabled: isActive && !activeResourceId && !isNewOpen,
@@ -246,6 +219,7 @@ export const ResourcesView = memo(function ResourcesView({
   return (
     <div className="js-scroll-page h-full px-4 pt-5 pb-20 sm:px-6 md:px-8" onDragEnter={handleDragEnter} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}>
       <input ref={filePickerRef} type="file" multiple accept={RESOURCE_IMPORT_ACCEPT} className="hidden" onChange={handleEmptyImport} />
+      <input ref={packPickerRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => { void handleImportPackFile(e); }} />
       <AnimatePresence>
         {isDraggingOver && (
           <motion.div key="resources-drop-banner" variants={reduced ? REDUCED_FADE : DROP_VARIANTS} initial="initial" animate="animate" exit="exit" className="js-glass-popover pointer-events-none fixed inset-x-4 top-16 z-40 mx-auto flex max-w-md items-center justify-center gap-2.5 rounded-[14px] border-2 border-dashed border-[var(--line-strong)] px-5 py-4 text-center text-[14px] font-medium text-[var(--fg)]">
@@ -262,7 +236,7 @@ export const ResourcesView = memo(function ResourcesView({
           searchQuery={searchQuery} onSearchChange={setSearchQuery} searchInputRef={searchInputRef}
           favoritesOnly={favoritesOnly} onToggleFavoritesOnly={() => { setSectionDir(0); setFavoritesOnly((p) => !p); }}
           folders={folders} folderFilter={effectiveFolder} onFolderChange={(next) => { setSectionDir(0); setFolderFilter(next); }}
-          onExportFolder={handleExportFolder} sortMode={sortMode} onSortChange={(next) => { setSectionDir(0); setSortMode(next); }}
+          onExportFolder={handleExportFolder} onImportPack={() => packPickerRef.current?.click()} sortMode={sortMode} onSortChange={(next) => { setSectionDir(0); setSortMode(next); }}
         />
         <AnimatedTabPanel panelKey={`${viewMode}:${section}:${effectiveFolder}:${favoritesOnly ? "fav" : "all"}:${sortMode}`} direction={sectionDir} minHeight={240}>
           {viewMode === "list" ? (

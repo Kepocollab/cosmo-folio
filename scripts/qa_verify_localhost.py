@@ -469,8 +469,8 @@ def percentile(values: list[float], pct: float) -> float:
     return round(ordered[idx], 2)
 
 
-def check_blue_focus(page: Page, *, check_modal: bool = False) -> list[dict[str, Any]]:
-    """Verify inputs, tab buttons, and modal controls never emit banned bright-blue focus rings."""
+def check_blue_focus(page: Page, *, tab_id: str = "resources", check_modal: bool = False) -> list[dict[str, Any]]:
+    """Verify inputs, tab buttons, and key/modal controls never emit banned bright-blue focus rings."""
     issues: list[dict[str, Any]] = []
 
     def inspect_active(kind_prefix: str, *, is_input: bool) -> None:
@@ -511,17 +511,36 @@ def check_blue_focus(page: Page, *, check_modal: bool = False) -> list[dict[str,
         inspect_active(label, is_input=is_input)
         page.evaluate("() => document.activeElement && document.activeElement.blur && document.activeElement.blur()")
 
-    # 1) Search input
-    search = page.get_by_label("Search resources")
-    if search.count() > 0 and search.is_visible():
-        search.click()
-        focus_and_check(search, "search_input", is_input=True)
+    # 1) Active-tab search/key controls
+    if tab_id == "resources":
+        search = page.get_by_label("Search resources")
+        if search.count() > 0 and search.is_visible():
+            search.click()
+            focus_and_check(search, "search_input", is_input=True)
+    elif tab_id == "calendar":
+        focus_and_check(page.locator('button[aria-label="Previous month"]'), "cal_prev_month", is_input=False)
+        focus_and_check(page.locator('button[aria-label="Next month"]'), "cal_next_month", is_input=False)
+        focus_and_check(page.get_by_role("button", name="Display", exact=True), "cal_display_btn", is_input=False)
+    elif tab_id == "mail":
+        mail_search = page.get_by_label("Search mail")
+        if mail_search.count() > 0 and mail_search.is_visible():
+            mail_search.click()
+            focus_and_check(mail_search, "mail_search_input", is_input=True)
+        focus_and_check(page.locator('button[aria-label="Mail account"]'), "mail_account_select", is_input=False)
+        focus_and_check(page.locator('button[aria-label="Import email"]'), "mail_import_btn", is_input=False)
 
     # 2) Workspace tab buttons + top-bar primary/icon controls
     tabs = page.locator('nav[aria-label="Workspace views"] button[role="tab"]')
     for idx in range(min(tabs.count(), 3)):
         focus_and_check(tabs.nth(idx), f"workspace_tab_{idx}", is_input=False)
     focus_and_check(page.locator('header button[aria-label="Search (⌘K)"]'), "header_search_btn", is_input=False)
+    primary_labels = {"resources": "New resource", "calendar": "New event", "mail": "Compose mail"}
+    if tab_id in primary_labels:
+        focus_and_check(
+            page.locator(f'header button[aria-label="{primary_labels[tab_id]}"]'),
+            f"header_primary_{tab_id}",
+            is_input=False,
+        )
 
     # 3) Optional modal controls (Command Palette + EventEditorModal #folio-ev-title)
     if check_modal:
@@ -587,11 +606,24 @@ def run_matrix(browser: Browser, base_url: str, err_log: NetworkAndErrorLog) -> 
                         **audit,
                     }
 
-                    if tab_id == "resources":
-                        bf = check_blue_focus(page, check_modal=(width == 1440 and height == 900))
+                    should_check_focus = (
+                        (width == 1440 and height == 900)
+                        or (width == 420 and height == 844)
+                        or tab_id == "resources"
+                    )
+                    if should_check_focus:
+                        bf = check_blue_focus(
+                            page,
+                            tab_id=tab_id,
+                            check_modal=(tab_id == "resources" and width == 1440 and height == 900),
+                        )
                         for item in bf:
-                            blue_focus_issues.append({"viewport": f"{width}x{height}", "theme": theme, **item})
+                            blue_focus_issues.append(
+                                {"viewport": f"{width}x{height}", "theme": theme, "tab": tab_id, **item}
+                            )
                         audit_entry["blueFocusIssues"] = bf
+
+                    if tab_id == "resources":
                         shot = f"res-{theme}-{width}x{height}.png"
                         page.screenshot(path=str(OUT / shot), full_page=False)
                         screenshots.append(shot)
@@ -1534,6 +1566,389 @@ def run_overflow_menu_e2e(browser: Browser, base_url: str, err_log: NetworkAndEr
     return {"steps": steps, "errors": errors, "passed": len(errors) == 0 and all(steps.values())}
 
 
+def run_wave12f_e2e(browser: Browser, base_url: str, err_log: NetworkAndErrorLog) -> dict[str, Any]:
+    """Isolated Wave 12F E2E checks: wiki-link backlinks, folder-pack merge, IndexedDB PDF, .ics, and quota guard."""
+    steps: dict[str, bool] = {}
+    notes: list[str] = []
+    errors: list[str] = []
+
+    minimal_pdf_bytes = (
+        b"%PDF-1.4\n"
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>\nendobj\n"
+        b"4 0 obj\n<< /Length 49 >>\nstream\nBT (QA Local IndexedDB PDF Handout) Tj ET\nendstream\nendobj\n"
+        b"trailer\n<< /Root 1 0 R >>\n%%EOF\n"
+    )
+
+    # 1) [[Wiki Link]] -> target -> Links menu "Referenced by" backlink -> source
+    try:
+        with open_context(browser, 1440, 900, theme="light") as (_ctx, page):
+            err_log.attach(page, "wave12f-wikilinks")
+            page.goto(f"{base_url}/", wait_until="networkidle")
+            settle(page, 360)
+
+            page.get_by_role("button", name="Open Graph Traversal Study Guide").click()
+            src_reader = page.get_by_role("dialog", name="Graph Traversal Study Guide")
+            src_reader.wait_for(state="visible")
+            wiki_btn = src_reader.locator('button[title=\'Open "Priority Queues & Binary Heaps"\']').first
+            wiki_btn.wait_for(state="visible")
+            wiki_btn.click()
+
+            tgt_reader = page.get_by_role("dialog", name="Priority Queues & Binary Heaps")
+            tgt_reader.wait_for(state="visible")
+            steps["wiki_link_opens_target"] = True
+
+            tgt_reader.locator('button[aria-label="Links and sharing"]').click()
+            links_dlg = page.get_by_role("dialog", name="Resource links and sharing")
+            links_dlg.wait_for(state="visible")
+            settle(page, 180)
+            has_ref_heading = links_dlg.locator("text=Referenced by").count() > 0
+            backlink_btn = links_dlg.locator('button:has-text("Graph Traversal Study Guide")').first
+            has_backlink = has_ref_heading and backlink_btn.count() > 0 and backlink_btn.is_visible()
+            steps["backlink_referenced_by_lists_source"] = has_backlink
+            if not has_backlink:
+                errors.append("Expected 'Referenced by' section listing 'Graph Traversal Study Guide' in Links menu.")
+                steps["backlink_navigates_back"] = False
+            else:
+                backlink_btn.click()
+                links_dlg.wait_for(state="hidden")
+                src_reader.wait_for(state="visible")
+                steps["backlink_navigates_back"] = True
+                src_reader.locator('button[aria-label="Back to resources"]').click()
+                src_reader.wait_for(state="hidden")
+    except Exception as exc:  # noqa: BLE001
+        steps.setdefault("wiki_link_opens_target", False)
+        steps.setdefault("backlink_referenced_by_lists_source", False)
+        steps.setdefault("backlink_navigates_back", False)
+        errors.append(f"Wave 12F wiki-link/backlink exception: {exc}")
+
+    # 2) Folder-pack import preserves existing event's local linkedResourceIds
+    try:
+        with open_context(browser, 1440, 900, theme="light") as (_ctx, page):
+            err_log.attach(page, "wave12f-folder-pack")
+            page.goto(f"{base_url}/", wait_until="networkidle")
+            settle(page, 360)
+
+            # Flush seeded state to localStorage cleanly via reader favorite toggle (no hover or toast).
+            page.get_by_role("button", name="Open Graph Traversal Study Guide").first.click()
+            flush_reader = page.get_by_role("dialog", name="Graph Traversal Study Guide")
+            flush_reader.wait_for(state="visible")
+            flush_reader.locator('button[aria-label="Remove from favorites"]').click()
+            settle(page, 100)
+            flush_reader.locator('button[aria-label="Add to favorites"]').click()
+            settle(page, 100)
+            flush_reader.locator('button[aria-label="Back to resources"]').click()
+            flush_reader.wait_for(state="hidden")
+            settle(page, 180)
+
+            base_ev = page.evaluate(
+                f"""() => {{
+                  const raw = window.localStorage.getItem({json.dumps(WORKSPACE_STORAGE_KEY)});
+                  if (!raw) return null;
+                  const state = JSON.parse(raw);
+                  return (state.events || []).find((e) => e.id === "evt-study-graphs") || null;
+                }}"""
+            )
+            if not base_ev:
+                raise RuntimeError("Seed event 'evt-study-graphs' missing from localStorage.")
+
+            pack_ev = {
+                k: v for k, v in base_ev.items() if k not in ("linkedResourceId", "linkedResourceIds")
+            }
+            pack_ev["title"] = "Graph Algorithms Study Block (Pack)"
+            pack_ev["linkedResourceIds"] = []
+
+            pack_payload = {
+                "app": "Folio",
+                "kind": "folder-pack",
+                "version": 1,
+                "folder": "QA Folder Pack",
+                "exportedAt": "2026-12-20T00:00:00.000Z",
+                "resources": [
+                    {
+                        "id": "res-qa-pack-note",
+                        "title": "QA Pack Study Sheet",
+                        "kind": "note",
+                        "folder": "QA Folder Pack",
+                        "tags": ["pack"],
+                        "isFavorite": False,
+                        "excerpt": "Pack note",
+                        "content": "# Pack note",
+                        "createdAt": "2026-12-20T00:00:00.000Z",
+                        "updatedAt": "2026-12-20T00:00:00.000Z",
+                    }
+                ],
+                "events": [pack_ev],
+            }
+            pack_bytes = json.dumps(pack_payload).encode("utf-8")
+
+            page.locator('header button[aria-label="Settings"]').click()
+            settings_dlg = page.get_by_role("dialog", name="Settings")
+            settings_dlg.wait_for(state="visible")
+            settle(page, 180)
+            import_pack_btn = settings_dlg.locator("button", has_text="Import backup").first
+            with page.expect_file_chooser() as fc_info:
+                import_pack_btn.click()
+            fc_info.value.set_files(
+                {"name": "qa-folder-pack.json", "mimeType": "application/json", "buffer": pack_bytes}
+            )
+            try:
+                page.wait_for_function(
+                    f"""() => {{
+                      const raw = window.localStorage.getItem({json.dumps(WORKSPACE_STORAGE_KEY)});
+                      if (!raw) return false;
+                      const state = JSON.parse(raw);
+                      return (state.resources || []).some((r) => r.id === "res-qa-pack-note");
+                    }}""",
+                    timeout=3000,
+                )
+            except Exception:  # noqa: BLE001
+                pass
+            settle(page, 220)
+
+            after_pack = page.evaluate(
+                f"""() => {{
+                  const raw = window.localStorage.getItem({json.dumps(WORKSPACE_STORAGE_KEY)});
+                  if (!raw) return null;
+                  const state = JSON.parse(raw);
+                  const ev = (state.events || []).find((e) => e.id === "evt-study-graphs") || null;
+                  const res = (state.resources || []).find((r) => r.id === "res-cs201-graphs") || null;
+                  const packRes = (state.resources || []).find((r) => r.id === "res-qa-pack-note") || null;
+                  return {{
+                    evTitle: ev ? ev.title : null,
+                    evLinks: ev ? (ev.linkedResourceIds || []) : [],
+                    evPrimary: ev ? (ev.linkedResourceId || null) : null,
+                    resEvents: res ? (res.linkedEventIds || []) : [],
+                    hasPackRes: Boolean(packRes),
+                  }};
+                }}"""
+            )
+            links_preserved = bool(
+                after_pack
+                and after_pack["hasPackRes"]
+                and after_pack["evTitle"] == "Graph Algorithms Study Block (Pack)"
+                and "res-cs201-graphs" in after_pack["evLinks"]
+                and "evt-study-graphs" in after_pack["resEvents"]
+            )
+            steps["folder_pack_import_preserves_event_links"] = links_preserved
+            notes.append(f"folder_pack_after={after_pack}")
+            if not links_preserved:
+                errors.append(f"Folder-pack import did not preserve local linkedResourceIds: {after_pack}")
+    except Exception as exc:  # noqa: BLE001
+        steps["folder_pack_import_preserves_event_links"] = False
+        errors.append(f"Wave 12F folder-pack exception: {exc}")
+
+    # 3) IndexedDB PDF upload + reload persistence
+    try:
+        with open_context(browser, 1440, 900, theme="light") as (_ctx, page):
+            err_log.attach(page, "wave12f-idb-pdf")
+            page.goto(f"{base_url}/", wait_until="networkidle")
+            settle(page, 360)
+
+            page.locator('header button[aria-label="New resource"]').click()
+            modal = page.get_by_role("dialog", name="New resource")
+            modal.wait_for(state="visible")
+            modal.locator('input[type="file"]').set_input_files(
+                {"name": "QA Local Handout.pdf", "mimeType": "application/pdf", "buffer": minimal_pdf_bytes}
+            )
+            modal.locator("text=QA Local Handout.pdf").wait_for(state="visible")
+            settle(page, 220)
+            create_btn = modal.get_by_role("button", name="Create", exact=True)
+            create_btn.click()
+            modal.wait_for(state="hidden")
+
+            pdf_reader = page.get_by_role("dialog", name="QA Local Handout")
+            pdf_reader.wait_for(state="visible")
+            open_pdf_link = pdf_reader.locator('a:has-text("Open PDF")').first
+            open_pdf_link.wait_for(state="visible")
+            href_before = open_pdf_link.get_attribute("href") or ""
+            banner_before = pdf_reader.locator("text=Local PDF · 1 page").count() > 0
+            has_flag = bool(
+                page.evaluate(
+                    f"""() => {{
+                      const raw = window.localStorage.getItem({json.dumps(WORKSPACE_STORAGE_KEY)});
+                      if (!raw) return false;
+                      const state = JSON.parse(raw);
+                      return (state.resources || []).some((r) => r.title === "QA Local Handout" && r.hasLocalPdfBlob === true);
+                    }}"""
+                )
+            )
+            uploaded_ok = has_flag and banner_before and href_before.startswith("blob:")
+            steps["idb_pdf_upload_renders_blob"] = uploaded_ok
+            if not uploaded_ok:
+                errors.append(
+                    f"IndexedDB PDF upload check failed: has_flag={has_flag}, banner={banner_before}, href={href_before!r}"
+                )
+
+            settle(page, 360)
+            page.reload(wait_until="networkidle")
+            settle(page, 460)
+
+            page.get_by_role("button", name="Open QA Local Handout").first.click()
+            pdf_reader_after = page.get_by_role("dialog", name="QA Local Handout")
+            pdf_reader_after.wait_for(state="visible")
+            open_pdf_after = pdf_reader_after.locator('a:has-text("Open PDF")').first
+            open_pdf_after.wait_for(state="visible")
+            href_after = open_pdf_after.get_attribute("href") or ""
+            banner_after = pdf_reader_after.locator("text=Local PDF · 1 page").count() > 0
+            persisted_ok = banner_after and href_after.startswith("blob:")
+            steps["idb_pdf_persists_after_reload"] = persisted_ok
+            if not persisted_ok:
+                errors.append(f"IndexedDB PDF did not persist after reload: banner={banner_after}, href={href_after!r}")
+            pdf_reader_after.locator('button[aria-label="Back to resources"]').click()
+            pdf_reader_after.wait_for(state="hidden")
+    except Exception as exc:  # noqa: BLE001
+        steps.setdefault("idb_pdf_upload_renders_blob", False)
+        steps.setdefault("idb_pdf_persists_after_reload", False)
+        errors.append(f"Wave 12F IndexedDB PDF exception: {exc}")
+
+    # 4) .ics import (adds VEVENT + handles STATUS:CANCELLED)
+    try:
+        with open_context(browser, 1440, 900, theme="light") as (_ctx, page):
+            err_log.attach(page, "wave12f-ics")
+            page.goto(f"{base_url}/", wait_until="networkidle")
+            settle(page, 360)
+            click_workspace_tab(page, "Calendar")
+
+            dates = page.evaluate(
+                """() => {
+                  const fmt = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+                  const now = new Date();
+                  const next = new Date(now);
+                  next.setDate(next.getDate() + 1);
+                  return { today: fmt(now), tomorrow: fmt(next) };
+                }"""
+            )
+            ics_text = "\r\n".join([
+                "BEGIN:VCALENDAR",
+                "VERSION:2.0",
+                "PRODID:-//FolioQA//Test//EN",
+                "BEGIN:VEVENT",
+                "UID:qa-ics-import-check@cosmofolio.local",
+                "SUMMARY:QA Imported Seminar",
+                f"DTSTART;VALUE=DATE:{dates['today']}",
+                f"DTEND;VALUE=DATE:{dates['tomorrow']}",
+                "CATEGORIES:COURSE",
+                "STATUS:CONFIRMED",
+                "END:VEVENT",
+                "BEGIN:VEVENT",
+                "UID:evt-mentor-coffee@cosmofolio.local",
+                "SUMMARY:Peer Tutor Pairing Coffee",
+                "STATUS:CANCELLED",
+                "END:VEVENT",
+                "END:VCALENDAR",
+                "",
+            ])
+
+            page.get_by_role("button", name="Display", exact=True).click()
+            cal_prefs = page.get_by_role("dialog", name="Calendar display preferences")
+            cal_prefs.wait_for(state="visible")
+            with page.expect_file_chooser() as fc_info:
+                cal_prefs.get_by_role("button", name="Import .ics").click()
+            fc_info.value.set_files(
+                {"name": "qa-import.ics", "mimeType": "text/calendar", "buffer": ics_text.encode("utf-8")}
+            )
+            try:
+                page.wait_for_function(
+                    f"""() => {{
+                      const raw = window.localStorage.getItem({json.dumps(WORKSPACE_STORAGE_KEY)});
+                      if (!raw) return false;
+                      const evs = JSON.parse(raw).events || [];
+                      return evs.some((e) => e.id === "qa-ics-import-check");
+                    }}""",
+                    timeout=3000,
+                )
+            except Exception:  # noqa: BLE001
+                pass
+            settle(page, 240)
+
+            ev_visible = page.locator("text=QA Imported Seminar").locator("visible=true").count() > 0
+            if not ev_visible:
+                click_calendar_view(page, "Agenda")
+                ev_visible = page.locator("text=QA Imported Seminar").locator("visible=true").count() > 0
+            ics_store = page.evaluate(
+                f"""() => {{
+                  const raw = window.localStorage.getItem({json.dumps(WORKSPACE_STORAGE_KEY)});
+                  if (!raw) return {{ added: false, cancelledRemoved: false }};
+                  const evs = JSON.parse(raw).events || [];
+                  return {{
+                    added: evs.some((e) => e.id === "qa-ics-import-check" && e.title === "QA Imported Seminar"),
+                    cancelledRemoved: !evs.some((e) => e.id === "evt-mentor-coffee"),
+                  }};
+                }}"""
+            )
+            ics_ok = ev_visible and bool(ics_store["added"]) and bool(ics_store["cancelledRemoved"])
+            steps["ics_import_adds_and_cancels"] = ics_ok
+            notes.append(f"ics_store={ics_store}")
+            if not ics_ok:
+                errors.append(f".ics import check failed: visible={ev_visible}, store={ics_store}")
+    except Exception as exc:  # noqa: BLE001
+        steps["ics_import_adds_and_cancels"] = False
+        errors.append(f"Wave 12F .ics exception: {exc}")
+
+    # 5) QuotaExceededError keeps EventEditorModal open with edits intact
+    try:
+        with open_context(browser, 1440, 900, theme="light") as (_ctx, page):
+            err_log.attach(page, "wave12f-quota")
+            page.goto(f"{base_url}/", wait_until="networkidle")
+            settle(page, 360)
+            click_workspace_tab(page, "Calendar")
+
+            page.locator('header button[aria-label="New event"]').click()
+            ev_modal = page.get_by_role("dialog", name="New event")
+            ev_modal.wait_for(state="visible")
+            title_input = ev_modal.locator("#folio-ev-title")
+            title_input.fill("QA Quota Blocked Event")
+
+            try:
+                page.evaluate(
+                    """() => {
+                      window.__qaOrigSetItem = Storage.prototype.setItem;
+                      Storage.prototype.setItem = function() {
+                        throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+                      };
+                    }"""
+                )
+                ev_modal.get_by_role("button", name="Create", exact=True).click()
+                settle(page, 320)
+                still_open = ev_modal.is_visible()
+                kept_title = title_input.input_value() == "QA Quota Blocked Event" if still_open else False
+                toast_text = " ".join(page.locator('[role="status"]').all_text_contents())
+                saw_error_toast = "storage full" in toast_text.lower() or "could not save" in toast_text.lower()
+            finally:
+                page.evaluate(
+                    """() => {
+                      if (window.__qaOrigSetItem) {
+                        Storage.prototype.setItem = window.__qaOrigSetItem;
+                        delete window.__qaOrigSetItem;
+                      }
+                    }"""
+                )
+
+            quota_ok = still_open and kept_title and saw_error_toast
+            steps["quota_exceeded_keeps_modal_open"] = quota_ok
+            notes.append(f"quota_toast={toast_text!r}")
+            if not quota_ok:
+                errors.append(
+                    f"QuotaExceededError check failed: still_open={still_open}, kept_title={kept_title}, toast={toast_text!r}"
+                )
+            elif ev_modal.is_visible():
+                ev_modal.get_by_role("button", name="Create", exact=True).click()
+                ev_modal.wait_for(state="hidden")
+                settle(page, 220)
+    except Exception as exc:  # noqa: BLE001
+        steps["quota_exceeded_keeps_modal_open"] = False
+        errors.append(f"Wave 12F quota exception: {exc}")
+
+    return {
+        "steps": steps,
+        "notes": notes,
+        "errors": errors,
+        "passed": len(errors) == 0 and len(steps) > 0 and all(steps.values()),
+    }
+
+
 def run_reduced_motion(browser: Browser, base_url: str) -> dict[str, Any]:
     rm_log = NetworkAndErrorLog()
     overflows: dict[str, int] = {}
@@ -1606,6 +2021,7 @@ def main() -> int:
             motion_data = run_month_cls_and_motion(browser, server.base_url, err_log)
             e2e_data = run_e2e_persistence(browser, server.base_url, err_log)
             overflow_e2e_data = run_overflow_menu_e2e(browser, server.base_url, err_log)
+            wave12f_e2e_data = run_wave12f_e2e(browser, server.base_url, err_log)
             reduced_data = run_reduced_motion(browser, server.base_url)
 
     matrix = matrix_data["matrix"]
@@ -1644,6 +2060,7 @@ def main() -> int:
         "exit_animations_smooth": all(item["passed"] for item in motion_data["exit_animations"]),
         "e2e_persistence": bool(e2e_data["passed"]),
         "overflow_menu_e2e": bool(overflow_e2e_data["passed"]),
+        "wave12f_e2e": bool(wave12f_e2e_data["passed"]),
         "reduced_motion_pass": bool(reduced_data["passed"]),
     }
     all_passed = all(gates.values())
@@ -1677,6 +2094,7 @@ def main() -> int:
         **motion_data,
         "e2e": e2e_data,
         "overflow_menu_e2e": overflow_e2e_data,
+        "wave12f_e2e": wave12f_e2e_data,
         "reduced_motion": reduced_data,
     }
 
@@ -1718,6 +2136,8 @@ def main() -> int:
         "console_warnings": len(err_log.console_warnings),
         "page_errors": len(err_log.page_errors),
         "failed_requests": len(err_log.failed_requests),
+        "overflow_menu_e2e": bool(overflow_e2e_data["passed"]),
+        "wave12f_e2e": bool(wave12f_e2e_data["passed"]),
         "report": str(report_path.relative_to(ROOT)),
     }
     print(json.dumps(summary, indent=2))

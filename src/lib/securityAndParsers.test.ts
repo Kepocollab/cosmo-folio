@@ -171,5 +171,13 @@ describe("pdfBlobStore inspectPdfBuffer & scheduleConflicts", () => {
     expect(findEventConflicts({ date: "2026-05-13", startTime: "00:30", endTime: "01:30" }, spillover, "am").map((e) => e.id)).toEqual(["ov"]);
     expect(findEventConflicts({ date: "2026-05-13", startTime: "01:00", endTime: "02:00" }, spillover, "am")).toEqual([]);
     expect(Array.from(computeConflictIdsByDate(spillover).get("2026-05-13") ?? []).sort()).toEqual(["am", "ov"]);
+
+    const nextDayList: CalendarEvent[] = [
+      { id: "n1", title: "Late", date: "2026-05-12", startTime: "23:00", endTime: "23:30", category: "personal", color: "ink", status: "confirmed" },
+      { id: "n2", title: "Day2 Overlap", date: "2026-05-13", startTime: "01:00", endTime: "02:30", category: "course", color: "blue", status: "confirmed" },
+      { id: "n3", title: "Day2 Adjacent", date: "2026-05-13", startTime: "02:00", endTime: "03:00", category: "course", color: "blue", status: "confirmed" },
+    ];
+    expect(findEventConflicts({ date: "2026-05-12", endDate: "2026-05-13", startTime: "22:00", endTime: "02:00" }, nextDayList).map((e) => e.id)).toEqual(["n1", "n2"]);
+    expect(findEventConflicts({ date: "2026-05-12", startTime: "22:00", endTime: "02:00" }, nextDayList).map((e) => e.id)).toEqual(["n1"]);
   });
 });

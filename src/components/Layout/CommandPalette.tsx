@@ -132,7 +132,7 @@ export const CommandPalette = memo(function CommandPalette({
   }, [open, results, safeActiveIndex, executeEntry, onClose]);
 
   const listMask = scrollFade.top || scrollFade.bottom
-    ? `linear-gradient(to bottom, ${scrollFade.top ? "transparent 0, black 12px" : "black 0"}, ${scrollFade.bottom ? "black calc(100% - 12px), transparent 100%" : "black 100%"})`
+    ? `linear-gradient(to bottom, ${scrollFade.top ? "transparent 0, black 10px" : "black 0"}, ${scrollFade.bottom ? "black calc(100% - 10px), transparent 100%" : "black 100%"})`
     : undefined;
 
   if (typeof document === "undefined") return null;
@@ -149,7 +149,7 @@ export const CommandPalette = memo(function CommandPalette({
             ref={dialogRef} role="dialog" aria-modal="true" aria-label="Command palette" data-modal-overlay="true"
             variants={reduced ? REDUCED_FADE : DIALOG_VARIANTS} initial="initial" animate="animate" exit="exit"
             onClick={(event) => event.stopPropagation()}
-            className="js-palette-card flex max-h-[min(592px,82vh)] w-full max-w-[560px] flex-col overflow-hidden rounded-[16px]"
+            className="js-palette-card flex max-h-[min(632px,82vh)] w-full max-w-[560px] flex-col overflow-hidden rounded-[16px]"
           >
             <div className="flex shrink-0 items-center gap-2.5 border-b border-[var(--line)] px-4 py-3">
               <Search className="h-4 w-4 shrink-0 text-[var(--muted)]" strokeWidth={1.8} />
@@ -174,7 +174,7 @@ export const CommandPalette = memo(function CommandPalette({
             <div
               ref={listRef} id={listboxId} role="listbox" aria-label="Search results" onScroll={syncScrollFade}
               style={listMask ? { maskImage: listMask, WebkitMaskImage: listMask } : undefined}
-              className="js-scroll-contain flex-1 overflow-y-auto overscroll-contain p-1.5 pb-3"
+              className="js-scroll-contain flex-1 overflow-y-auto overscroll-contain scroll-py-1.5 p-1.5 pb-3"
             >
               {results.length === 0 ? (
                 <div className="js-view-enter flex flex-col items-center justify-center gap-2.5 px-4 py-10 text-center">

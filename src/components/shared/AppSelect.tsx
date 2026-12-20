@@ -232,7 +232,9 @@ export function AppSelect<T extends string = string>({
                 <div className="mb-1 flex items-center gap-1.5 rounded-[10px] border border-[var(--line)] bg-[var(--surface-alt)] px-2.5 py-1.5 transition-[border-color] duration-150 focus-within:border-[var(--line-strong)]">
                   <Search className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
                   <input
-                    ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchPlaceholder} aria-label={ariaLabel ?? searchPlaceholder ?? "Filter options"}
+                    ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchPlaceholder}
+                    aria-label={ariaLabel ?? (ariaLabelledBy ? undefined : (searchPlaceholder ?? "Filter options"))}
+                    aria-labelledby={!ariaLabel && ariaLabelledBy ? ariaLabelledBy : undefined}
                     role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={listboxId} aria-activedescendant={highlighted >= 0 ? `${listboxId}-opt-${highlighted}` : undefined}
                     className="w-full bg-transparent text-[12.5px] text-[var(--fg)] placeholder:text-[var(--muted)] focus:outline-none"
                   />

@@ -81,7 +81,6 @@ export function MailComposeModal({
   const [displayError, setDisplayError] = useState<string | null>(null);
   const initializedRef = useRef(false);
   const requestModeRef = useRef(false);
-  const userEditedRef = useRef(false);
 
   const toInputRef = useRef<HTMLInputElement | null>(null);
   const formId = useId();
@@ -95,7 +94,6 @@ export function MailComposeModal({
     const fallbackAcc = defaultAccountId || accounts[0]?.id || "";
     if (draftRequest) {
       requestModeRef.current = true;
-      userEditedRef.current = false;
       setAccountId(draftRequest.accountId || fallbackAcc);
       setToEmail(draftRequest.toEmail ?? "");
       setSubject(draftRequest.subject ?? "");
@@ -103,7 +101,6 @@ export function MailComposeModal({
       setAttachments(draftRequest.attachments ? structuredClone(draftRequest.attachments) : []);
     } else {
       requestModeRef.current = false;
-      userEditedRef.current = true;
       const saved = readStoredDraft();
       setAccountId(saved?.accountId || fallbackAcc);
       setToEmail(saved?.toEmail ?? "");
@@ -117,7 +114,7 @@ export function MailComposeModal({
   }, [open, defaultAccountId, accounts, draftRequest]);
 
   useEffect(() => {
-    if (!open || !initializedRef.current || (requestModeRef.current && !userEditedRef.current)) return;
+    if (!open || !initializedRef.current || requestModeRef.current) return;
     const draft: StoredDraft = { accountId, toEmail, subject, body, attachments };
     writeStoredDraft(isDraftDirty(draft) ? draft : null);
   }, [open, accountId, toEmail, subject, body, attachments]);
@@ -130,7 +127,7 @@ export function MailComposeModal({
   const currentDraft: StoredDraft = { accountId, toEmail, subject, body, attachments };
   const dirty = isDraftDirty(currentDraft);
   const canSubmit = toEmail.trim().length > 0 && body.trim().length > 0;
-  const shouldPersistDraft = () => !requestModeRef.current || userEditedRef.current;
+  const shouldPersistDraft = () => !requestModeRef.current;
 
   const handleCloseKeepDraft = () => {
     if (dirty && shouldPersistDraft()) {
@@ -208,13 +205,13 @@ export function MailComposeModal({
       <form id={formId} onSubmit={handleFormSubmit} className="space-y-3" noValidate>
         <div>
           <span id={fromLabelId} className="mb-1 block text-[12.5px] font-medium text-[var(--muted)]">From</span>
-          <AppSelect value={accountId} options={accountOptions} onChange={(next) => { userEditedRef.current = true; setAccountId(next); }} ariaLabelledBy={fromLabelId} variant="field" size="md" />
+          <AppSelect value={accountId} options={accountOptions} onChange={setAccountId} ariaLabelledBy={fromLabelId} variant="field" size="md" />
         </div>
         <div>
           <label htmlFor={toId} className="mb-1 block text-[12.5px] font-medium text-[var(--muted)]">To</label>
           <input
             ref={toInputRef} id={toId} type="email" value={toEmail}
-            onChange={(e) => { userEditedRef.current = true; setToEmail(e.target.value); if (error) setError(null); }}
+            onChange={(e) => { setToEmail(e.target.value); if (error) setError(null); }}
             placeholder="recipient@oakridge.edu"
             className="js-field block h-9 w-full rounded-xl px-3 text-[13.5px] text-[var(--fg)] placeholder:text-[var(--muted)]"
           />
@@ -222,7 +219,7 @@ export function MailComposeModal({
         <div>
           <label htmlFor={subjectId} className="mb-1 block text-[12.5px] font-medium text-[var(--muted)]">Subject</label>
           <input
-            id={subjectId} type="text" value={subject} onChange={(e) => { userEditedRef.current = true; setSubject(e.target.value); }}
+            id={subjectId} type="text" value={subject} onChange={(e) => setSubject(e.target.value)}
             placeholder="Subject"
             className="js-field block h-9 w-full rounded-xl px-3 text-[13.5px] text-[var(--fg)] placeholder:text-[var(--muted)]"
           />
@@ -234,7 +231,7 @@ export function MailComposeModal({
           </div>
           <textarea
             id={bodyId} value={body}
-            onChange={(e) => { userEditedRef.current = true; setBody(e.target.value); if (error) setError(null); }}
+            onChange={(e) => { setBody(e.target.value); if (error) setError(null); }}
             onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && canSubmit) { e.preventDefault(); submitForm(); } }}
             rows={5}
             placeholder="Write your message…"
@@ -242,7 +239,7 @@ export function MailComposeModal({
           />
         </div>
 
-        <MailComposeAttachments resources={resources} attachments={attachments} onChange={(next) => { userEditedRef.current = true; setAttachments(next); }} />
+        <MailComposeAttachments resources={resources} attachments={attachments} onChange={setAttachments} />
 
         <CollapsibleRegion open={Boolean(error)}>
           {displayError && (

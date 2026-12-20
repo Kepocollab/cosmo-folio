@@ -107,10 +107,19 @@ export function useCalendarActions({
           return;
         }
         const merged = mergeImportedIcsEvents(survivingEvents, incoming);
-        if (merged.length > 0 && workspaceActions.upsertEventsBatch(merged) === 0 && removedCount === 0) return;
+        const importedCount = merged.length > 0 ? workspaceActions.upsertEventsBatch(merged) : 0;
+        if (merged.length > 0 && importedCount === 0) {
+          if (removedCount > 0) {
+            onNotify(`Cancelled ${removedCount} event${removedCount === 1 ? "" : "s"}, but new events could not be saved`, "danger", {
+              label: "Undo",
+              onClick: () => { if (workspaceActions.restoreWorkspaceSnapshot(snapshot)) onNotify("Calendar import undone", "neutral"); },
+            });
+          }
+          return;
+        }
 
         const notes: string[] = [];
-        if (merged.length > 0) notes.push(`Imported ${merged.length} event${merged.length === 1 ? "" : "s"}`);
+        if (importedCount > 0) notes.push(`Imported ${importedCount} event${importedCount === 1 ? "" : "s"}`);
         if (removedCount > 0) notes.push(`${removedCount} cancelled`);
         if (report.recurringExpandedCount > 0) notes.push(`${report.recurringExpandedCount} recurring`);
         if (report.skippedCount > 0) notes.push(`${report.skippedCount} skipped`);
@@ -119,8 +128,7 @@ export function useCalendarActions({
         onNotify(notes.join(" · "), "accent", {
           label: "Undo",
           onClick: () => {
-            workspaceActions.restoreWorkspaceSnapshot(snapshot);
-            onNotify("Calendar import undone", "neutral");
+            if (workspaceActions.restoreWorkspaceSnapshot(snapshot)) onNotify("Calendar import undone", "neutral");
           },
         });
       } catch {
