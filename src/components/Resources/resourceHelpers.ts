@@ -121,6 +121,17 @@ export function filterAndSortResources(
   });
 }
 
+export function isPdfMastheadLine(line: string): boolean {
+  const trimmed = line.trim();
+  return (
+    trimmed.length >= 6 &&
+    trimmed.length <= 80 &&
+    /[A-Z]/.test(trimmed) &&
+    trimmed === trimmed.toUpperCase() &&
+    !/^[#>*_`|-]/.test(trimmed)
+  );
+}
+
 export function stripInlineMarkdown(text: string): string {
   return text
     .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")

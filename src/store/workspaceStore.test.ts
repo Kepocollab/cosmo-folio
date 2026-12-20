@@ -238,6 +238,21 @@ describe("workspaceStore", () => {
     });
   });
 
+  it("links mail attachments and events bidirectionally in both orders and updates links on edit", () => {
+    const mail = getState().messages.find((m) => m.id === "mail-cs201-officehours");
+    expect(mail).toBeDefined();
+    if (!mail) return;
+    const saved = saveAttachmentToResources(mail, mail.attachments[0]);
+    const draft = buildEventDraftFromMail(mail);
+    expect(draft.linkedResourceId).toBe(saved.id);
+    upsertEvent(draft);
+    expect(getState().resources.find((r) => r.id === saved.id)?.linkedEventIds).toContain(draft.id);
+
+    upsertEvent({ ...draft, linkedResourceId: "res-cs201-graphs" });
+    expect(getState().resources.find((r) => r.id === saved.id)?.linkedEventIds ?? []).not.toContain(draft.id);
+    expect(getState().resources.find((r) => r.id === "res-cs201-graphs")?.linkedEventIds).toContain(draft.id);
+  });
+
   it("restores clean seed state on resetDemoData", () => {
     addResource({ title: "Temp", kind: "note", folder: "Mutual Aid", tags: [], isFavorite: false, excerpt: "Temp", content: "Temp" });
     deleteEvent("evt-cs201-lecture");

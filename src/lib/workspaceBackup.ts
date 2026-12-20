@@ -21,16 +21,25 @@ function isValidResource(v: unknown): boolean {
   if (!isStr(v.kind) || !VALID_KINDS.has(v.kind as ResourceKind)) return false;
   if (!Array.isArray(v.tags) || !v.tags.every(isStr)) return false;
   if (v.imageDataUrl !== undefined && !safeImageDataUrl(v.imageDataUrl)) return false;
+  if (v.sourceMailId !== undefined && !isStr(v.sourceMailId)) return false;
+  if (v.sourceAttachmentId !== undefined && !isStr(v.sourceAttachmentId)) return false;
+  if (v.linkedEventIds !== undefined && (!Array.isArray(v.linkedEventIds) || !v.linkedEventIds.every(isStr))) return false;
+  if (v.fileSizeLabel !== undefined && !isStr(v.fileSizeLabel)) return false;
+  if (v.mimeType !== undefined && !isStr(v.mimeType)) return false;
   if (v.slides !== undefined && (!Array.isArray(v.slides) || !v.slides.every((s) => isObj(s) && isStr(s.id) && isStr(s.title) && Array.isArray(s.bullets)))) return false;
   if (v.sheet !== undefined && (!isObj(v.sheet) || !Array.isArray(v.sheet.columns) || !Array.isArray(v.sheet.rows))) return false;
   return true;
 }
 
 function isValidEvent(v: unknown): boolean {
-  return isObj(v) && isStr(v.id) && isStr(v.title) && isStr(v.date) &&
-    isStr(v.category) && VALID_CATS.has(v.category) &&
-    isStr(v.color) && VALID_COLORS.has(v.color) &&
-    isStr(v.status) && VALID_STATUSES.has(v.status);
+  if (!isObj(v) || !isStr(v.id) || !isStr(v.title) || !isStr(v.date)) return false;
+  if (!isStr(v.category) || !VALID_CATS.has(v.category)) return false;
+  if (!isStr(v.color) || !VALID_COLORS.has(v.color)) return false;
+  if (!isStr(v.status) || !VALID_STATUSES.has(v.status)) return false;
+  for (const key of ["endDate", "startTime", "endTime", "location", "notes", "linkedResourceId", "sourceMailId"] as const) {
+    if (v[key] !== undefined && !isStr(v[key])) return false;
+  }
+  return true;
 }
 
 function isValidAccount(v: unknown): boolean {

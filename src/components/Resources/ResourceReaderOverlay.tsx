@@ -8,6 +8,7 @@ import { downloadResourceFile } from "../../lib/workspaceBackup";
 import type { CalendarEvent, MailMessage, ResourceItem } from "../../types";
 import { isSelectDropdownOpen, useFocusTrap } from "../shared/ModalShell";
 import { ResourceMarkdownEditor } from "./ResourceMarkdownEditor";
+import { ResourceOverflowEventsMenu } from "./ResourceOverflowEventsMenu";
 import { ResourceSlideViewer } from "./ResourceSlideViewer";
 import { ResourceSpreadsheetViewer } from "./ResourceSpreadsheetViewer";
 
@@ -124,6 +125,7 @@ export function ResourceReaderOverlay({
     [resource?.sourceMailId, messages],
   );
   const visibleLinkedEvents = linkedEvents.slice(0, 2);
+  const overflowLinkedEvents = linkedEvents.slice(2);
   const chipCls = "js-press inline-flex h-7 max-w-[160px] lg:max-w-[220px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] px-2.5 text-[12px] font-medium text-[var(--fg)] transition-colors duration-150 hover:border-[var(--line-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]";
   const renderEventChip = (ev: CalendarEvent) => (
     <button key={ev.id} type="button" onClick={() => { onClose(); onOpenEvent(ev.id, ev.date); }} className={chipCls}>
@@ -196,6 +198,10 @@ export function ResourceReaderOverlay({
                   <div className="mr-1 hidden items-center gap-1.5 md:flex">
                     {renderMailChip()}
                     {visibleLinkedEvents.map(renderEventChip)}
+                    <ResourceOverflowEventsMenu
+                      events={overflowLinkedEvents}
+                      onSelectEvent={(eventId, date) => { onClose(); onOpenEvent(eventId, date); }}
+                    />
                   </div>
                 )}
                 <button type="button" onClick={() => handleDownload(resource)} aria-label="Download resource" title={downloaded ? "Downloaded" : "Download"} className={ICON_BTN_CLS}>
@@ -213,7 +219,7 @@ export function ResourceReaderOverlay({
             {hasLinks && (
               <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 md:hidden">
                 {renderMailChip()}
-                {visibleLinkedEvents.map(renderEventChip)}
+                {linkedEvents.map(renderEventChip)}
               </div>
             )}
 

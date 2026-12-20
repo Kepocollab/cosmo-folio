@@ -86,16 +86,26 @@ export function useCalendarActions({
           onNotify("No valid events found in this .ics file", "danger");
           return;
         }
-        onUpsertEventsBatch(imported);
+        const prevById = new Map(events.map((ev) => [ev.id, ev]));
+        const merged = imported.map((ev) => {
+          const prev = prevById.get(ev.id);
+          if (!prev) return ev;
+          return {
+            ...ev,
+            linkedResourceId: ev.linkedResourceId ?? prev.linkedResourceId,
+            sourceMailId: ev.sourceMailId ?? prev.sourceMailId,
+          };
+        });
+        onUpsertEventsBatch(merged);
         onNotify(
-          `Imported ${imported.length} event${imported.length === 1 ? "" : "s"} from .ics`,
+          `Imported ${merged.length} event${merged.length === 1 ? "" : "s"} from .ics`,
           "accent",
         );
       } catch {
         onNotify("Unable to read .ics file", "danger");
       }
     },
-    [onUpsertEventsBatch, onNotify],
+    [events, onUpsertEventsBatch, onNotify],
   );
 
   const handleImportIcsSync = useCallback(

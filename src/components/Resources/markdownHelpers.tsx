@@ -17,7 +17,8 @@ const HEADING_RE = /^(#{1,3})\s+(.*)$/;
 const HR_RE = /^\s*(?:[-*_]\s*){3,}$/;
 const FENCE_RE = /^\s*```([\w-]*)\s*$/;
 const QUOTE_RE = /^\s*>\s?(.*)$/;
-const INLINE_PATTERN = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*)/g;
+const INLINE_PATTERN = /(`[^`]+`|\[[^\]\n]+\]\(https?:\/\/(?:[^\s()]|\([^\s()]*\))+\)|\*\*[^*]+\*\*|\*[^*\n]+\*)/g;
+const LINK_TOKEN_RE = /^\[([^\]\n]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)$/;
 
 export const HEADING_CLS: Record<1 | 2 | 3, string> = {
   1: "pt-1 text-[26px] font-semibold leading-[1.2] tracking-[-0.025em]",
@@ -44,6 +45,23 @@ export function renderInline(text: string, prefix: string): ReactNode[] {
           {token.slice(1, -1)}
         </code>,
       );
+    } else if (token.startsWith("[")) {
+      const linkMatch = LINK_TOKEN_RE.exec(token);
+      if (linkMatch) {
+        nodes.push(
+          <a
+            key={key}
+            href={linkMatch[2]}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[var(--accent)] underline decoration-[var(--accent)]/40 underline-offset-2 transition-colors hover:decoration-[var(--accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
+          >
+            {linkMatch[1]}
+          </a>,
+        );
+      } else {
+        nodes.push(token);
+      }
     } else if (token.startsWith("**") && token.endsWith("**")) {
       nodes.push(
         <strong key={key} className="font-semibold text-[var(--fg)]">
@@ -193,7 +211,7 @@ export function MarkdownCodeBlock({
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface-alt)]">
       <div className="flex items-center justify-between gap-2 border-b border-[var(--hairline)] px-3.5 py-1.5">
-        <span className="font-mono-code text-[11px] font-medium tracking-[0.02em] text-[var(--muted)]">
+        <span className="font-mono-code text-[11.5px] font-medium tracking-[0.02em] text-[var(--muted)]">
           {lang}
         </span>
         <button

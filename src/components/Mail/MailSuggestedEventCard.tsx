@@ -21,7 +21,8 @@ export const MailSuggestedEventCard = memo(function MailSuggestedEventCard({
   onJumpToCalendar,
 }: MailSuggestedEventCardProps) {
   const suggested = message.suggestedEvent;
-  if (!suggested) return null;
+  const display = scheduledEvent ?? suggested;
+  if (!display) return null;
 
   return (
     <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-alt)] px-4 py-3">
@@ -29,20 +30,20 @@ export const MailSuggestedEventCard = memo(function MailSuggestedEventCard({
         <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fg)]" strokeWidth={1.8} />
         <div className="min-w-0">
           <p className="truncate text-[13.5px] font-medium text-[var(--fg)]">
-            {suggested.title}
+            {display.title}
           </p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums text-[12px] text-[var(--muted)]">
-            <span className="whitespace-nowrap">{formatEventDateLabel(suggested.date)}</span>
-            {suggested.startTime && (
+            <span className="whitespace-nowrap">{formatEventDateLabel(display.date)}</span>
+            {display.startTime && (
               <span className="whitespace-nowrap">
-                {suggested.startTime}
-                {suggested.endTime ? `–${suggested.endTime}` : ""}
+                {display.startTime}
+                {display.endTime ? `–${display.endTime}` : ""}
               </span>
             )}
-            {suggested.location && (
+            {display.location && (
               <span className="inline-flex min-w-0 items-center gap-1">
                 <MapPin className="h-3 w-3 shrink-0" strokeWidth={1.8} />
-                <span className="truncate">{suggested.location}</span>
+                <span className="truncate">{display.location}</span>
               </span>
             )}
           </p>

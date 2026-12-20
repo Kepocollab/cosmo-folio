@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Check } from "lucide-react";
 import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { SlidingSegmentedControl, type SegmentedOption } from "../shared/SlidingSegmentedControl";
+import { isPdfMastheadLine } from "./resourceHelpers";
 import {
   HEADING_CLS,
   MarkdownCodeBlock,
@@ -133,6 +134,14 @@ export function ResourceMarkdownEditor({
   };
 
   const blocks = useMemo(() => parseMarkdownBlocks(draft), [draft]);
+  const pdfMasthead = useMemo(() => {
+    if (kind !== "pdf" || blocks.length === 0) return null;
+    const first = blocks[0];
+    if (first.type !== "p" || first.lines.length !== 1) return null;
+    const candidate = first.lines[0].trim();
+    return isPdfMastheadLine(candidate) ? candidate : null;
+  }, [kind, blocks]);
+  const renderedBlocks = pdfMasthead ? blocks.slice(1) : blocks;
   const words = useMemo(() => (draft.trim() ? draft.trim().split(/\s+/).length : 0), [draft]);
   const shiftStyle = hasToggledMode
     ? ({ "--tab-shift": mode === "edit" ? "8px" : "-8px" } as CSSProperties)
@@ -172,7 +181,14 @@ export function ResourceMarkdownEditor({
               <p className="text-[16.5px] leading-[1.72] text-[var(--muted)]">Empty document.</p>
             ) : (
               <article className="space-y-4 text-[16.5px] leading-[1.72] text-[var(--fg)]">
-                {blocks.map((block) => {
+                {pdfMasthead && (
+                  <div className="mb-2 border-b-[1.5px] border-[var(--rule-ink)] pb-2.5">
+                    <p className="text-[12px] font-semibold tracking-[0.06em] uppercase text-[var(--muted)]">
+                      {pdfMasthead}
+                    </p>
+                  </div>
+                )}
+                {renderedBlocks.map((block) => {
                   if (block.type === "heading") {
                     const Tag = `h${block.level}` as "h1" | "h2" | "h3";
                     return (

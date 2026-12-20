@@ -6,6 +6,7 @@ import {
   computeSectionCounts,
   filterAndSortResources,
   formatResourceKindLabel,
+  isPdfMastheadLine,
   parseDroppedFileText,
 } from "./resourceHelpers";
 
@@ -261,6 +262,19 @@ describe("resourceHelpers", () => {
       const alreadyDataUri = `data:image/svg+xml;utf8,${encodeURIComponent(rawSvg)}`;
       const preserved = parseDroppedFileText("icon.svg", "image/svg+xml", alreadyDataUri);
       expect(preserved.imageDataUrl).toBe(alreadyDataUri);
+    });
+  });
+
+  describe("isPdfMastheadLine", () => {
+    it("accepts real uppercase academic headers and rejects digits, rules, markdown syntax, and prose", () => {
+      expect(isPdfMastheadLine("CS 201 MIDTERM SCOPE")).toBe(true);
+      expect(isPdfMastheadLine("OAKRIDGE MUTUAL AID — VOLUNTEER HANDBOOK")).toBe(true);
+      expect(isPdfMastheadLine("2026-05-12")).toBe(false);
+      expect(isPdfMastheadLine("123456")).toBe(false);
+      expect(isPdfMastheadLine("------")).toBe(false);
+      expect(isPdfMastheadLine("# HEADING")).toBe(false);
+      expect(isPdfMastheadLine("Short")).toBe(false);
+      expect(isPdfMastheadLine("Midterm Guide")).toBe(false);
     });
   });
 });

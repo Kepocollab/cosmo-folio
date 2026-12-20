@@ -30,7 +30,7 @@ export const SEED_MESSAGES: MailMessage[] = [
     subject: "CS 201 Midterm Scope & Extra Office Hours",
     dateIso: mailTimestamp(0, 8, 40),
     preview: "Added extra office hours tomorrow in North Hall 318 before Problem Set 4 wraps up.",
-    body: "Hi everyone,\n\nI added an extra office hours slot tomorrow from 10:45 to 11:45 in North Hall 318 for anyone working through Problem Set 4 or heap runtime proofs.\n\nThe attached PDF covers every midterm topic through Dijkstra and binary heaps. One double-sided handwritten sheet is allowed.\n\nBest,\nProf. Brooks",
+    body: "Hi everyone,\n\nI added an extra office hours slot tomorrow from 13:00 to 14:00 in North Hall 318 for anyone working through Problem Set 4 or heap runtime proofs.\n\nThe attached PDF covers every midterm topic through Dijkstra and binary heaps. One double-sided handwritten sheet is allowed.\n\nBest,\nProf. Brooks",
     isUnread: true, isStarred: true, isArchived: false, labels: ["CS 201 Algorithms", "Exam"],
     attachments: [{
       id: "att-cs201-midterm-pdf", filename: "CS201-Midterm-Guide.pdf", mimeType: "application/pdf", sizeLabel: "310 KB", resourceKind: "pdf",
@@ -38,9 +38,9 @@ export const SEED_MESSAGES: MailMessage[] = [
     }],
     thread: [{
       id: "rep-cs201-1", fromName: "Alex Chen", fromEmail: "alex.chen@oakridge.edu", dateIso: mailTimestamp(0, 9, 5), isSelf: true,
-      body: "Thanks Prof. Brooks — I will stop by around 11:00 to double-check our invariant proof.",
+      body: "Thanks Prof. Brooks — I will stop by around 13:15 to double-check our invariant proof.",
     }],
-    suggestedEvent: { title: "Prof. Brooks Extra Office Hours", date: offsetDateIso(1), startTime: "10:45", endTime: "11:45", location: "North Hall 318", category: "course" },
+    suggestedEvent: { title: "Prof. Brooks Extra Office Hours", date: offsetDateIso(1), startTime: "13:00", endTime: "14:00", location: "North Hall 318", category: "course" },
   },
   {
     id: "mail-aid-briefing",

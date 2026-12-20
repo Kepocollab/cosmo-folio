@@ -37,6 +37,7 @@ export interface ResourceItem {
   sheet?: SpreadsheetData;
   imageDataUrl?: string;
   sourceMailId?: string;
+  sourceAttachmentId?: string;
   linkedEventIds?: string[];
   fileSizeLabel?: string;
   mimeType?: string;

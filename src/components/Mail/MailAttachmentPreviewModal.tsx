@@ -99,6 +99,9 @@ export function MailAttachmentPreviewModal({
   useEffect(() => {
     if (!attachment || slides.length <= 1) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const target = e.target;
+      if (target instanceof HTMLElement && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
       if (e.key === "ArrowLeft") {
         e.preventDefault();
         goPrevSlide();

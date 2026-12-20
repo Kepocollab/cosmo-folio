@@ -2,6 +2,7 @@ import { memo } from "react";
 import { ArrowUpRight, Check, Eye, FolderPlus, Paperclip } from "lucide-react";
 import { themeAwareSvgUrl, useIsDarkTheme } from "../../lib/themedSvg";
 import type { MailAttachment, MailMessage, ResourceItem } from "../../types";
+import { isPdfMastheadLine } from "../Resources/resourceHelpers";
 import { findSavedResourceForAttachment } from "./mailHelpers";
 import { MAIL_SAVED_PILL_CLASS } from "./MailSuggestedEventCard";
 
@@ -103,17 +104,28 @@ function AttachmentThumbnail({ att }: { att: MailAttachment }) {
     .map((line) => line.trim())
     .filter(Boolean)
     .slice(0, 5);
+  const firstLine = previewLines[0] ?? "";
+  const isPdfMasthead = att.resourceKind === "pdf" && isPdfMastheadLine(firstLine);
+  const bodyLines = isPdfMasthead ? previewLines.slice(1) : previewLines;
 
   return (
     <div aria-hidden="true" className="h-28 w-full overflow-hidden p-2">
       <div className={`${INNER_PAPER_CLASS} relative px-3 py-2 text-left`}>
-        {previewLines.map((line, idx) => (
+        {isPdfMasthead && (
+          <>
+            <p className="truncate text-[9.5px] font-semibold leading-snug tracking-[0.06em] uppercase text-[var(--muted)]">
+              {firstLine}
+            </p>
+            <div className="my-1.5 h-[1.5px] w-full bg-[var(--fg)]/80" />
+          </>
+        )}
+        {bodyLines.map((line, idx) => (
           <p
             key={idx}
             className={
               idx === 0
-                ? `${previewLines.length <= 2 ? "line-clamp-2" : "truncate"} text-[11.5px] font-semibold leading-[1.35] text-[var(--fg)]`
-                : `${previewLines.length <= 3 ? "line-clamp-2" : "truncate"} mt-0.5 text-[11.5px] leading-[1.35] text-[var(--muted)]`
+                ? `${!isPdfMasthead && bodyLines.length <= 2 ? "line-clamp-2" : "truncate"} text-[11.5px] font-semibold leading-[1.35] text-[var(--fg)]`
+                : `${!isPdfMasthead && bodyLines.length <= 3 ? "line-clamp-2" : "truncate"} mt-0.5 text-[11.5px] leading-[1.35] text-[var(--muted)]`
             }
           >
             {line.replace(/^#+\s*/, "")}

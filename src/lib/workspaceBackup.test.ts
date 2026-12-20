@@ -76,6 +76,18 @@ describe("workspaceBackup", () => {
     const badUrl = makeState();
     badUrl.resources[0].imageDataUrl = "javascript:alert(1)";
     expect(parseWorkspaceBackup(JSON.stringify(badUrl))).toBeNull();
+    const badLinkedIds = makeState();
+    (badLinkedIds.resources[0] as unknown as { linkedEventIds: string }).linkedEventIds = "evt-1";
+    expect(parseWorkspaceBackup(JSON.stringify(badLinkedIds))).toBeNull();
+    const badSourceMail = makeState();
+    (badSourceMail.resources[0] as unknown as { sourceMailId: number }).sourceMailId = 42;
+    expect(parseWorkspaceBackup(JSON.stringify(badSourceMail))).toBeNull();
+    const badEventLink = makeState();
+    (badEventLink.events[0] as unknown as { linkedResourceId: boolean }).linkedResourceId = true;
+    expect(parseWorkspaceBackup(JSON.stringify(badEventLink))).toBeNull();
+    const badEventTime = makeState();
+    (badEventTime.events[0] as unknown as { startTime: number }).startTime = 900;
+    expect(parseWorkspaceBackup(JSON.stringify(badEventTime))).toBeNull();
   });
 
   it("validates image data URLs and themes built-in SVGs for Dark mode", () => {

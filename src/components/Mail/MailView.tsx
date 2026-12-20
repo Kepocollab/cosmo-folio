@@ -125,8 +125,7 @@ export const MailView = memo(function MailView({
     onUpsertEvent(ev);
     setEventEditorOpen(false);
     onNotify(`Added "${ev.title}" to Calendar`, "accent");
-    onJumpToCalendar(ev.date, ev.id);
-  }, [onUpsertEvent, onNotify, onJumpToCalendar]);
+  }, [onUpsertEvent, onNotify]);
 
   const handleSaveAttachment = useCallback((att: MailAttachment) => {
     if (!selectedMail) return;

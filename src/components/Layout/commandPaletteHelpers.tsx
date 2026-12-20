@@ -73,7 +73,7 @@ export function buildPaletteResults(
     if (s > 0) matches.push(toTabEntry(a, s + 1));
   }
   for (const r of resources) {
-    const s = scoreMatch(q, r.title, `${r.folder} ${KIND_LABELS[r.kind]} ${r.tags.join(" ")} ${r.excerpt}`);
+    const s = scoreMatch(q, r.title, `${r.folder} ${KIND_LABELS[r.kind]} ${r.tags.join(" ")} ${r.excerpt} ${r.content}`);
     if (s > 0) matches.push(toResourceEntry(r, s));
   }
   for (const ev of events) {
@@ -81,7 +81,8 @@ export function buildPaletteResults(
     if (s > 0) matches.push(toEventEntry(ev, s));
   }
   for (const m of messages) {
-    const secondary = `${m.fromName} ${m.fromEmail} ${m.preview} ${m.labels.join(" ")}${m.isArchived ? " archived" : ""}`;
+    const attachmentNames = m.attachments.map((att) => att.filename).join(" ");
+    const secondary = `${m.fromName} ${m.fromEmail} ${m.preview} ${m.labels.join(" ")} ${attachmentNames}${m.isArchived ? " archived" : ""}`;
     const s = scoreMatch(q, m.subject, secondary);
     if (s > 0) matches.push(toMailEntry(m, m.isArchived ? s - 0.25 : s));
   }

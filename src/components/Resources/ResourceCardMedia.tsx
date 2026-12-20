@@ -2,7 +2,7 @@ import { memo, useMemo, useState } from "react";
 import { FileText, FileType, Image as ImageIcon, Presentation, Table2 } from "lucide-react";
 import { themeAwareSvgUrl, useIsDarkTheme } from "../../lib/themedSvg";
 import type { ResourceItem, ResourceKind } from "../../types";
-import { formatResourceKindLabel, stripInlineMarkdown } from "./resourceHelpers";
+import { formatResourceKindLabel, isPdfMastheadLine, stripInlineMarkdown } from "./resourceHelpers";
 
 const KIND_ICON: Record<ResourceKind, typeof FileText> = {
   note: FileText,
@@ -69,7 +69,7 @@ function parseMiniPdf(raw: string, fallbackTitle: string) {
   const nonEmpty = raw.replace(/\r\n?/g, "\n").split("\n").map((l) => l.trim()).filter(Boolean);
   if (nonEmpty.length === 0) return { masthead: "DOCUMENT", heading: fallbackTitle, lines: [] as string[] };
   const first = nonEmpty[0];
-  const isMasthead = first === first.toUpperCase() && first.length >= 6;
+  const isMasthead = isPdfMastheadLine(first);
   const rest = isMasthead ? nonEmpty.slice(1) : nonEmpty;
   return {
     masthead: isMasthead ? first : "ACADEMIC DOCUMENT",

@@ -983,16 +983,11 @@ def run_e2e_persistence(browser: Browser, base_url: str, err_log: NetworkAndErro
             if not ev_present:
                 errors.append("QA Study Session not visible on Calendar after creation.")
 
-            # 3) Mail: save attachment to Resources + add suggestedEvent to Calendar.
+            # 3) Mail -> Calendar -> Resources bidirectional demo workflow (event FIRST, then PDF).
             click_workspace_tab(page, "Mail")
             cs_row = page.locator('button:has-text("CS 201 Midterm Scope")').first
             cs_row.click()
             settle(page, 320)
-
-            save_btn = page.locator('section[aria-label="Attachments"] button:has-text("Save to Resources")').first
-            save_btn.click()
-            page.locator('section[aria-label="Attachments"] button:has-text("Saved · Open")').first.wait_for(state="visible")
-            steps["mail_attachment_saved"] = True
 
             add_cal_btn = page.locator('article button:has-text("Add to Calendar")').first
             add_cal_btn.click()
@@ -1005,36 +1000,78 @@ def run_e2e_persistence(browser: Browser, base_url: str, err_log: NetworkAndErro
             suggested_title = ev_modal2.locator("#folio-ev-title").input_value()
             ev_modal2.get_by_role("button", name="Create", exact=True).click()
             ev_modal2.wait_for(state="hidden")
-            settle(page, 420)
-            # Creating from Mail jumps to Calendar and auto-opens Event details; close it to inspect Mail live flip.
-            detail_modal = page.get_by_role("dialog", name="Event details")
-            if detail_modal.count() > 0 and detail_modal.is_visible():
-                page.keyboard.press("Escape")
-                detail_modal.wait_for(state="hidden")
-                settle(page, 220)
-            steps["mail_event_added_to_calendar"] = bool(suggested_title.strip())
-            notes.append(f"mail_suggested_event={suggested_title}")
-            if not steps["mail_event_added_to_calendar"]:
-                errors.append("Suggested event modal title was empty when adding from Mail.")
+            settle(page, 380)
 
-            # Verify live Mail <-> Calendar bridge flips to "In Calendar · View" and links back to the source email.
-            steps["bidirectional_event_to_mail_bridge"] = False
-            click_workspace_tab(page, "Mail")
+            # Adding from Mail must keep the user on the email and flip the banner live to "In Calendar · View".
             in_cal_btn = page.locator('article button:has-text("In Calendar · View")').first
             in_cal_btn.wait_for(state="visible")
+            steps["mail_event_added_to_calendar"] = bool(suggested_title.strip()) and in_cal_btn.is_visible()
+            notes.append(f"mail_suggested_event={suggested_title}")
+            if not steps["mail_event_added_to_calendar"]:
+                errors.append("Expected Mail to stay active and show 'In Calendar · View' after creating event.")
+
+            # Now save the PDF attachment right from the same email (tests order-independent auto-linking).
+            save_btn = page.locator('section[aria-label="Attachments"] button:has-text("Save to Resources")').first
+            save_btn.click()
+            page.locator('section[aria-label="Attachments"] button:has-text("Saved · Open")').first.wait_for(state="visible")
+            steps["mail_attachment_saved"] = True
+
+            # Open the scheduled event directly from Mail: must show BOTH the saved PDF and source email.
+            steps["bidirectional_event_to_resource_and_mail"] = False
             in_cal_btn.click()
             detail_modal2 = page.get_by_role("dialog", name="Event details")
             detail_modal2.wait_for(state="visible")
+            linked_pdf_btn = detail_modal2.locator('button:has-text("CS201 Midterm Guide")').first
+            linked_pdf_btn.wait_for(state="visible")
             source_mail_btn = detail_modal2.locator('button:has-text("CS 201 Midterm Scope")').first
             source_mail_btn.wait_for(state="visible")
-            source_mail_btn.click()
+
+            # Follow the linked PDF from Event details -> Resources Reader, verify linked Event + Mail chips.
+            linked_pdf_btn.click()
             detail_modal2.wait_for(state="hidden")
+            settle(page, 420)
+            pdf_reader = page.get_by_role("dialog", name="CS201 Midterm Guide")
+            pdf_reader.wait_for(state="visible")
+            pdf_mail_chip = pdf_reader.locator('button:has-text("CS 201 Midterm Scope")').first
+            pdf_event_chip = pdf_reader.locator(f'button:has-text("{suggested_title}")').first
+            pdf_mail_chip.wait_for(state="visible")
+            pdf_event_chip.wait_for(state="visible")
+            pdf_masthead = pdf_reader.locator('text="CS 201 MIDTERM SCOPE"').first
+            pdf_masthead.wait_for(state="visible")
+            page.screenshot(path=str(OUT / "res-reader-pdf-light-1440x900.png"))
+            steps["bidirectional_event_to_resource_and_mail"] = True
+
+            # Verify renaming the saved PDF preserves the Mail <-> Resources link via sourceAttachmentId.
+            title_input = pdf_reader.get_by_label("Resource title")
+            title_input.fill("CS201 Midterm Renamed")
+            title_input.press("Enter")
+            settle(page, 220)
+            renamed_reader = page.get_by_role("dialog", name="CS201 Midterm Renamed")
+            renamed_reader.wait_for(state="visible")
+            renamed_reader.locator('button:has-text("CS 201 Midterm Scope")').first.click()
+            renamed_reader.wait_for(state="hidden")
+            settle(page, 380)
+            saved_open_after_rename = page.locator('section[aria-label="Attachments"] button:has-text("Saved · Open")').first
+            saved_open_after_rename.wait_for(state="visible")
+            saved_open_after_rename.click()
+            settle(page, 380)
+            renamed_reader.wait_for(state="visible")
+            title_input2 = renamed_reader.get_by_label("Resource title")
+            title_input2.fill("CS201 Midterm Guide")
+            title_input2.press("Enter")
+            settle(page, 220)
+            pdf_reader.wait_for(state="visible")
+            steps["rename_preserves_mail_attachment_link"] = True
+
+            # Return to the source email from the PDF reader chip.
+            pdf_reader.locator('button:has-text("CS 201 Midterm Scope")').first.click()
+            pdf_reader.wait_for(state="hidden")
             settle(page, 420)
             reader_heading = page.locator('section[aria-label="Message reader"] h1', has_text="CS 201 Midterm Scope")
             reader_heading.wait_for(state="visible")
             steps["bidirectional_event_to_mail_bridge"] = reader_heading.is_visible()
             if not steps["bidirectional_event_to_mail_bridge"]:
-                errors.append("Bidirectional Event details -> Mail bridge did not show 'CS 201 Midterm Scope'.")
+                errors.append("Bidirectional Resource reader -> Mail bridge did not show 'CS 201 Midterm Scope'.")
 
             # 4) Toggle dark mode.
             theme_btn = page.locator('header button[aria-label="Switch to dark mode"]')
@@ -1065,6 +1102,19 @@ def run_e2e_persistence(browser: Browser, base_url: str, err_log: NetworkAndErro
             steps["persisted_mail_attachment"] = saved_att_persisted
             if not saved_att_persisted:
                 errors.append("Saved attachment 'CS201 Midterm Guide' not found in Resources after reload.")
+
+            # Capture dark-mode PDF reader screenshot & verify masthead visibility after reload.
+            if saved_att_persisted:
+                page.get_by_role("button", name="Open CS201 Midterm Guide").first.click()
+                pdf_dark = page.get_by_role("dialog", name="CS201 Midterm Guide")
+                pdf_dark.wait_for(state="visible")
+                pdf_dark.locator('text="CS 201 MIDTERM SCOPE"').first.wait_for(state="visible")
+                settle(page, 380)
+                page.screenshot(path=str(OUT / "res-reader-pdf-dark-1440x900.png"))
+                pdf_dark.locator('button[aria-label="Back to resources"]').click()
+                pdf_dark.wait_for(state="hidden")
+                settle(page, 260)
+                steps["dark_pdf_reader_verified"] = True
 
             img_health = page.evaluate(
                 """async () => {
@@ -1111,6 +1161,113 @@ def run_e2e_persistence(browser: Browser, base_url: str, err_log: NetworkAndErro
         "errors": errors,
         "passed": len(errors) == 0 and all(steps.values()),
     }
+
+
+def run_overflow_menu_e2e(browser: Browser, base_url: str, err_log: NetworkAndErrorLog) -> dict[str, Any]:
+    steps: dict[str, bool] = {}
+    errors: list[str] = []
+    persisted_ws: str | None = None
+
+    try:
+        with open_context(browser, 1440, 900, theme="light") as (_ctx, page):
+            err_log.attach(page, "overflow-menu-desktop")
+            page.goto(f"{base_url}/", wait_until="networkidle")
+            settle(page, 380)
+
+            # Create a real 3rd linked event via Calendar UI (proves AppSelect + bidirectional link sync).
+            click_workspace_tab(page, "Calendar")
+            page.locator('header button[aria-label="New event"]').click()
+            ev_modal = page.get_by_role("dialog", name="New event")
+            ev_modal.wait_for(state="visible")
+            ev_modal.locator("#folio-ev-title").fill("QA Overflow Review")
+            ev_modal.locator('button[aria-label="Linked resource"]').click()
+            listbox = page.locator('[data-select-popover="true"]')
+            listbox.wait_for(state="visible")
+            listbox.get_by_role("option", name="Graph Traversal Study Guide").click()
+            listbox.wait_for(state="hidden")
+            ev_modal.get_by_role("button", name="Create", exact=True).click()
+            ev_modal.wait_for(state="hidden")
+            settle(page, 340)
+
+            persisted_ws = page.evaluate(f"() => localStorage.getItem({json.dumps(WORKSPACE_STORAGE_KEY)})")
+            if not persisted_ws:
+                return {"steps": {"created_3rd_event": False}, "errors": ["Workspace did not persist after creating 3rd linked event."], "passed": False}
+            steps["created_3rd_event_via_ui"] = True
+
+            click_workspace_tab(page, "Resources")
+            page.get_by_role("button", name="Open Graph Traversal Study Guide").click()
+            reader = page.get_by_role("dialog", name="Graph Traversal Study Guide")
+            reader.wait_for(state="visible")
+            settle(page, 260)
+
+            trigger = reader.locator('button[aria-label="1 more linked event"]')
+            trigger.wait_for(state="visible")
+            trigger.click()
+            menu = page.get_by_role("menu", name="More linked events")
+            menu.wait_for(state="visible")
+            settle(page, 220)
+            page.keyboard.press("ArrowDown")
+            active_role = page.evaluate("() => document.activeElement?.getAttribute('role') || ''")
+            steps["desktop_menu_keyboard_focus"] = active_role == "menuitem"
+            if not steps["desktop_menu_keyboard_focus"]:
+                errors.append(f"Expected menuitem focus after ArrowDown, got role={active_role!r}")
+
+            page.screenshot(path=str(OUT / "res-overflow-menu-light-1440x900.png"))
+
+            page.keyboard.press("Escape")
+            menu.wait_for(state="hidden")
+            settle(page, 180)
+            reader_still_open = reader.is_visible()
+            focus_back = page.evaluate("() => document.activeElement?.getAttribute('aria-label') === '1 more linked event'")
+            steps["desktop_escape_keeps_reader_and_restores_focus"] = reader_still_open and bool(focus_back)
+            if not steps["desktop_escape_keeps_reader_and_restores_focus"]:
+                errors.append(f"Escape check failed: reader_open={reader_still_open}, focus_back={focus_back}")
+
+            trigger.click()
+            menu.wait_for(state="visible")
+            menu.get_by_role("menuitem", name="QA Overflow Review").click()
+            menu.wait_for(state="hidden")
+            reader.wait_for(state="hidden")
+            detail = page.get_by_role("dialog", name="Event details")
+            detail.wait_for(state="visible")
+            steps["desktop_menuitem_navigates_to_event"] = detail.locator("text=QA Overflow Review").is_visible()
+            if not steps["desktop_menuitem_navigates_to_event"]:
+                errors.append("Clicking overflow menuitem did not open 'QA Overflow Review' details.")
+
+        with open_context(browser, 420, 844, theme="light") as (ctx, page):
+            err_log.attach(page, "overflow-menu-mobile")
+            if persisted_ws:
+                ctx.add_init_script(
+                    f"try {{ window.localStorage.setItem({json.dumps(WORKSPACE_STORAGE_KEY)}, {json.dumps(persisted_ws)}); }} catch {{}}"
+                )
+            page.goto(f"{base_url}/", wait_until="networkidle")
+            settle(page, 380)
+
+            page.get_by_role("button", name="Open Graph Traversal Study Guide").click()
+            reader = page.get_by_role("dialog", name="Graph Traversal Study Guide")
+            reader.wait_for(state="visible")
+            settle(page, 260)
+            mobile_check = page.evaluate(
+                """() => {
+                  const overflowPx = Math.round(document.documentElement.scrollWidth - window.innerWidth);
+                  const strip = Array.from(document.querySelectorAll('[role="dialog"] div.overflow-x-auto'))
+                    .find((el) => getComputedStyle(el).display !== 'none');
+                  const buttons = strip ? Array.from(strip.querySelectorAll('button')).map((b) => b.textContent?.trim() || '') : [];
+                  const plusHidden = Array.from(document.querySelectorAll('[role="dialog"] button[aria-haspopup="menu"]'))
+                    .every((b) => getComputedStyle(b).display === 'none' || b.offsetParent === null);
+                  return { overflowPx, buttons, plusHidden };
+                }"""
+            )
+            has_all_three = any("QA Overflow Review" in b for b in mobile_check["buttons"]) and len(mobile_check["buttons"]) >= 3
+            steps["mobile_strip_shows_all_links_zero_overflow"] = (
+                mobile_check["overflowPx"] <= 0 and bool(mobile_check["plusHidden"]) and has_all_three
+            )
+            if not steps["mobile_strip_shows_all_links_zero_overflow"]:
+                errors.append(f"Mobile overflow strip check failed: {mobile_check}")
+    except Exception as exc:  # noqa: BLE001
+        errors.append(f"Overflow E2E exception: {exc}")
+
+    return {"steps": steps, "errors": errors, "passed": len(errors) == 0 and all(steps.values())}
 
 
 def run_reduced_motion(browser: Browser, base_url: str) -> dict[str, Any]:
@@ -1184,6 +1341,7 @@ def main() -> int:
                 matrix_data = run_matrix(browser, server.base_url, err_log)
             motion_data = run_month_cls_and_motion(browser, server.base_url, err_log)
             e2e_data = run_e2e_persistence(browser, server.base_url, err_log)
+            overflow_e2e_data = run_overflow_menu_e2e(browser, server.base_url, err_log)
             reduced_data = run_reduced_motion(browser, server.base_url)
 
     matrix = matrix_data["matrix"]
@@ -1219,6 +1377,7 @@ def main() -> int:
         "long_tasks_over_50ms_zero": motion_data["frame_timing"]["total_long_tasks_over_50ms"] == 0,
         "exit_animations_smooth": all(item["passed"] for item in motion_data["exit_animations"]),
         "e2e_persistence": bool(e2e_data["passed"]),
+        "overflow_menu_e2e": bool(overflow_e2e_data["passed"]),
         "reduced_motion_pass": bool(reduced_data["passed"]),
     }
     all_passed = all(gates.values())
@@ -1248,6 +1407,7 @@ def main() -> int:
         "screenshots": matrix_data["screenshots"],
         **motion_data,
         "e2e": e2e_data,
+        "overflow_menu_e2e": overflow_e2e_data,
         "reduced_motion": reduced_data,
     }
 

@@ -189,7 +189,8 @@ describe("ics export and parse", () => {
       "BEGIN:VCALENDAR", "VERSION:2.0",
       "BEGIN:VEVENT", "UID:bad-feb", "DTSTART;VALUE=DATE:20260230", "SUMMARY:Invalid Feb", "END:VEVENT",
       "BEGIN:VEVENT", "UID:bad-hour", "DTSTART:20260512T259000", "SUMMARY:Invalid Time", "END:VEVENT",
-      "BEGIN:VEVENT", "UID:missing-dt", "SUMMARY:No Date", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:bad-sec", "DTSTART:20260512T120060Z", "SUMMARY:Invalid Sec", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:missing-dt", "DTSTART:", "SUMMARY:No Date", "END:VEVENT",
       "BEGIN:VEVENT", "UID:good-one", "DTSTART;VALUE=DATE:20260512", "SUMMARY:Good Event", "END:VEVENT",
       "END:VCALENDAR",
     ].join("\r\n");
@@ -240,5 +241,40 @@ describe("ics export and parse", () => {
     const parsed = parseIcsToEvents(rolloverIcs);
     expect(parsed).toHaveLength(1);
     expect(parsed[0].id).toBe("ok-utc");
+  });
+
+  it("includes X-WR-CALNAME on export, skips CANCELLED events, and drops inverted DTEND spans", () => {
+    const exported = exportEventsToIcs([{ id: "e1", title: "Demo", date: "2026-05-12", category: "course", color: "blue", status: "confirmed" }]);
+    expect(exported).toContain("X-WR-CALNAME:Folio");
+
+    const edgeIcs = [
+      "BEGIN:VCALENDAR", "VERSION:2.0",
+      "BEGIN:VEVENT", "UID:cancelled-evt", "DTSTART;VALUE=DATE:20260512", "SUMMARY:Canceled", "STATUS:CANCELLED", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:inverted-evt", "DTSTART:20260512T140000", "DTEND:20260512T130000", "SUMMARY:Backwards", "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+
+    const parsed = parseIcsToEvents(edgeIcs);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].id).toBe("inverted-evt");
+    expect(parsed[0].startTime).toBe("14:00");
+    expect(parsed[0].endTime).toBeUndefined();
+  });
+
+  it("rolls overnight timed events without endDate onto the next day during export", () => {
+    const exported = exportEventsToIcs([
+      {
+        id: "overnight",
+        title: "Late Shift",
+        date: "2026-05-12",
+        startTime: "23:30",
+        endTime: "00:30",
+        category: "community",
+        color: "green",
+        status: "confirmed",
+      },
+    ]);
+    expect(exported).toContain("DTSTART:20260512T233000");
+    expect(exported).toContain("DTEND:20260513T003000");
   });
 });

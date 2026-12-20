@@ -1,4 +1,5 @@
 import type { MailAccount, MailAttachment, MailFilter, MailMessage, ResourceItem } from "../../types";
+import { attachmentResourceTitle, matchesSavedMailAttachment } from "../../store/workspaceLinks";
 
 export interface FilterMailOptions {
   accountId: string | null;
@@ -159,14 +160,7 @@ export function isMailEventLikely(mail: MailMessage): boolean {
   );
 }
 
-/** Compute the normalized resource title matching `workspaceStore.saveAttachmentToResources`. */
-export function attachmentResourceTitle(filename: string): string {
-  const dotIdx = filename.lastIndexOf(".");
-  const base = (dotIdx > 0 ? filename.slice(0, dotIdx) : filename)
-    .replace(/[-_]+/g, " ")
-    .trim();
-  return base || filename;
-}
+export { attachmentResourceTitle };
 
 /** Find an existing saved Resource created from a given mail attachment. */
 export function findSavedResourceForAttachment(
@@ -174,10 +168,7 @@ export function findSavedResourceForAttachment(
   mailId: string,
   att: MailAttachment,
 ): ResourceItem | undefined {
-  const targetTitle = attachmentResourceTitle(att.filename).toLowerCase();
-  return resources.find(
-    (res) => res.sourceMailId === mailId && res.title.toLowerCase() === targetTitle,
-  );
+  return resources.find((res) => matchesSavedMailAttachment(res, mailId, att));
 }
 
 /** Format a local `YYYY-MM-DD` date string for display in suggested event strips. */

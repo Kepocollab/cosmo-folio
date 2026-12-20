@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { MailMessage } from "../../types";
+import type { MailMessage, ResourceItem } from "../../types";
 import {
   filterMailMessages,
+  findSavedResourceForAttachment,
   formatMailShortDate,
   getSenderAvatarTone,
   getSenderInitials,
@@ -215,6 +216,24 @@ describe("mailHelpers", () => {
     it("returns false for plain messages and invalid time patterns", () => {
       expect(isMailEventLikely(makeMail({ id: "n1", subject: "Syllabus posted", body: "Review chapter four." }))).toBe(false);
       expect(isMailEventLikely(makeMail({ id: "n2", subject: "Code 25:99", body: "Ref 13pm and 0am." }))).toBe(false);
+    });
+  });
+
+  describe("findSavedResourceForAttachment", () => {
+    it("matches by sourceMailId, normalized title, and resourceKind to avoid collisions", () => {
+      const note: ResourceItem = {
+        id: "r1", title: "Midterm Notes", kind: "note", folder: "CS 201", tags: [], isFavorite: false,
+        createdAt: "2026-05-01T10:00:00Z", updatedAt: "2026-05-01T10:00:00Z", excerpt: "", content: "",
+        sourceMailId: "m1",
+      };
+      const pdfAtt = { id: "a1", filename: "Midterm-Notes.pdf", mimeType: "application/pdf", sizeLabel: "10 KB", resourceKind: "pdf" as const, previewText: "" };
+      const noteAtt = { id: "a2", filename: "Midterm_Notes.md", mimeType: "text/markdown", sizeLabel: "2 KB", resourceKind: "note" as const, previewText: "" };
+      expect(findSavedResourceForAttachment([note], "m1", pdfAtt)).toBeUndefined();
+      expect(findSavedResourceForAttachment([note], "m1", noteAtt)?.id).toBe("r1");
+
+      const renamedWithId: ResourceItem = { ...note, title: "Totally Different Title", sourceAttachmentId: "a2" };
+      expect(findSavedResourceForAttachment([renamedWithId], "m1", noteAtt)?.id).toBe("r1");
+      expect(findSavedResourceForAttachment([renamedWithId], "m1", pdfAtt)).toBeUndefined();
     });
   });
 });

@@ -103,30 +103,32 @@ export function App() {
 
   const handleDeleteResource = useCallback((resource: ResourceItem) => {
     const idx = state.resources.findIndex((r) => r.id === resource.id);
+    const linkedEventIds = state.events.filter((e) => e.linkedResourceId === resource.id).map((e) => e.id);
     const removed = store.deleteResource(resource.id);
     if (activeResourceId === resource.id) setActiveResourceId(null);
     if (removed) {
       showToast(`Deleted "${removed.title}"`, {
         action: {
           label: "Undo",
-          onClick: () => { store.restoreResource(removed, idx >= 0 ? idx : undefined); dismissToast(); },
+          onClick: () => { store.restoreResource(removed, idx >= 0 ? idx : undefined, linkedEventIds); dismissToast(); },
         },
       });
     }
-  }, [state.resources, store, activeResourceId, showToast, dismissToast]);
+  }, [state.resources, state.events, store, activeResourceId, showToast, dismissToast]);
 
   const handleDeleteEvent = useCallback((ev: CalendarEvent) => {
     const idx = state.events.findIndex((e) => e.id === ev.id);
+    const linkedResourceIds = state.resources.filter((r) => r.linkedEventIds?.includes(ev.id)).map((r) => r.id);
     const removed = store.deleteEvent(ev.id);
     if (removed) {
       showToast(`Removed "${removed.title}"`, {
         action: {
           label: "Undo",
-          onClick: () => { store.restoreEvent(removed, idx >= 0 ? idx : undefined); dismissToast(); },
+          onClick: () => { store.restoreEvent(removed, idx >= 0 ? idx : undefined, linkedResourceIds); dismissToast(); },
         },
       });
     }
-  }, [state.events, store, showToast, dismissToast]);
+  }, [state.events, state.resources, store, showToast, dismissToast]);
 
   const handleArchiveMail = useCallback((id: string) => {
     store.archiveMail(id);

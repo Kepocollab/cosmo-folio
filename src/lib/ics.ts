@@ -86,7 +86,7 @@ function formatDtstampUtc(now: Date): string {
 export function exportEventsToIcs(events: CalendarEvent[]): string {
   const dtstamp = formatDtstampUtc(new Date());
   const lines: string[] = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//CosmoFolio//Student Workspace//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//CosmoFolio//Student Workspace//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:Folio",
   ];
   for (const event of events) {
     const startDate = parseIsoDate(event.date);
@@ -95,9 +95,12 @@ export function exportEventsToIcs(events: CalendarEvent[]): string {
     const startTimeCompact = event.startTime ? formatTimeCompact(event.startTime) : null;
     if (startTimeCompact && event.startTime) {
       lines.push(`DTSTART:${formatDateCompact(startDate)}T${startTimeCompact}`);
-      const endDateStr = event.endDate && parseIsoDate(event.endDate) ? event.endDate : event.date;
       const endTimeCompact = event.endTime ? formatTimeCompact(event.endTime) : null;
-      if (endTimeCompact) {
+      if (endTimeCompact && event.endTime) {
+        const rollsOvernight = !event.endDate && event.endTime < event.startTime;
+        const endDateStr = rollsOvernight
+          ? addDays(event.date, 1) ?? event.date
+          : event.endDate && parseIsoDate(event.endDate) ? event.endDate : event.date;
         lines.push(`DTEND:${formatDateCompact(parseIsoDate(endDateStr) ?? startDate)}T${endTimeCompact}`);
       } else {
         const fb = addOneHour(event.startTime);
@@ -131,7 +134,7 @@ function parseIcsDateValue(rawValue: string, params: string): ParsedDt | null {
   const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/i.exec(value);
   if (!m) return null;
   const [y, mo, d, h, mi, s] = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5]), m[6] ? Number(m[6]) : 0];
-  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59) return null;
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || s > 59) return null;
   if (m[7]) {
     const utc = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
     if (
@@ -189,9 +192,12 @@ export function parseIcsToEvents(icsText: string): CalendarEvent[] {
     if (upper === "END:VEVENT") {
       const start = inEvent && fields.DTSTART ? parseIcsDateValue(fields.DTSTART.value, fields.DTSTART.params) : null;
       if (start) {
+        const rawStatus = fields.STATUS?.value.trim().toUpperCase();
+        if (rawStatus === "CANCELLED") {
+          inEvent = false; subDepth = 0; fields = {}; continue;
+        }
         const end = fields.DTEND ? parseIcsDateValue(fields.DTEND.value, fields.DTEND.params) : null;
         const category = mapCategory(fields.CATEGORIES?.value);
-        const rawStatus = fields.STATUS?.value.trim().toUpperCase();
         const status: CalendarEvent["status"] =
           rawStatus === "TENTATIVE" ? "provisional" : rawStatus === "COMPLETED" ? "done" : "confirmed";
         const event: CalendarEvent = {
@@ -208,8 +214,13 @@ export function parseIcsToEvents(icsText: string): CalendarEvent[] {
         } else {
           event.startTime = start.time;
           if (end && !end.isAllDay) {
-            event.endTime = end.time;
-            if (end.date > start.date) event.endDate = end.date;
+            const isValidSpan =
+              end.date > start.date ||
+              (end.date === start.date && Boolean(end.time && start.time && end.time > start.time));
+            if (isValidSpan) {
+              event.endTime = end.time;
+              if (end.date > start.date) event.endDate = end.date;
+            }
           }
         }
         const location = fields.LOCATION ? unescapeIcsText(fields.LOCATION.value).trim() : "";

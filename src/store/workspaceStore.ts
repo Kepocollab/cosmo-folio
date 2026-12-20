@@ -1,22 +1,28 @@
-import { SEED_CALENDAR_PREFS, SEED_EVENTS, offsetDateIso } from "../data/seedCalendar";
+import { SEED_CALENDAR_PREFS, SEED_EVENTS } from "../data/seedCalendar";
 import { SEED_MAIL_ACCOUNTS, SEED_MESSAGES } from "../data/seedMail";
 import { SEED_RESOURCES } from "../data/seedResources";
 import { isValidWorkspaceState } from "../lib/workspaceBackup";
 import type {
-  CalendarCategory, CalendarColor, CalendarEvent, CalendarPrefs,
+  CalendarEvent, CalendarPrefs,
   MailAttachment, MailMessage, MailReplyMessage, ResourceItem, WorkspaceState,
 } from "../types";
+import { parseMailEventDraft } from "./mailDraftParser";
+import {
+  restoreEventLinks,
+  restoreResourceLinks,
+  saveMailAttachmentIntoState,
+  syncResourceEventLinks,
+  syncResourceEventLinksBatch,
+  unlinkEventFromResources,
+  unlinkResourceFromEvents,
+} from "./workspaceLinks";
 
 export const WORKSPACE_STORAGE_KEY = "cosmo-folio.workspace.v1";
 const WORKSPACE_VERSION = 1;
-const CATEGORY_COLOR_MAP: Record<CalendarCategory, CalendarColor> = { course: "blue", exam: "red", deadline: "amber", club: "violet", community: "green", personal: "ink" };
-const MONTH_INDEX: Record<string, number> = {
-  jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3, may: 4, jun: 5, june: 5,
-  jul: 6, july: 6, aug: 7, august: 7, sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11,
-};
 type Listener = () => void;
 const listeners = new Set<Listener>();
 let memoryState: WorkspaceState | null = null;
+let storageListenerAttached = false;
 let idSeq = 1;
 const nextId = (prefix: string): string => `${prefix}-${Date.now().toString(36)}-${(idSeq += 1)}`;
 const getSafeStorage = (): Storage | null => {
@@ -45,10 +51,37 @@ function commit(next: WorkspaceState): void {
   try { getSafeStorage()?.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore quota or serialization errors */ }
   for (const listener of listeners) listener();
 }
+function handleCrossTabStorage(event: StorageEvent): void {
+  const storage = getSafeStorage();
+  if (event.storageArea && storage && event.storageArea !== storage) return;
+  if (event.key !== WORKSPACE_STORAGE_KEY) return;
+  if (!event.newValue) {
+    memoryState = cloneSeedState();
+  } else {
+    try {
+      const parsed: unknown = JSON.parse(event.newValue);
+      if (!isValidWorkspaceState(parsed)) return;
+      memoryState = parsed;
+    } catch {
+      return;
+    }
+  }
+  for (const listener of listeners) listener();
+}
 export const getState = (): WorkspaceState => (memoryState ??= loadState());
 export const subscribe = (listener: Listener): (() => void) => {
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  if (!storageListenerAttached && typeof window !== "undefined") {
+    window.addEventListener("storage", handleCrossTabStorage);
+    storageListenerAttached = true;
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0 && storageListenerAttached && typeof window !== "undefined") {
+      window.removeEventListener("storage", handleCrossTabStorage);
+      storageListenerAttached = false;
+    }
+  };
 };
 
 const mapById = <T extends { id: string }>(items: T[], id: string, fn: (x: T) => T): T[] =>
@@ -80,25 +113,6 @@ function diffIsoDays(fromDate: string, toDate: string): number | null {
   return Math.round((Date.UTC(Number(b[1]), Number(b[2]) - 1, Number(b[3])) - Date.UTC(Number(a[1]), Number(a[2]) - 1, Number(a[3]))) / 86_400_000);
 }
 
-function inferFolderForMail(mail: MailMessage): string {
-  const text = `${mail.labels.join(" ")} ${mail.subject}`.toLowerCase();
-  if (mail.accountId === "acc-community" || text.includes("pantry") || text.includes("mutual aid")) return "Mutual Aid";
-  if (text.includes("robotics") || text.includes("rover")) return "Robotics Club";
-  if (text.includes("math 210") || text.includes("eigen")) return "MATH 210 Linear Algebra";
-  if (text.includes("psyc 105") || text.includes("memory")) return "PSYC 105 Cognitive Psych";
-  return "CS 201 Algorithms";
-}
-
-function isValidYmd(y: number, mo: number, d: number): boolean {
-  const dt = new Date(y, mo, d);
-  return mo >= 0 && mo <= 11 && d >= 1 && d <= 31 && dt.getFullYear() === y && dt.getMonth() === mo && dt.getDate() === d;
-}
-function to24h(hourRaw: number, meridiem?: string): string {
-  const tag = meridiem?.toLowerCase();
-  const h = tag === "pm" && hourRaw < 12 ? hourRaw + 12 : tag === "am" && hourRaw === 12 ? 0 : hourRaw;
-  return String(Math.min(23, Math.max(0, h))).padStart(2, "0");
-}
-
 export type AddResourceInput = Omit<ResourceItem, "id" | "createdAt" | "updatedAt"> &
   Partial<Pick<ResourceItem, "id" | "createdAt" | "updatedAt">>;
 export interface SendNewMailInput { accountId: string; toEmail: string; subject: string; body: string; }
@@ -122,16 +136,18 @@ export const toggleResourceFavorite = (id: string): void => {
   const s = getState();
   commit({ ...s, resources: mapById(s.resources, id, (r) => ({ ...r, isFavorite: !r.isFavorite })) });
 };
-export const restoreResource = (item: ResourceItem, index?: number): void => {
+export const restoreResource = (item: ResourceItem, index?: number, extraEventIds?: ReadonlyArray<string>): void => {
   const s = getState();
   const resources = insertAt(s.resources, item, index);
-  if (resources !== s.resources) commit({ ...s, resources });
+  if (resources !== s.resources) commit({ ...s, resources, events: restoreResourceLinks(s.events, item, extraEventIds) });
 };
 
 export function upsertEvent(event: CalendarEvent): CalendarEvent {
   const s = getState();
-  const exists = s.events.some((e) => e.id === event.id);
-  commit({ ...s, events: exists ? mapById(s.events, event.id, () => event) : [...s.events, event] });
+  const prev = s.events.find((e) => e.id === event.id);
+  const events = prev ? mapById(s.events, event.id, () => event) : [...s.events, event];
+  const resources = syncResourceEventLinks(s.resources, event.id, prev?.linkedResourceId, event.linkedResourceId);
+  commit({ ...s, events, resources });
   return event;
 }
 export function upsertEventsBatch(incoming: CalendarEvent[]): number {
@@ -139,7 +155,8 @@ export function upsertEventsBatch(incoming: CalendarEvent[]): number {
   const s = getState();
   const map = new Map<string, CalendarEvent>(s.events.map((e) => [e.id, e]));
   for (const ev of incoming) map.set(ev.id, ev);
-  commit({ ...s, events: Array.from(map.values()) });
+  const resources = syncResourceEventLinksBatch(s.resources, s.events, incoming);
+  commit({ ...s, events: Array.from(map.values()), resources });
   return incoming.length;
 }
 export const moveEventDate = (id: string, nextDate: string): void => {
@@ -161,10 +178,10 @@ export const toggleEventDone = (id: string): void => {
   const s = getState();
   commit({ ...s, events: mapById(s.events, id, (e) => ({ ...e, status: e.status === "done" ? "confirmed" : "done" })) });
 };
-export const restoreEvent = (event: CalendarEvent, index?: number): void => {
+export const restoreEvent = (event: CalendarEvent, index?: number, extraResourceIds?: ReadonlyArray<string>): void => {
   const s = getState();
   const events = insertAt(s.events, event, index);
-  if (events !== s.events) commit({ ...s, events });
+  if (events !== s.events) commit({ ...s, events, resources: restoreEventLinks(s.resources, event, extraResourceIds) });
 };
 export const updateCalendarPrefs = (patch: Partial<CalendarPrefs>): void => {
   const s = getState();
@@ -191,13 +208,15 @@ export const restoreMail = (message: MailMessage, index?: number): void => {
   if (messages !== s.messages) commit({ ...s, messages });
 };
 export const deleteResource = (id: string): ResourceItem | null => {
-  const { found, next } = removeById(getState().resources, id);
-  if (found) commit({ ...getState(), resources: next });
+  const s = getState();
+  const { found, next } = removeById(s.resources, id);
+  if (found) commit({ ...s, resources: next, events: unlinkResourceFromEvents(s.events, id) });
   return found;
 };
 export const deleteEvent = (id: string): CalendarEvent | null => {
-  const { found, next } = removeById(getState().events, id);
-  if (found) commit({ ...getState(), events: next });
+  const s = getState();
+  const { found, next } = removeById(s.events, id);
+  if (found) commit({ ...s, events: next, resources: unlinkEventFromResources(s.resources, id) });
   return found;
 };
 export function sendReply(mailId: string, body: string): MailReplyMessage | null {
@@ -233,49 +252,14 @@ export const markAllRead = (accountId?: string): void => {
 };
 
 export function saveAttachmentToResources(mail: MailMessage, att: MailAttachment, folder?: string): ResourceItem {
-  const dotIdx = att.filename.lastIndexOf(".");
-  const baseTitle = (dotIdx > 0 ? att.filename.slice(0, dotIdx) : att.filename).replace(/[-_]+/g, " ").trim() || att.filename;
-  const existing = getState().resources.find((r) => r.sourceMailId === mail.id && r.kind === att.resourceKind && r.title.toLowerCase() === baseTitle.toLowerCase());
-  if (existing) return existing;
-  return addResource({
-    title: baseTitle, kind: att.resourceKind, folder: folder ?? inferFolderForMail(mail), tags: ["from-mail", att.resourceKind],
-    isFavorite: false, excerpt: att.previewText.replace(/\s+/g, " ").slice(0, 140), content: att.previewText,
-    slides: att.slides, sheet: att.sheet, imageDataUrl: att.imageDataUrl, sourceMailId: mail.id,
-    fileSizeLabel: att.sizeLabel, mimeType: att.mimeType,
-  });
+  const s = getState();
+  const result = saveMailAttachmentIntoState(s.resources, s.events, mail, att, () => nextId("res"), folder);
+  if (result.changed) commit({ ...s, resources: result.resources, events: result.events });
+  return result.item;
 }
 
 export function buildEventDraftFromMail(mail: MailMessage): CalendarEvent {
-  if (mail.suggestedEvent) {
-    const se = mail.suggestedEvent;
-    return {
-      id: nextId("evt"), title: se.title, date: se.date, startTime: se.startTime, endTime: se.endTime, location: se.location,
-      category: se.category, color: CATEGORY_COLOR_MAP[se.category], status: "confirmed",
-      notes: `From ${mail.fromName}: ${mail.preview}`, sourceMailId: mail.id,
-    };
-  }
-  const text = `${mail.subject}\n${mail.body}`;
-  let date = offsetDateIso(1);
-  const isoMatch = /\b(\d{4})-(\d{2})-(\d{2})\b/.exec(text);
-  if (isoMatch && isValidYmd(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]))) date = isoMatch[0];
-  else {
-    const mdMatch = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})\b/i.exec(text);
-    const [yr, month, day] = [new Date().getFullYear(), mdMatch?.[1] ? MONTH_INDEX[mdMatch[1].toLowerCase()] : undefined, Number(mdMatch?.[2] ?? 0)];
-    if (typeof month === "number" && isValidYmd(yr, month, day)) date = `${yr}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-  }
-  const timeMatch = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*[–-]\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i.exec(text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, " "));
-  const hasTimeHint = Boolean(timeMatch && (timeMatch[2] || timeMatch[3] || timeMatch[5] || timeMatch[6]));
-  const [sh, eh, endMer] = [Number(timeMatch?.[1] ?? 0), Number(timeMatch?.[4] ?? 0), timeMatch?.[6]?.toLowerCase()];
-  const startMer = timeMatch?.[3]?.toLowerCase() ?? (endMer && (eh === 12 ? sh === 12 : sh <= eh || sh === 12) ? endMer : undefined);
-  const locMatch = /(?:location|room|in|at)\s*[: ]\s*([A-Z][A-Za-z0-9 ]{2,34}?)(?=[.,\n]|$)/.exec(mail.body);
-  const category: CalendarCategory = mail.accountId === "acc-community" ? "community" : "personal";
-  return {
-    id: nextId("evt"), title: mail.subject.slice(0, 80), date,
-    startTime: hasTimeHint && timeMatch?.[1] ? `${to24h(sh, startMer)}:${timeMatch[2] ?? "00"}` : undefined,
-    endTime: hasTimeHint && timeMatch?.[4] ? `${to24h(eh, endMer ?? timeMatch[3])}:${timeMatch[5] ?? "00"}` : undefined,
-    location: locMatch?.[1]?.trim(), category, color: CATEGORY_COLOR_MAP[category],
-    status: "provisional", notes: mail.preview, sourceMailId: mail.id,
-  };
+  return parseMailEventDraft(mail, getState().resources, nextId("evt"));
 }
 
 export const resetDemoData = (): void => commit(cloneSeedState());
