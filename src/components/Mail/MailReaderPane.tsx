@@ -90,10 +90,15 @@ export const MailReaderPane = memo(function MailReaderPane({
 
   const paragraphs = message.body.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
   const suggested = message.suggestedEvent;
-  const scheduledEvent = events?.find((ev) =>
-    ev.sourceMailId === message.id ||
-    (suggested && ev.date === suggested.date && ev.title.trim().toLowerCase() === suggested.title.trim().toLowerCase()),
-  );
+  const scheduledEvent =
+    events?.find((ev) => ev.sourceMailId === message.id) ??
+    (suggested
+      ? events?.find(
+          (ev) =>
+            ev.date === suggested.date &&
+            ev.title.trim().toLowerCase() === suggested.title.trim().toLowerCase(),
+        )
+      : undefined);
   const metaLineItems = [
     ...(account ? [account.label] : []),
     ...message.labels.filter(
@@ -109,7 +114,7 @@ export const MailReaderPane = memo(function MailReaderPane({
       <MailReaderToolbar
         message={message}
         replyOpen={replyOpen}
-        hideAddToCalendar={Boolean(suggested)}
+        hideAddToCalendar={Boolean(suggested || scheduledEvent)}
         onBack={onBack}
         onToggleRead={onToggleRead}
         onToggleStar={onToggleStar}

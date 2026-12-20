@@ -5,132 +5,57 @@ import { exportEventsToIcs, parseIcsToEvents } from "./ics";
 describe("ics export and parse", () => {
   it("roundtrips an all-day single-day event", () => {
     const input: CalendarEvent = {
-      id: "evt-all-day",
-      title: "Project Milestone Due",
-      date: "2026-05-14",
-      location: "Campus Portal",
-      category: "deadline",
-      color: "amber",
-      status: "confirmed",
-      notes: "Upload final writeup before midnight.",
+      id: "evt-all-day", title: "Project Milestone Due", date: "2026-05-14", location: "Campus Portal",
+      category: "deadline", color: "amber", status: "confirmed", notes: "Upload final writeup before midnight.",
     };
-
     const ics = exportEventsToIcs([input]);
     expect(ics).toContain("DTSTART;VALUE=DATE:20260514");
     expect(ics).toContain("DTEND;VALUE=DATE:20260515");
-
     const parsed = parseIcsToEvents(ics);
     expect(parsed).toHaveLength(1);
-    expect(parsed[0]).toEqual({
-      id: "evt-all-day",
-      title: "Project Milestone Due",
-      date: "2026-05-14",
-      location: "Campus Portal",
-      category: "deadline",
-      color: "amber",
-      status: "confirmed",
-      notes: "Upload final writeup before midnight.",
-    });
+    expect(parsed[0]).toEqual({ ...input });
   });
 
   it("roundtrips a multi-day all-day event preserving inclusive endDate", () => {
     const input: CalendarEvent = {
-      id: "evt-multi-day",
-      title: "Campus Civic Sprint",
-      date: "2026-06-08",
-      endDate: "2026-06-10",
-      location: "Innovation Studio",
-      category: "club",
-      color: "violet",
-      status: "provisional",
+      id: "evt-multi-day", title: "Campus Civic Sprint", date: "2026-06-08", endDate: "2026-06-10",
+      location: "Innovation Studio", category: "club", color: "violet", status: "provisional",
     };
-
     const ics = exportEventsToIcs([input]);
     expect(ics).toContain("DTSTART;VALUE=DATE:20260608");
     expect(ics).toContain("DTEND;VALUE=DATE:20260611");
     expect(ics).toContain("STATUS:TENTATIVE");
-
     const parsed = parseIcsToEvents(ics);
     expect(parsed).toHaveLength(1);
     expect(parsed[0]).toMatchObject({
-      id: "evt-multi-day",
-      title: "Campus Civic Sprint",
-      date: "2026-06-08",
-      endDate: "2026-06-10",
-      location: "Innovation Studio",
-      category: "club",
-      color: "violet",
-      status: "provisional",
+      id: "evt-multi-day", title: "Campus Civic Sprint", date: "2026-06-08", endDate: "2026-06-10",
+      location: "Innovation Studio", category: "club", color: "violet", status: "provisional",
     });
   });
 
   it("roundtrips timed events and defaults missing endTime to +1 hour", () => {
     const explicit: CalendarEvent = {
-      id: "evt-timed",
-      title: "CS 201 Lecture",
-      date: "2026-05-15",
-      startTime: "09:30",
-      endTime: "11:00",
-      location: "Science Hall 204",
-      category: "course",
-      color: "blue",
-      status: "confirmed",
+      id: "evt-timed", title: "CS 201 Lecture", date: "2026-05-15", startTime: "09:30", endTime: "11:00",
+      location: "Science Hall 204", category: "course", color: "blue", status: "confirmed",
     };
     const lateNoEnd: CalendarEvent = {
-      id: "evt-late",
-      title: "Night Lab Check",
-      date: "2026-05-15",
-      startTime: "23:15",
-      category: "personal",
-      color: "ink",
-      status: "confirmed",
+      id: "evt-late", title: "Night Lab Check", date: "2026-05-15", startTime: "23:15",
+      category: "personal", color: "ink", status: "confirmed",
     };
-
-    const ics = exportEventsToIcs([explicit, lateNoEnd]);
-    const parsed = parseIcsToEvents(ics);
+    const parsed = parseIcsToEvents(exportEventsToIcs([explicit, lateNoEnd]));
     expect(parsed).toHaveLength(2);
-    expect(parsed[0]).toMatchObject({
-      id: "evt-timed",
-      date: "2026-05-15",
-      startTime: "09:30",
-      endTime: "11:00",
-      category: "course",
-      color: "blue",
-    });
-    expect(parsed[1]).toMatchObject({
-      id: "evt-late",
-      date: "2026-05-15",
-      startTime: "23:15",
-      endTime: "00:15",
-      endDate: "2026-05-16",
-      category: "personal",
-      color: "ink",
-    });
+    expect(parsed[0]).toMatchObject({ id: "evt-timed", date: "2026-05-15", startTime: "09:30", endTime: "11:00", category: "course", color: "blue" });
+    expect(parsed[1]).toMatchObject({ id: "evt-late", date: "2026-05-15", startTime: "23:15", endTime: "00:15", endDate: "2026-05-16", category: "personal", color: "ink" });
   });
 
   it("roundtrips multi-day timed events", () => {
     const input: CalendarEvent = {
-      id: "evt-overnight",
-      title: "Observatory Watch",
-      date: "2026-07-01",
-      endDate: "2026-07-02",
-      startTime: "21:00",
-      endTime: "02:30",
-      category: "community",
-      color: "green",
-      status: "confirmed",
+      id: "evt-overnight", title: "Observatory Watch", date: "2026-07-01", endDate: "2026-07-02",
+      startTime: "21:00", endTime: "02:30", category: "community", color: "green", status: "confirmed",
     };
-
     const parsed = parseIcsToEvents(exportEventsToIcs([input]));
     expect(parsed).toHaveLength(1);
-    expect(parsed[0]).toMatchObject({
-      date: "2026-07-01",
-      endDate: "2026-07-02",
-      startTime: "21:00",
-      endTime: "02:30",
-      category: "community",
-      color: "green",
-    });
+    expect(parsed[0]).toMatchObject({ date: "2026-07-01", endDate: "2026-07-02", startTime: "21:00", endTime: "02:30", category: "community", color: "green" });
   });
 
   it("escapes and unescapes semicolons, commas, backslashes, and newlines", () => {
@@ -287,5 +212,33 @@ describe("ics export and parse", () => {
     expect(parsed).toHaveLength(1);
     expect(parsed[0].title).toBe("Midterm Review");
     expect(parsed[0].notes).toBe("Bring notes");
+  });
+
+  it("parses quoted RFC 5545 parameter values containing colons and semicolons", () => {
+    const quotedIcs = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT",
+      "UID:quoted-params",
+      'DTSTART;TZID="UTC+01:00":20260420T090000',
+      'SUMMARY;ALTREP="http://example.org:8080/x;v=1":Brief',
+      "END:VEVENT", "END:VCALENDAR",
+    ].join("\r\n");
+
+    const parsed = parseIcsToEvents(quotedIcs);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]).toMatchObject({ id: "quoted-params", title: "Brief", date: "2026-04-20", startTime: "09:00" });
+  });
+
+  it("rejects UTC Z timestamps that roll over invalid calendar dates", () => {
+    const rolloverIcs = [
+      "BEGIN:VCALENDAR", "VERSION:2.0",
+      "BEGIN:VEVENT", "UID:bad-utc-feb", "DTSTART:20260230T120000Z", "SUMMARY:Bad Feb UTC", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:bad-utc-apr", "DTSTART:20260431T090000Z", "SUMMARY:Bad Apr UTC", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:ok-utc", "DTSTART:20260512T120000Z", "SUMMARY:Valid UTC", "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+
+    const parsed = parseIcsToEvents(rolloverIcs);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].id).toBe("ok-utc");
   });
 });

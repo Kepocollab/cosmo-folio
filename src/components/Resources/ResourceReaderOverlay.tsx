@@ -107,7 +107,7 @@ export function ResourceReaderOverlay({
     [resource?.sourceMailId, messages],
   );
   const visibleLinkedEvents = linkedEvents.slice(0, 2);
-  const chipCls = "js-press inline-flex h-7 max-w-[260px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] px-2.5 text-[12px] font-medium text-[var(--fg)] transition-colors duration-150 hover:border-[var(--line-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]";
+  const chipCls = "js-press inline-flex h-7 max-w-[160px] lg:max-w-[220px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] px-2.5 text-[12px] font-medium text-[var(--fg)] transition-colors duration-150 hover:border-[var(--line-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]";
   const renderEventChip = (ev: CalendarEvent) => (
     <button key={ev.id} type="button" onClick={() => { onClose(); onOpenEvent(ev.id, ev.date); }} className={chipCls}>
       <Calendar className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" strokeWidth={1.8} />
@@ -207,7 +207,7 @@ export function ResourceReaderOverlay({
               </div>
             )}
 
-            <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[var(--bg)] px-4 py-6 sm:px-8 sm:py-8">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[var(--bg)] px-4 py-6 sm:px-8 sm:py-8">
               {(resource.kind === "note" || resource.kind === "pdf") && (
                 <ResourceMarkdownEditor
                   key={resource.id}
@@ -266,7 +266,7 @@ export function ResourceReaderOverlay({
                   )}
                 </div>
               )}
-            </main>
+            </div>
           </motion.div>
         </motion.div>
       )}

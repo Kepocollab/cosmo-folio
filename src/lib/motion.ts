@@ -27,7 +27,7 @@ export const TWEEN_POPOVER: Transition = {
 };
 
 export const TWEEN_DRAWER_EXIT: Transition = {
-  duration: 0.26,
+  duration: 0.22,
   ease: EASE_OUT,
 };
 
@@ -78,14 +78,14 @@ export const DIALOG_VARIANTS: Variants = {
     opacity: 0,
     scale: 0.975,
     y: 6,
-    transition: { duration: 0.24, ease: EASE_OUT },
+    transition: { duration: 0.22, ease: EASE_OUT },
   },
 };
 
 export const SCRIM_VARIANTS: Variants = {
   initial: { opacity: 0 },
   animate: { opacity: 1, transition: TWEEN_SCRIM },
-  exit: { opacity: 0, transition: { duration: 0.24, ease: EASE_OUT } },
+  exit: { opacity: 0, transition: { duration: 0.22, ease: EASE_OUT } },
 };
 
 export const BANNER_VARIANTS: Variants = {

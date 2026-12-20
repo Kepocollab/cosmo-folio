@@ -54,7 +54,7 @@ export const MailHeader = memo(function MailHeader({
           title={showArchived ? "Back to inbox" : "View archived messages"}
           className={`js-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium transition-colors duration-150 ${
             showArchived
-              ? "border border-[var(--line-strong)] bg-[var(--surface-hover)] text-[var(--fg)]"
+              ? "bg-[var(--surface-hover)] text-[var(--fg)]"
               : "js-btn-ghost"
           }`}
         >
@@ -75,7 +75,7 @@ export const MailHeader = memo(function MailHeader({
             onClick={onMarkAllRead}
             title="Mark all inbox messages as read"
             aria-label="Mark all read"
-            className="js-btn-ghost inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] px-2.5 text-[12.5px] font-medium whitespace-nowrap hover:border-[var(--line-strong)]"
+            className="js-btn-ghost inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium whitespace-nowrap"
           >
             <CheckCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
             <span>Mark all read</span>

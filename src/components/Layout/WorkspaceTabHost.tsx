@@ -1,6 +1,4 @@
-import { useCallback, type CSSProperties } from "react";
-import { CalendarView } from "../Calendar/CalendarView";
-import { MailView } from "../Mail/MailView";
+import { Suspense, lazy, useCallback, useEffect, useState, type CSSProperties } from "react";
 import { ResourcesView } from "../Resources/ResourcesView";
 import { ErrorBoundary } from "../shared/ErrorBoundary";
 import type {
@@ -12,6 +10,13 @@ import type {
   ResourceItem,
   WorkspaceState,
 } from "../../types";
+
+const CalendarView = lazy(() =>
+  import("../Calendar/CalendarView").then((m) => ({ default: m.CalendarView }))
+);
+const MailView = lazy(() =>
+  import("../Mail/MailView").then((m) => ({ default: m.MailView }))
+);
 
 export interface WorkspaceTabHostProps {
   activeTab: MainTab;
@@ -98,6 +103,22 @@ export function WorkspaceTabHost({
     [onJumpToCalendar]
   );
 
+  const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<MainTab>>(
+    () => new Set([activeTab])
+  );
+
+  useEffect(() => {
+    setVisitedTabs((prev) => {
+      if (prev.has(activeTab)) return prev;
+      const next = new Set(prev);
+      next.add(activeTab);
+      return next;
+    });
+  }, [activeTab]);
+
+  const shouldMountTab = (tab: MainTab) =>
+    visitedTabs.has(tab) || activeTab === tab || leavingTab === tab;
+
   const enterStyle = {
     "--view-shift": viewDir > 0 ? "10px" : viewDir < 0 ? "-10px" : "0px",
   } as CSSProperties;
@@ -154,26 +175,30 @@ export function WorkspaceTabHost({
         className={slotClass("calendar")}
       >
         <ErrorBoundary variant="panel" resetKey="calendar">
-          <CalendarView
-            events={state.events}
-            resources={state.resources}
-            messages={state.messages}
-            prefs={state.calendarPrefs}
-            isActive={activeTab === "calendar"}
-            focusRequest={calendarFocus}
-            newModalOpen={newModalTab === "calendar"}
-            onCloseNewModal={onCloseNewModal}
-            onUpsertEvent={onUpsertEvent}
-            onUpsertEventsBatch={onUpsertEventsBatch}
-            onMoveEventDate={onMoveEventDate}
-            onMoveTimedEvent={onMoveTimedEvent}
-            onToggleDone={onToggleEventDone}
-            onDeleteEvent={onDeleteEvent}
-            onUpdatePrefs={onUpdateCalendarPrefs}
-            onOpenResource={onOpenResourceById}
-            onOpenMail={onOpenMailById}
-            onNotify={onNotify}
-          />
+          {shouldMountTab("calendar") && (
+            <Suspense fallback={<div className="h-full w-full bg-[var(--bg)]" aria-hidden="true" />}>
+              <CalendarView
+                events={state.events}
+                resources={state.resources}
+                messages={state.messages}
+                prefs={state.calendarPrefs}
+                isActive={activeTab === "calendar"}
+                focusRequest={calendarFocus}
+                newModalOpen={newModalTab === "calendar"}
+                onCloseNewModal={onCloseNewModal}
+                onUpsertEvent={onUpsertEvent}
+                onUpsertEventsBatch={onUpsertEventsBatch}
+                onMoveEventDate={onMoveEventDate}
+                onMoveTimedEvent={onMoveTimedEvent}
+                onToggleDone={onToggleEventDone}
+                onDeleteEvent={onDeleteEvent}
+                onUpdatePrefs={onUpdateCalendarPrefs}
+                onOpenResource={onOpenResourceById}
+                onOpenMail={onOpenMailById}
+                onNotify={onNotify}
+              />
+            </Suspense>
+          )}
         </ErrorBoundary>
       </div>
 
@@ -184,31 +209,35 @@ export function WorkspaceTabHost({
         className={slotClass("mail")}
       >
         <ErrorBoundary variant="panel" resetKey="mail">
-          <MailView
-            accounts={state.mailAccounts}
-            messages={state.messages}
-            resources={state.resources}
-            events={state.events}
-            calendarPrefs={state.calendarPrefs}
-            isActive={activeTab === "mail"}
-            selectedMailRequest={mailFocus}
-            composeModalOpen={newModalTab === "mail"}
-            onCloseComposeModal={onCloseNewModal}
-            onToggleRead={onToggleMailRead}
-            onToggleStar={onToggleMailStar}
-            onArchiveMail={onArchiveMail}
-            onUnarchiveMail={onUnarchiveMail}
-            onDeleteMail={onDeleteMail}
-            onSendReply={onSendReply}
-            onSendNewMail={onSendNewMail}
-            onMarkAllRead={onMarkAllRead}
-            onSaveAttachmentToResources={onSaveAttachmentToResources}
-            onBuildEventDraft={onBuildEventDraft}
-            onUpsertEvent={onUpsertEvent}
-            onOpenResource={onOpenResourceById}
-            onJumpToCalendar={onJumpToCalendar}
-            onNotify={onNotify}
-          />
+          {shouldMountTab("mail") && (
+            <Suspense fallback={<div className="h-full w-full bg-[var(--bg)]" aria-hidden="true" />}>
+              <MailView
+                accounts={state.mailAccounts}
+                messages={state.messages}
+                resources={state.resources}
+                events={state.events}
+                calendarPrefs={state.calendarPrefs}
+                isActive={activeTab === "mail"}
+                selectedMailRequest={mailFocus}
+                composeModalOpen={newModalTab === "mail"}
+                onCloseComposeModal={onCloseNewModal}
+                onToggleRead={onToggleMailRead}
+                onToggleStar={onToggleMailStar}
+                onArchiveMail={onArchiveMail}
+                onUnarchiveMail={onUnarchiveMail}
+                onDeleteMail={onDeleteMail}
+                onSendReply={onSendReply}
+                onSendNewMail={onSendNewMail}
+                onMarkAllRead={onMarkAllRead}
+                onSaveAttachmentToResources={onSaveAttachmentToResources}
+                onBuildEventDraft={onBuildEventDraft}
+                onUpsertEvent={onUpsertEvent}
+                onOpenResource={onOpenResourceById}
+                onJumpToCalendar={onJumpToCalendar}
+                onNotify={onNotify}
+              />
+            </Suspense>
+          )}
         </ErrorBoundary>
       </div>
     </main>

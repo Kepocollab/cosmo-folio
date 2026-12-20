@@ -66,8 +66,10 @@
   textarea:focus-visible,
   .js-field:focus,
   .js-field:focus-visible,
-  .js-field *:focus,
-  .js-field *:focus-visible {
+  .js-field input:focus,
+  .js-field input:focus-visible,
+  .js-field textarea:focus,
+  .js-field textarea:focus-visible {
     outline: none;
     box-shadow: none;
   }
@@ -101,7 +103,7 @@
 .js-reading-measure {
   max-width: 68ch;
   font-size: 16.5px;
-  line-height: 1.7;
+  line-height: 1.72;
 }
 
 .js-rule-ink {

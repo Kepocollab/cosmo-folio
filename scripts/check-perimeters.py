@@ -44,6 +44,11 @@ MODE_WAIT_RE = re.compile(
     r"\bmode\s*=\s*(?:\"wait\"|'wait'|\{\s*(?:\"wait\"|'wait')\s*\})"
 )
 HEIGHT_AUTO_RE = re.compile(r"\bheight\s*:\s*(?:\"auto\"|'auto')")
+DANGEROUS_HTML_RE = re.compile(r"\bdangerouslySetInnerHTML\b")
+INNER_HTML_RE = re.compile(r"\.innerHTML\s*(?:\+=|=)(?!=)")
+EVAL_CALL_RE = re.compile(r"(?<![.$\w])eval\s*\(")
+NEW_FUNCTION_RE = re.compile(r"\bnew\s+Function\b")
+JS_PROTO_RE = re.compile(r"[\"'`]\s*javascript\s*:", re.I)
 
 
 def rel(path: pathlib.Path) -> str:
@@ -300,6 +305,21 @@ def check_height_auto_motion() -> None:
                 )
 
 
+def check_security_sinks() -> None:
+    for path in files_under("src", {".ts", ".tsx"}):
+        _, cf, code = js_texts(path)
+        for regex, msg in (
+            (DANGEROUS_HTML_RE, "dangerouslySetInnerHTML forbidden"),
+            (INNER_HTML_RE, ".innerHTML assignment forbidden"),
+            (EVAL_CALL_RE, "eval() forbidden"),
+            (NEW_FUNCTION_RE, "new Function forbidden"),
+        ):
+            for m in regex.finditer(code):
+                add_error("NO_SECURITY_SINK", path, line_of(code, m.start()), msg)
+        for m in JS_PROTO_RE.finditer(cf):
+            add_error("NO_SECURITY_SINK", path, line_of(cf, m.start()), "javascript: URL forbidden")
+
+
 def main() -> int:
     for check in (
         check_native_select,
@@ -309,6 +329,7 @@ def main() -> int:
         check_layout_id,
         check_animate_presence_wait,
         check_height_auto_motion,
+        check_security_sinks,
     ):
         check()
 

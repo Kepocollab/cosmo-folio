@@ -107,7 +107,7 @@ export function MailAttachmentPreviewModal({
 
           {displayAtt.resourceKind === "image" && displayAtt.imageDataUrl ? (
             <div className="space-y-3">
-              <div className="flex items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface-alt)] p-4">
+              <div className="flex items-center justify-center rounded-[14px] bg-[var(--surface-alt)] p-4">
                 <img
                   src={themeAwareSvgUrl(displayAtt.imageDataUrl, isDark)}
                   alt={displayAtt.filename}
@@ -121,7 +121,7 @@ export function MailAttachmentPreviewModal({
               )}
             </div>
           ) : displayAtt.resourceKind === "spreadsheet" && displayAtt.sheet ? (
-            <div className="overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+            <div className="overflow-x-auto overscroll-x-contain rounded-[14px] bg-[var(--surface-alt)]">
               <table className="w-full border-collapse text-left text-[13px] tabular-nums">
                 <thead>
                   <tr className="border-b border-[var(--line)] bg-[var(--surface-alt)] text-[var(--muted)]">
@@ -134,7 +134,7 @@ export function MailAttachmentPreviewModal({
                 </thead>
                 <tbody className="divide-y divide-[var(--line)] text-[var(--fg)]">
                   {displayAtt.sheet.rows.map((row, rIdx) => (
-                    <tr key={rIdx} className="hover:bg-[var(--surface-alt)]/60">
+                    <tr key={rIdx} className="hover:bg-[var(--surface)]/60">
                       {displayAtt.sheet?.columns.map((col, cIdx) => (
                         <td key={`${rIdx}-${col}`} className="whitespace-nowrap px-3.5 py-2">
                           {row[cIdx] ?? ""}
@@ -149,7 +149,7 @@ export function MailAttachmentPreviewModal({
             <div className="space-y-3">
               <div
                 key={activeSlide.id}
-                className="js-tab-glide flex aspect-[16/9] w-full flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--surface-alt)]/55 p-6 sm:p-8"
+                className="js-tab-glide flex aspect-[16/9] w-full flex-col justify-between rounded-[14px] bg-[var(--surface-alt)] p-6 sm:p-8"
               >
                 <div>
                   <p className="tabular-nums text-[12px] font-medium text-[var(--muted)]">
@@ -201,7 +201,7 @@ export function MailAttachmentPreviewModal({
               )}
             </div>
           ) : (
-            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-alt)]/50 px-5 py-5 sm:px-6">
+            <div className="rounded-[14px] bg-[var(--surface-alt)] px-5 py-5 sm:px-6">
               <div className="js-reading-measure space-y-2.5 text-[15px] leading-[1.7] text-[var(--fg)]">
                 {displayAtt.previewText.split("\n").map((line, idx) => {
                   const trimmed = line.trim();

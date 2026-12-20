@@ -214,7 +214,7 @@ export function ResourceMarkdownEditor({
   return (
     <div className="mx-auto flex w-full max-w-[68ch] flex-col gap-5">
       <div className="flex items-center justify-between gap-3">
-        <SlidingSegmentedControl options={MODE_OPTIONS} value={mode} onChange={handleModeChange} ariaLabel="Document mode" buttonClassName="px-3.5 py-1 text-[13px]" />
+        <SlidingSegmentedControl options={MODE_OPTIONS} value={mode} onChange={handleModeChange} ariaLabel="Document mode" className="h-7" buttonClassName="h-full px-3 py-0.5 text-[12.5px]" />
         <span className="tabular-nums text-[12.5px] text-[var(--muted)]">{metaText}</span>
       </div>
 

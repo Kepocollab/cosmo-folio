@@ -142,7 +142,7 @@ export function NewResourceModal({ open, folders, onClose, onCreate }: NewResour
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="flex flex-col gap-1.5">
           <span className="text-[12.5px] font-medium text-[var(--muted)]">Type</span>
-          <SlidingSegmentedControl options={TYPE_OPTIONS} value={kind} onChange={handleKindChange} ariaLabel="Resource type" className="w-fit" buttonClassName="px-3.5 py-1.5 text-[13px]" />
+          <SlidingSegmentedControl options={TYPE_OPTIONS} value={kind} onChange={handleKindChange} ariaLabel="Resource type" className="h-7 w-fit" buttonClassName="h-full px-3 py-0.5 text-[12.5px]" />
         </div>
 
         <label className="flex flex-col gap-1.5">
@@ -165,7 +165,7 @@ export function NewResourceModal({ open, folders, onClose, onCreate }: NewResour
         <div className="pt-1">
           <input ref={fileInputRef} type="file" accept=".md,.txt,.csv,.svg" className="hidden" onChange={handleFileChange} />
           {imported ? (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-alt)] px-3 py-2 text-[13px]">
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-alt)] px-3 py-2 text-[13px]">
               <span className="min-w-0 truncate font-medium text-[var(--fg)]">{imported.name}</span>
               <div className="flex shrink-0 items-center gap-2">
                 <span className="tabular-nums text-[12px] text-[var(--muted)]">{imported.sizeLabel}</span>

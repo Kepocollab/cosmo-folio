@@ -201,23 +201,24 @@ export const ResourcesView = memo(function ResourcesView({
       onDragLeave={handleDragLeave}
       onDrop={(e) => { void handleDrop(e); }}
     >
+      <AnimatePresence>
+        {isDraggingOver && (
+          <motion.div
+            key="resources-drop-banner"
+            variants={BANNER_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className="pointer-events-none fixed inset-x-4 top-16 z-40 mx-auto flex max-w-md items-center justify-center gap-2.5 rounded-[14px] border-2 border-dashed border-[var(--line-strong)] bg-[var(--surface)]/96 px-5 py-4 text-center text-[14px] font-medium text-[var(--fg)] shadow-[var(--shadow-popover)] backdrop-blur-sm"
+          >
+            <Upload className="h-4 w-4 shrink-0 text-[var(--fg)]" strokeWidth={1.8} />
+            <span>Drop files to import into {dropTargetFolder}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div className="mx-auto w-full max-w-[1360px] space-y-5">
         <h1 className="sr-only">Resources</h1>
-        <AnimatePresence>
-          {isDraggingOver && (
-            <motion.div
-              key="resources-drop-banner"
-              variants={BANNER_VARIANTS}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              className="sticky top-3 z-30 flex items-center justify-center gap-2.5 rounded-[14px] border-2 border-dashed border-[var(--line-strong)] bg-[var(--surface)]/96 px-5 py-4 text-center text-[14px] font-medium text-[var(--fg)] shadow-[var(--shadow-popover)] backdrop-blur-sm"
-            >
-              <Upload className="h-4 w-4 shrink-0 text-[var(--fg)]" strokeWidth={1.8} />
-              <span>Drop files to import into {dropTargetFolder}</span>
-            </motion.div>
-          )}
-        </AnimatePresence>
 
         <ResourcesFilterBar
           sectionOptions={sectionOptions} section={section} onSelectSection={handleSelectSection}

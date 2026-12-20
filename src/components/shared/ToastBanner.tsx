@@ -31,13 +31,16 @@ export function ToastBanner({ toast, onDismiss }: ToastBannerProps) {
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-5 z-[160] grid place-items-center px-4">
+    <div
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      className="pointer-events-none fixed inset-x-0 bottom-5 z-[160] grid place-items-center px-4"
+    >
       <AnimatePresence>
         {toast && (
           <motion.div
             key={toast.id}
-            role="status"
-            aria-live="polite"
             variants={reduced ? REDUCED_BANNER : BANNER_VARIANTS}
             initial="initial"
             animate="animate"

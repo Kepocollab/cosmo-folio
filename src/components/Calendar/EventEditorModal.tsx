@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Trash2, X } from "lucide-react";
 import type {
   CalendarCategory,
@@ -84,7 +84,7 @@ export function EventEditorModal({
   const [notes, setNotes] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) { initKeyRef.current = null; return; }
     const key = `${mode ?? ""}:${initialEvent?.id ?? "new"}:${defaultDate}:${defaultStartTime ?? ""}:${defaultEndTime ?? ""}`;
     if (initKeyRef.current === key) return;

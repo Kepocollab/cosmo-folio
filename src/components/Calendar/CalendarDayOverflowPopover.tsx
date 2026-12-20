@@ -138,9 +138,9 @@ export function CalendarDayOverflowPopover({
             setOpen(true);
           }
         }}
-        className="js-btn-ghost js-press flex min-h-[24px] w-full items-center rounded-md px-1.5 text-left text-[11.5px] font-medium tabular-nums text-[var(--muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
+        className="js-btn-ghost js-press flex min-h-[24px] w-full items-center whitespace-nowrap rounded-md px-1.5 text-left text-[11.5px] font-medium tabular-nums text-[var(--muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
       >
-        +{overflowCount} more
+        +{overflowCount}<span className="hidden sm:inline">&nbsp;more</span>
       </button>
 
       {typeof document !== "undefined" &&

@@ -10,7 +10,7 @@ description: >-
 
 ## 1. Posture & Artistic Direction (`Operate + Read`)
 
-Folio adapts the design language of the reference Apple Editorial desktop workspace into a public-ready system for student and community life across three focused tabs: **Resources**, **Calendar**, and **Mail**.
+Folio adapts the design language of the reference Apple Editorial desktop workspace into a public-ready system for student and community life across three focused tabs: **Resources**, **Calendar**, and **Mail**. All HCI, Gestalt, accessibility, and 120Hz motion laws enforced alongside these tokens live in `.agents/rules/design-laws-and-heuristics.md`.
 
 - **Dual Posture:** **Operate** for fast navigation, filtering, scheduling, and inbox triage; **Read** for notes, slide decks, spreadsheets, PDF-style handouts, and email threads.
 - **Recognize Before Reading:** Give the user's real content the primary plane—document previews and readable prose in **Resources**, open time blocks in **Calendar**, message bodies in **Mail**—while locking global navigation landmarks (`Resources`, `Calendar`, `Mail`) in stable positions.
@@ -38,7 +38,8 @@ Folio adapts the design language of the reference Apple Editorial desktop worksp
 | Action Blue | `--accent` / `--accent-hover` | `#0066CC` / `#0052A3` | Primary CTA, links (`--accent-fg: #FFFFFF`) |
 | Action Tint | `--accent-tint` | `rgba(0, 102, 204, 0.10)` | Subtle active highlight wash |
 | Neutral Focus Edge | `--focus-ring-edge` | `#6E6E73` | Keyboard `:focus-visible` ring (non-inputs) |
-| Semantic Status | `--ok` / `--warn` / `--danger` / `--violet` | `#0B6E4B` / `#9A4E00` / `#BE0012` / `#6D4AFF` | Category coding & exception states (`10–12%` tints) |
+| Toggle Track (Off) | `--toggle-track-off` | `#6C6C72` | Unchecked switch track (WCAG 1.4.11 `>= 3:1` on canvas) |
+| Semantic Status | `--ok` / `--warn` / `--danger` / `--violet` | `#0B6E4B` / `#9A4E00` / `#BE0012` / `#5C3BE0` | Category coding & exception states (`10–12%` tints) |
 | Glass Chrome / Sheet | `--glass-chrome` / `--glass-surface` / `--glass-sheet` | `rgba(245,245,247,0.90)` / `rgba(255,255,255,0.96)` / `rgba(255,255,255,0.985)` | Translucent floating bars & popovers (`blur <= 16px`) |
 | Scrims | `--glass-scrim` / `--sheet-scrim` | `rgba(29,29,31,0.24)` / `rgba(29,29,31,0.12)` | Modal & drawer backdrops |
 
@@ -56,6 +57,7 @@ Folio adapts the design language of the reference Apple Editorial desktop worksp
 | Action Blue | `--accent` / `--accent-hover` | `#2997FF` / `#47A8FF` | Primary CTA (`--accent-fg: #000000`) |
 | Action Tint | `--accent-tint` | `rgba(41, 151, 255, 0.15)` | Active highlight wash |
 | Neutral Focus Edge | `--focus-ring-edge` | `#8E8E93` | Keyboard `:focus-visible` ring (non-inputs) |
+| Toggle Track (Off) | `--toggle-track-off` | `#8E8E93` | Unchecked switch track (WCAG 1.4.11 `>= 3:1` on surface) |
 | Semantic Status | `--ok` / `--warn` / `--danger` / `--violet` | `#30D158` / `#FF9F0A` / `#FF453A` / `#A78BFA` | Category coding & exception states (`14–15%` tints) |
 | Glass Chrome / Scrim | `--glass-chrome` / `--glass-scrim` | `rgba(22,22,23,0.88)` / `rgba(0,0,0,0.62)` | Dark translucent chrome & modal backdrop |
 
@@ -125,9 +127,9 @@ outerRadius = innerRadius + padding [+ borderWidth]
 | Tactile press | `--dur-press`, `.js-press`, `TAP_SPRING` | `150ms` (`150–160ms`) | `scale(0.96)` chips/buttons; `scale(0.985–0.992)` list rows |
 | Hover / border / fill | `--dur-fast` | `190ms` (`160–220ms`) | Background, border, and ink shift only (no row wobble) |
 | Origin popover / menu | `POPOVER_VARIANTS` | `220ms` in / `140ms` out | `scale(0.96 -> 1)` + `opacity`, origin matched to trigger |
-| Modal / overlay exit | `TWEEN_DRAWER_EXIT`, `DIALOG_VARIANTS` | `140–200ms` | Exits are always brisker than entrances |
+| Modal / overlay exit | `TWEEN_DRAWER_EXIT`, `DIALOG_VARIANTS`, `SCRIM_VARIANTS` | `140–220ms` (`<= 220ms`) | Exits are always strictly `<= 220ms` and brisker than entrances |
 | Drawers & accordions | `CollapsibleRegion`, `.js-grid-expand` | `280–440ms` | CSS Grid `0fr <-> 1fr` + `opacity` + `-4px` inner glide |
-| Views, tabs & cards | `.js-view-glide`, `.js-tab-glide`, `PANEL_VARIANTS` | `380–500ms` (`300–320ms` tab glide) | Directional `translate3d` glide + `opacity`, resting at `transform: none` |
+| Views, tabs & cards | `.js-view-glide`, `.js-tab-glide`, `PANEL_VARIANTS` | `380–500ms` (`300–320ms` tab glide) | Directional `translate3d` glide + `opacity` (CSS `@keyframes` rest at `transform: none`; Motion v12 variants omit `transitionEnd`) |
 | Capped list stagger | `STAGGER_CONTAINER`, `staggerDelay()`, `.js-mail-list-enter` | `<= 45ms` / item | **Capped at 6–8 items** (`<= 360ms` total) so lists never feel sluggish |
 
 ---
@@ -180,5 +182,5 @@ Never ship raw `{open && <div />}` pop-ins, native form dropdowns, or ad-hoc mot
 | **Geometry** | Concentric radii (`outer = inner + padding + border`); max 1 contour/unit; borderless ghost secondary toolbars |
 | **Typography** | SF Pro Display/Text (`-0.035em` H1, `16px` base, `68ch` prose), `tabular-nums` on every number |
 | **Primitives** | Uses `SlidingSegmentedControl`, `AnimatedTabPanel`, `CollapsibleRegion`, `AppSelect`, `DatePickerPopover`, `ModalShell` |
-| **Motion & 120Hz** | `cubic-bezier(0.22, 0.61, 0.36, 1)`, smooth GPU exits, capped `<= 45ms` stagger, zero `layoutId` / `mode="wait"` / `height: "auto"`, no `transitionEnd: { transform: "none" }` on Motion v12 `animate`, `overflow-y: scroll` |
-| **Accessibility** | Full `prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-contrast: more`, `@media (hover: hover)`, neutral focus rings |
+| **Motion & 120Hz** | `cubic-bezier(0.22, 0.61, 0.36, 1)`, smooth GPU exits strictly `<= 220ms`, capped `<= 45ms` stagger, zero `layoutId` / `mode="wait"` / `height: "auto"`, never use `transitionEnd: { transform: "none" }` on Motion v12 `animate`, `overflow-y: scroll` |
+| **Accessibility & Laws** | Full `prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-contrast: more`, `@media (hover: hover)`, neutral focus rings, and conformance with `.agents/rules/design-laws-and-heuristics.md` |

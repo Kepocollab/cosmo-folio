@@ -998,11 +998,15 @@ def run_e2e_persistence(browser: Browser, base_url: str, err_log: NetworkAndErro
             add_cal_btn.click()
             ev_modal2 = page.get_by_role("dialog", name="New event")
             ev_modal2.wait_for(state="visible")
+            page.wait_for_function(
+                '() => { const el = document.querySelector("#folio-ev-title"); return Boolean(el && el.value && el.value.trim().length > 0); }',
+                timeout=3000,
+            )
             suggested_title = ev_modal2.locator("#folio-ev-title").input_value()
             ev_modal2.get_by_role("button", name="Create", exact=True).click()
             ev_modal2.wait_for(state="hidden")
             settle(page, 420)
-            # Closing jumped EventDetailModal if open.
+            # Creating from Mail jumps to Calendar and auto-opens Event details; close it to inspect Mail live flip.
             detail_modal = page.get_by_role("dialog", name="Event details")
             if detail_modal.count() > 0 and detail_modal.is_visible():
                 page.keyboard.press("Escape")
@@ -1010,6 +1014,27 @@ def run_e2e_persistence(browser: Browser, base_url: str, err_log: NetworkAndErro
                 settle(page, 220)
             steps["mail_event_added_to_calendar"] = bool(suggested_title.strip())
             notes.append(f"mail_suggested_event={suggested_title}")
+            if not steps["mail_event_added_to_calendar"]:
+                errors.append("Suggested event modal title was empty when adding from Mail.")
+
+            # Verify live Mail <-> Calendar bridge flips to "In Calendar · View" and links back to the source email.
+            steps["bidirectional_event_to_mail_bridge"] = False
+            click_workspace_tab(page, "Mail")
+            in_cal_btn = page.locator('article button:has-text("In Calendar · View")').first
+            in_cal_btn.wait_for(state="visible")
+            in_cal_btn.click()
+            detail_modal2 = page.get_by_role("dialog", name="Event details")
+            detail_modal2.wait_for(state="visible")
+            source_mail_btn = detail_modal2.locator('button:has-text("CS 201 Midterm Scope")').first
+            source_mail_btn.wait_for(state="visible")
+            source_mail_btn.click()
+            detail_modal2.wait_for(state="hidden")
+            settle(page, 420)
+            reader_heading = page.locator('section[aria-label="Message reader"] h1', has_text="CS 201 Midterm Scope")
+            reader_heading.wait_for(state="visible")
+            steps["bidirectional_event_to_mail_bridge"] = reader_heading.is_visible()
+            if not steps["bidirectional_event_to_mail_bridge"]:
+                errors.append("Bidirectional Event details -> Mail bridge did not show 'CS 201 Midterm Scope'.")
 
             # 4) Toggle dark mode.
             theme_btn = page.locator('header button[aria-label="Switch to dark mode"]')
@@ -1040,6 +1065,33 @@ def run_e2e_persistence(browser: Browser, base_url: str, err_log: NetworkAndErro
             steps["persisted_mail_attachment"] = saved_att_persisted
             if not saved_att_persisted:
                 errors.append("Saved attachment 'CS201 Midterm Guide' not found in Resources after reload.")
+
+            img_health = page.evaluate(
+                """async () => {
+                  const imgs = Array.from(document.querySelectorAll("img"));
+                  for (const img of imgs) {
+                    img.scrollIntoView({ behavior: "instant", block: "center" });
+                    if (!img.complete) {
+                      await new Promise((resolve) => {
+                        const timer = setTimeout(resolve, 2000);
+                        img.addEventListener("load", () => { clearTimeout(timer); resolve(); }, { once: true });
+                        img.addEventListener("error", () => { clearTimeout(timer); resolve(); }, { once: true });
+                      });
+                    }
+                  }
+                  const broken = imgs
+                    .filter((img) => !img.complete || img.naturalWidth <= 0)
+                    .map((img) => img.getAttribute("alt") || (img.getAttribute("src") || "").slice(0, 48) || "img");
+                  const darkThemed = imgs.filter((img) => (img.getAttribute("src") || "").includes("%23161617") || (img.getAttribute("src") || "").includes("%23000000")).length;
+                  const scroller = document.querySelector(".js-scroll-page");
+                  if (scroller) scroller.scrollTop = 0;
+                  return { total: imgs.length, broken, darkThemed };
+                }"""
+            )
+            steps["dark_images_healthy"] = len(img_health["broken"]) == 0 and img_health["total"] > 0
+            notes.append(f"dark_images_total={img_health['total']} dark_themed={img_health['darkThemed']}")
+            if not steps["dark_images_healthy"]:
+                errors.append(f"Broken images after dark-mode reload: {img_health['broken']}")
 
             click_workspace_tab(page, "Calendar")
             qa_event_persisted = page.locator("text=QA Study Session").locator("visible=true").count() > 0

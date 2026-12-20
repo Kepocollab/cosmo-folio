@@ -60,7 +60,7 @@ export function MailComposeModal({
   const submitForm = () => {
     const cleanTo = toEmail.trim();
     const cleanBody = body.trim();
-    if (!cleanTo || !cleanTo.includes("@")) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanTo)) {
       setError("Enter a valid recipient email address.");
       toInputRef.current?.focus();
       return;

@@ -21,8 +21,7 @@
   .js-card-lift {
     transition:
       transform 320ms var(--ease-out),
-      border-color var(--dur-fast) ease,
-      box-shadow var(--dur-fast) ease;
+      border-color var(--dur-fast) ease;
   }
 
   .js-media-frame {
@@ -33,13 +32,12 @@
   @media (hover: hover) and (pointer: fine) {
     .js-card-lift:hover {
       border-color: var(--line-strong);
-      box-shadow: var(--shadow-card-hover);
       transform: translate3d(0, -1.5px, 0);
     }
+  }
 
-    .js-card-lift:active:not(:disabled) {
-      transform: scale(0.985);
-    }
+  .js-card-lift:active:not(:disabled) {
+    transform: scale(0.985);
   }
 
   .js-row-interactive {

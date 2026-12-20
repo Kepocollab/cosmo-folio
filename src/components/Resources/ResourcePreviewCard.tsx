@@ -69,7 +69,7 @@ export const ResourcePreviewCard = memo(function ResourcePreviewCard({
             onClick={handleDeleteClick}
             title={`Delete ${resource.title}`}
             aria-label={`Delete ${resource.title}`}
-            className="js-press pointer-events-none inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)]/92 text-[var(--muted)] opacity-0 transition-[opacity,transform,color,background-color] duration-150 group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 hover:bg-[var(--danger-tint)] hover:text-[var(--danger)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
+            className="js-press pointer-events-none inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)]/95 text-[var(--muted)] opacity-0 transition-[opacity,transform,color,background-color,border-color] duration-150 group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 hover:border-[var(--danger)]/40 hover:bg-[color-mix(in_srgb,var(--danger)_14%,var(--surface))] hover:text-[var(--danger)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
           >
             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
           </button>

@@ -119,7 +119,7 @@ export function CalendarAgendaList({
         role="tablist"
         aria-label="Agenda scope"
         onKeyDown={handleTabKeyDown}
-        className="inline-flex flex-wrap items-center gap-1"
+        className="flex items-center gap-4 border-b border-[var(--line)]"
       >
         {options.map((opt) => {
           const isActive = scope === opt.id;
@@ -135,14 +135,20 @@ export function CalendarAgendaList({
               tabIndex={isActive ? 0 : -1}
               aria-selected={isActive}
               onClick={() => setScope(opt.id)}
-              className={`js-press inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] ${
+              className={`relative inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 pb-2 text-[13px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] focus-visible:rounded-sm ${
                 isActive
-                  ? "bg-[var(--surface-hover)] text-[var(--fg)] font-semibold"
-                  : "text-[var(--muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--fg)]"
+                  ? "font-semibold text-[var(--fg)]"
+                  : "font-medium text-[var(--muted)] hover:text-[var(--fg)]"
               }`}
             >
               <span>{opt.label}</span>
               <span className="tabular-nums text-[11.5px] text-[var(--muted)]">{opt.count}</span>
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-[-1px] h-[2px] rounded-full bg-[var(--fg)]"
+                />
+              )}
             </button>
           );
         })}

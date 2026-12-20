@@ -9,8 +9,8 @@
     to bottom,
     transparent 0,
     transparent 51px,
-    color-mix(in srgb, var(--hairline) 50%, transparent) 51px,
-    color-mix(in srgb, var(--hairline) 50%, transparent) 52px
+    color-mix(in srgb, var(--hairline) 72%, transparent) 51px,
+    color-mix(in srgb, var(--hairline) 72%, transparent) 52px
   );
   background-size: 100% 52px;
 }

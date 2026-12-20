@@ -134,7 +134,13 @@ function parseIcsDateValue(rawValue: string, params: string): ParsedDt | null {
   if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59) return null;
   if (m[7]) {
     const utc = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
-    return Number.isNaN(utc.getTime()) ? null : { date: formatIsoFromDate(utc), time: `${pad2(utc.getHours())}:${pad2(utc.getMinutes())}`, isAllDay: false };
+    if (
+      Number.isNaN(utc.getTime()) ||
+      utc.getUTCFullYear() !== y ||
+      utc.getUTCMonth() !== mo - 1 ||
+      utc.getUTCDate() !== d
+    ) return null;
+    return { date: formatIsoFromDate(utc), time: `${pad2(utc.getHours())}:${pad2(utc.getMinutes())}`, isAllDay: false };
   }
   const iso = `${String(y).padStart(4, "0")}-${pad2(mo)}-${pad2(d)}`;
   return parseIsoDate(iso) ? { date: iso, time: `${pad2(h)}:${pad2(mi)}`, isAllDay: false } : null;
@@ -148,6 +154,24 @@ function mapCategory(raw: string | undefined): CalendarCategory {
 function sanitizeUid(rawUid: string | undefined, fallbackIdx: number): string {
   const cleaned = rawUid?.replace(/@cosmofolio\.local$/i, "").trim();
   return cleaned ? cleaned.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 80) : `ics-import-${Date.now()}-${fallbackIdx}`;
+}
+
+function splitIcsPropertyLine(line: string): { key: string; params: string; value: string } | null {
+  let inQuotes = false;
+  let semiIdx = -1;
+  let colonIdx = -1;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') inQuotes = !inQuotes;
+    else if (!inQuotes) {
+      if (ch === ";" && semiIdx === -1) semiIdx = i;
+      else if (ch === ":") { colonIdx = i; break; }
+    }
+  }
+  if (colonIdx <= 0) return null;
+  const key = line.slice(0, semiIdx === -1 ? colonIdx : semiIdx).trim().toUpperCase();
+  if (!key) return null;
+  return { key, params: semiIdx === -1 ? "" : line.slice(semiIdx + 1, colonIdx), value: line.slice(colonIdx + 1) };
 }
 
 export function parseIcsToEvents(icsText: string): CalendarEvent[] {
@@ -202,12 +226,9 @@ export function parseIcsToEvents(icsText: string): CalendarEvent[] {
       if (upper.startsWith("END:")) subDepth -= 1;
       continue;
     }
-    const colonIdx = line.indexOf(":");
-    if (colonIdx <= 0) continue;
-    const lhs = line.slice(0, colonIdx);
-    const semiIdx = lhs.indexOf(";");
-    const key = (semiIdx === -1 ? lhs : lhs.slice(0, semiIdx)).trim().toUpperCase();
-    fields[key] = { params: semiIdx === -1 ? "" : lhs.slice(semiIdx + 1), value: line.slice(colonIdx + 1) };
+    const parsedLine = splitIcsPropertyLine(line);
+    if (!parsedLine) continue;
+    fields[parsedLine.key] = { params: parsedLine.params, value: parsedLine.value };
   }
   return events;
 }

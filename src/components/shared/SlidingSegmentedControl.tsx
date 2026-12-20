@@ -248,7 +248,7 @@ export function SlidingSegmentedControl<T extends string>({
           onScroll={syncOverflow}
           onKeyDown={handleKeyDown}
           style={maskGradient ? { maskImage: maskGradient, WebkitMaskImage: maskGradient } : undefined}
-          className={`relative inline-flex min-w-0 max-w-full select-none items-center gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+          className={`relative inline-flex min-w-0 max-w-full select-none items-center gap-0.5 overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
             isCompact ? "px-[2px] py-[1px]" : "p-[3px]"
           }`}
         >

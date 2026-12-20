@@ -144,7 +144,7 @@ export function ResourceSlideViewer({ slides, deckTitle }: ResourceSlideViewerPr
           </button>
         </div>
 
-        <nav aria-label="Slide index" className="flex max-w-full items-center gap-1.5 overflow-x-auto py-0.5">
+        <nav aria-label="Slide index" className="flex max-w-full items-center gap-1.5 overflow-x-auto overscroll-x-contain py-0.5">
           {slides.map((slide, idx) => {
             const active = idx === safeIndex;
             return (

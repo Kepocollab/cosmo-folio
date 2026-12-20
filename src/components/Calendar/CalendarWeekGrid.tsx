@@ -236,7 +236,7 @@ export const CalendarWeekGrid = memo(function CalendarWeekGrid({
                         >
                           <div className="flex items-start gap-1.5">
                             <span className={`mt-[3px] h-2.5 w-[3px] shrink-0 rounded-full ${sw.dot}`} />
-                            {height >= 44 && !isDone ? (
+                            {height >= 54 && !isDone ? (
                               <span className={`min-w-0 flex-1 line-clamp-2 font-medium text-[var(--fg)] ${titleSizeCls}`}>
                                 {sourceEv.title}
                               </span>

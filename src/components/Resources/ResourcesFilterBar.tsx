@@ -72,7 +72,7 @@ export const ResourcesFilterBar = memo(function ResourcesFilterBar({
       </div>
 
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <div className="js-field flex h-9 min-w-[160px] flex-1 items-center gap-2 rounded-xl ps-3 pe-1.5 sm:w-56 sm:flex-none">
+        <div className="js-field flex h-8 min-w-[160px] flex-1 items-center gap-2 rounded-xl ps-3 pe-1.5 sm:w-56 sm:flex-none">
           <Search className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" strokeWidth={1.75} />
           <input
             type="text"
@@ -94,7 +94,7 @@ export const ResourcesFilterBar = memo(function ResourcesFilterBar({
               onClick={() => onSearchChange("")}
               aria-label="Clear search"
               title="Clear search"
-              className="js-press inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--fg)]"
+              className="js-press inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
             >
               <X className="h-3.5 w-3.5" strokeWidth={1.9} />
             </button>
@@ -107,7 +107,7 @@ export const ResourcesFilterBar = memo(function ResourcesFilterBar({
             onClick={onToggleFavoritesOnly}
             aria-pressed={favoritesOnly}
             title="Show favorites only"
-            className={`js-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] ${
+            className={`js-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] ${
               favoritesOnly
                 ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--surface)]"
                 : "border-[var(--line)] bg-[var(--surface)] text-[var(--fg)] hover:border-[var(--line-strong)]"
@@ -131,7 +131,7 @@ export const ResourcesFilterBar = memo(function ResourcesFilterBar({
               variant="pill"
               size="sm"
               align="right"
-              triggerClassName="h-9 max-w-[155px] sm:max-w-[190px] rounded-full"
+              triggerClassName="h-8 max-w-[155px] sm:max-w-[190px] rounded-full"
             />
           )}
 
@@ -144,13 +144,13 @@ export const ResourcesFilterBar = memo(function ResourcesFilterBar({
             variant="pill"
             size="sm"
             align="right"
-            triggerClassName="h-9 rounded-full"
+            triggerClassName="h-8 rounded-full"
           />
 
           <div
             role="group"
             aria-label="View mode"
-            className="inline-flex h-9 shrink-0 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] p-0.5"
+            className="inline-flex h-8 shrink-0 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] p-0.5"
           >
             <button
               type="button"
@@ -158,7 +158,7 @@ export const ResourcesFilterBar = memo(function ResourcesFilterBar({
               aria-pressed={viewMode === "grid"}
               title="Grid view"
               aria-label="Grid view"
-              className={`js-press inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] ${
+              className={`js-press inline-flex h-[26px] w-[26px] items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] ${
                 viewMode === "grid"
                   ? "bg-[var(--surface-hover)] text-[var(--fg)]"
                   : "text-[var(--muted)] hover:text-[var(--fg)]"
@@ -172,7 +172,7 @@ export const ResourcesFilterBar = memo(function ResourcesFilterBar({
               aria-pressed={viewMode === "list"}
               title="List view"
               aria-label="List view"
-              className={`js-press inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] ${
+              className={`js-press inline-flex h-[26px] w-[26px] items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] ${
                 viewMode === "list"
                   ? "bg-[var(--surface-hover)] text-[var(--fg)]"
                   : "text-[var(--muted)] hover:text-[var(--fg)]"
