@@ -7,6 +7,7 @@ import type {
   CalendarEventStatus,
 } from "../../types/calendar";
 import type { ResourceItem } from "../../types/resources";
+import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { AppSelect, type AppSelectOption } from "../shared/AppSelect";
 import { CollapsibleRegion } from "../shared/CollapsibleRegion";
 import { DatePickerPopover } from "../shared/DatePickerPopover";
@@ -284,11 +285,9 @@ export function EventEditorModal({
           />
         </div>
 
-        {formError && (
-          <div role="alert" className="rounded-xl border border-[var(--danger)] bg-[var(--danger-tint)] px-3 py-2 text-[12.5px] text-[var(--danger)]">
-            {formError}
-          </div>
-        )}
+        <AnimatedBanner show={Boolean(formError)} bannerKey="ev-form-err" role="alert" className="rounded-xl border border-[var(--danger)] bg-[var(--danger-tint)] px-3 py-2 text-[12.5px] text-[var(--danger)]">
+          {formError ?? ""}
+        </AnimatedBanner>
       </form>
     </ModalShell>
   );

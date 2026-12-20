@@ -2,6 +2,8 @@
 
 A local-first student and community workspace built for **Cosmo Hacks 2026** (*Tech for Student & Community Life*, **College / University Division**).
 
+**Live Demo:** https://cosmo-folio-three.vercel.app · **Repository:** https://github.com/Kepocollab/cosmo-folio
+
 Students and campus organizers spend too much energy jumping between disconnected tabs—a folder for PDFs and notes, a calendar for deadlines and shifts, and an inbox where dates and attachments get buried. **Folio** brings those daily workflows into **three calm, linked views**—**Resources**, **Calendar**, and **Mail**—with instant cross-tab bridges and zero login friction.
 
 ## Core Features

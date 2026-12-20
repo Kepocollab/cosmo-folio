@@ -173,9 +173,9 @@ export function CalendarAgendaList({
               <div key={group.iso} className="bg-[var(--surface)]">
                 <div className="flex items-center justify-between gap-2 bg-[var(--surface-alt)]/75 px-4 py-2">
                   <div className="flex min-w-0 items-center gap-2">
-                    <h3 className="truncate font-display text-[13px] font-semibold tabular-nums text-[var(--fg)]">
+                    <h2 className="truncate font-display text-[13px] font-semibold tabular-nums text-[var(--fg)]">
                       {formatAriaDate(group.iso)}
-                    </h3>
+                    </h2>
                     <span className="shrink-0 text-[12px] tabular-nums text-[var(--muted)]">
                       {group.items.length}
                     </span>

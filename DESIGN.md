@@ -184,7 +184,7 @@ Folio's motion language is **immediate, interruptible, zero-bounce, and engineer
 - **Calibrated Deceleration:** `cubic-bezier(0.22, 0.61, 0.36, 1)` governs views, tabs, popovers, drawers, and tactile presses; `cubic-bezier(0.25, 0.1, 0.25, 1)` provides a gentle S-curve for conversation/thread items.
 - **Brisker Exits & Zero Hard Unmounts:** Every dismissible overlay (`×`, `Esc`, outside click, accordion close, toast dismiss) plays a smooth GPU exit (`140–220ms`) before unmounting—never an instantaneous pop-out.
 - **Capped Organic Stagger:** List entrances stagger by `<= 45ms` per item, capped at `6–8` items (`<= 360ms` total) so interaction is never delayed.
-- **Composite-Only Stability:** Animate only `transform`, `opacity`, `clip-path`, and CSS Grid `0fr <-> 1fr`. Strictly zero `layoutId`, zero `AnimatePresence mode="wait"`, and zero `height: "auto"` transitions. Every resting Motion state includes `transitionEnd: { transform: "none" }` to preserve razor-sharp subpixel text.
+- **Composite-Only Stability:** Animate only `transform`, `opacity`, `clip-path`, and CSS Grid `0fr <-> 1fr`. Strictly zero `layoutId`, zero `AnimatePresence mode="wait"`, and zero `height: "auto"` transitions. In Motion v12 (`motion-dom`), omit `transitionEnd: { transform: "none" }` on resting `animate` states (it suppresses exit transforms); apply `transform: none` only at the end of CSS `@keyframes`.
 
 ```yaml
 motion:

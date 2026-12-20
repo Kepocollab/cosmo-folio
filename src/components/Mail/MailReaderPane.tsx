@@ -66,9 +66,9 @@ export const MailReaderPane = memo(function MailReaderPane({
         <span className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-alt)] text-[var(--muted)]">
           <Inbox className="h-5 w-5" strokeWidth={1.65} />
         </span>
-        <h2 className="font-display text-[18px] font-semibold tracking-[-0.02em] text-[var(--fg)]">
+        <h1 className="font-display text-[18px] font-semibold tracking-[-0.02em] text-[var(--fg)]">
           {hasVisibleMessages ? "Select a message" : "No messages to display"}
-        </h2>
+        </h1>
       </section>
     );
   }

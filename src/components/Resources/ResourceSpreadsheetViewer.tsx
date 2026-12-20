@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Plus, Trash2 } from "lucide-react";
-import { downloadBlobFile, serializeSheetToCsv } from "../../lib/workspaceBackup";
+import { downloadBlobFile, serializeSheetToCsv, slugifyFilename } from "../../lib/workspaceBackup";
 import type { SpreadsheetData } from "../../types";
 
 export interface ResourceSpreadsheetViewerProps {
+  title?: string;
   sheet: SpreadsheetData;
   onChange: (nextSheet: SpreadsheetData) => void;
 }
@@ -26,6 +27,7 @@ function parsePlainNumber(raw: string): number | null {
 }
 
 export function ResourceSpreadsheetViewer({
+  title,
   sheet,
   onChange,
 }: ResourceSpreadsheetViewerProps) {
@@ -107,7 +109,7 @@ export function ResourceSpreadsheetViewer({
   };
 
   const handleExportCsv = () => {
-    downloadBlobFile("folio-sheet.csv", serializeSheetToCsv({ columns, rows }), "text/csv;charset=utf-8");
+    downloadBlobFile(`${slugifyFilename(title ?? "folio-sheet", "sheet")}.csv`, serializeSheetToCsv({ columns, rows }), "text/csv;charset=utf-8");
   };
 
   return (
@@ -151,14 +153,14 @@ export function ResourceSpreadsheetViewer({
             ) : (
               rows.map((row, rowIdx) => (
                 <tr key={rowIdx} className="group transition-colors duration-150 hover:bg-[var(--surface-alt)]/55">
-                  <td className="group/row relative w-11 border-r border-[var(--line)] bg-[var(--surface-alt)]/40 px-2 py-2 text-center text-[12px] tabular-nums text-[var(--muted)]">
-                    <span className="transition-opacity group-hover/row:opacity-0 group-focus-within/row:opacity-0">{rowIdx + 1}</span>
+                  <td className="group/row relative w-12 border-r border-[var(--line)] bg-[var(--surface-alt)]/40 px-2 py-2 text-center text-[12px] tabular-nums text-[var(--muted)]">
+                    <span className="transition-opacity group-hover/row:opacity-0 group-focus-within/row:opacity-0 [@media(hover:none)]:opacity-0">{rowIdx + 1}</span>
                     <button
                       type="button"
                       onClick={() => handleDeleteRow(rowIdx)}
                       aria-label={`Delete row ${rowIdx + 1}`}
                       title={`Delete row ${rowIdx + 1}`}
-                      className="js-press pointer-events-none absolute inset-0 m-auto flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--muted)] opacity-0 transition-opacity hover:bg-[var(--danger-tint)] hover:text-[var(--danger)] group-hover/row:pointer-events-auto group-hover/row:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
+                      className="js-press pointer-events-none absolute inset-0 m-auto flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--muted)] opacity-0 transition-opacity hover:bg-[var(--danger-tint)] hover:text-[var(--danger)] group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
                     >
                       <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
                     </button>
@@ -198,7 +200,7 @@ export function ResourceSpreadsheetViewer({
                                 inputRef.current?.blur();
                               }
                             }}
-                            className={`h-10 w-full border-0 bg-[var(--surface-alt)] px-3.5 text-[13.5px] tabular-nums text-[var(--fg)] outline-none focus:outline-none focus:shadow-none ${
+                            className={`h-10 w-full border-0 bg-[var(--surface-alt)] px-3.5 text-[13.5px] tabular-nums text-[var(--fg)] outline-none focus:outline-none focus:shadow-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring-edge)] ${
                               isNum ? "text-right" : "text-left"
                             }`}
                           />
@@ -224,7 +226,7 @@ export function ResourceSpreadsheetViewer({
           {hasAnySum && rows.length > 0 && (
             <tfoot>
               <tr className="border-t border-[var(--line-strong)] bg-[var(--surface-alt)]">
-                <td className="border-r border-[var(--line)] px-3 py-2.5 text-center text-[11px] font-semibold text-[var(--muted)]">
+                <td className="border-r border-[var(--line)] px-3 py-2.5 text-center text-[11.5px] font-semibold text-[var(--muted)]">
                   &Sigma;
                 </td>
                 {columns.map((_col, colIdx) => {
@@ -278,7 +280,7 @@ export function ResourceSpreadsheetViewer({
           </button>
         </div>
         <span className="tabular-nums text-[12px] text-[var(--muted)]">
-          {rows.length} {rows.length === 1 ? "row" : "rows"} · Tab to navigate
+          {rows.length} {rows.length === 1 ? "row" : "rows"}
         </span>
       </div>
     </div>

@@ -162,7 +162,7 @@ export function CommandPalette({
       } else if (event.key === "ArrowUp") {
         event.preventDefault();
         setActiveIndex((prev) => (prev - 1 + results.length) % results.length);
-      } else if (event.key === "Enter") {
+      } else if (event.key === "Enter" && event.target === inputRef.current) {
         const current = safeActiveIndex >= 0 ? results[safeActiveIndex] : undefined;
         if (current) { event.preventDefault(); executeEntry(current); }
       }
@@ -247,6 +247,7 @@ export function CommandPalette({
                         id={`${idPrefix}-opt-${idx}`}
                         type="button"
                         role="option"
+                        tabIndex={-1}
                         aria-selected={isActive}
                         data-palette-idx={idx}
                         onMouseEnter={() => setActiveIndex(idx)}
@@ -259,7 +260,7 @@ export function CommandPalette({
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[13.5px] font-medium leading-snug text-[var(--fg)]">{entry.title}</span>
                           {entry.meta && (
-                            <span className="block truncate text-[12px] leading-snug text-[var(--muted)]">{entry.meta}</span>
+                            <span className="block truncate text-[12px] leading-snug tabular-nums text-[var(--muted)]">{entry.meta}</span>
                           )}
                         </span>
                         {entry.kind === "tab" ? (

@@ -261,27 +261,11 @@ describe("ics export and parse", () => {
     expect(exported).toContain("evt-ok");
 
     const mixedIcs = [
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      "BEGIN:VEVENT",
-      "UID:bad-feb",
-      "DTSTART;VALUE=DATE:20260230",
-      "SUMMARY:Invalid Feb",
-      "END:VEVENT",
-      "BEGIN:VEVENT",
-      "UID:bad-hour",
-      "DTSTART:20260512T259000",
-      "SUMMARY:Invalid Time",
-      "END:VEVENT",
-      "BEGIN:VEVENT",
-      "UID:missing-dt",
-      "SUMMARY:No Date",
-      "END:VEVENT",
-      "BEGIN:VEVENT",
-      "UID:good-one",
-      "DTSTART;VALUE=DATE:20260512",
-      "SUMMARY:Good Event",
-      "END:VEVENT",
+      "BEGIN:VCALENDAR", "VERSION:2.0",
+      "BEGIN:VEVENT", "UID:bad-feb", "DTSTART;VALUE=DATE:20260230", "SUMMARY:Invalid Feb", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:bad-hour", "DTSTART:20260512T259000", "SUMMARY:Invalid Time", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:missing-dt", "SUMMARY:No Date", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:good-one", "DTSTART;VALUE=DATE:20260512", "SUMMARY:Good Event", "END:VEVENT",
       "END:VCALENDAR",
     ].join("\r\n");
 
@@ -289,5 +273,19 @@ describe("ics export and parse", () => {
     expect(parsed).toHaveLength(1);
     expect(parsed[0].id).toBe("good-one");
     expect(parsed[0].title).toBe("Good Event");
+  });
+
+  it("ignores nested VALARM subcomponents without overwriting parent SUMMARY or DESCRIPTION", () => {
+    const alarmIcs = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT",
+      "UID:with-alarm", "DTSTART;VALUE=DATE:20260610", "SUMMARY:Midterm Review", "DESCRIPTION:Bring notes",
+      "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT15M", "SUMMARY:Alarm Override", "DESCRIPTION:Popup", "END:VALARM",
+      "END:VEVENT", "END:VCALENDAR",
+    ].join("\r\n");
+
+    const parsed = parseIcsToEvents(alarmIcs);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].title).toBe("Midterm Review");
+    expect(parsed[0].notes).toBe("Bring notes");
   });
 });

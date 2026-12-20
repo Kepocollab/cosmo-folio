@@ -52,12 +52,12 @@ export const ResourcePreviewCard = memo(function ResourcePreviewCard({
     .join(" · ");
 
   return (
-    <article className="js-card js-card-lift js-thumb-card group relative flex flex-col overflow-hidden rounded-[14px] focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--focus-ring-edge)]">
+    <article className="js-card js-card-lift js-thumb-card group relative flex flex-col overflow-hidden rounded-[14px]">
       <button
         type="button"
         aria-label={`Open ${resource.title}`}
         onClick={() => onSelect(resource.id)}
-        className="absolute inset-0 z-[1] cursor-pointer rounded-[14px] focus:outline-none"
+        className="absolute inset-0 z-[1] cursor-pointer rounded-[14px] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring-edge)]"
       />
 
       <div className="js-preview-stage aspect-[5/4] w-full">

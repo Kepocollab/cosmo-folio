@@ -202,6 +202,7 @@ export const ResourcesView = memo(function ResourcesView({
       onDrop={(e) => { void handleDrop(e); }}
     >
       <div className="mx-auto w-full max-w-[1360px] space-y-5">
+        <h1 className="sr-only">Resources</h1>
         <AnimatePresence>
           {isDraggingOver && (
             <motion.div

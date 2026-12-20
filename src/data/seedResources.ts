@@ -187,7 +187,7 @@ export const SEED_RESOURCES: ResourceItem[] = [
         ["MATH 210 Linear Algebra", "4", "88.7%", "Quiz 3", "8%", "A-"],
         ["PSYC 105 Cognitive Psych", "3", "94.1%", "Paper Draft", "18%", "A"],
         ["ENGL 140 Civic Writing", "4", "90.5%", "Peer Review", "10%", "A-"],
-        ["Total / Weighted Avg", "15", "91.2%", "Midterm Window", "42%", "3.83 GPA"],
+        ["Total / Weighted Avg", "15", "91.2%", "Midterm Window", "42%", "3.84 GPA"],
       ],
     },
     fileSizeLabel: "18 KB",

@@ -3,6 +3,7 @@ import { SEED_CALENDAR_PREFS, SEED_EVENTS } from "../data/seedCalendar";
 import { SEED_MAIL_ACCOUNTS, SEED_MESSAGES } from "../data/seedMail";
 import { SEED_RESOURCES } from "../data/seedResources";
 import type { WorkspaceState } from "../types";
+import { safeImageDataUrl, themeAwareSvgUrl } from "./themedSvg";
 import {
   parseWorkspaceBackup,
   serializeSheetToCsv,
@@ -64,5 +65,26 @@ describe("workspaceBackup", () => {
   it("slugifies filenames safely with fallback", () => {
     expect(slugifyFilename("CS 201: Graphs & Heaps!")).toBe("cs-201-graphs-heaps");
     expect(slugifyFilename("   ")).toBe("folio-export");
+  });
+
+  it("deeply rejects invalid nested calendarPrefs, resource kinds, and unsafe image URLs", () => {
+    const badPrefs = { ...makeState(), calendarPrefs: [] };
+    expect(parseWorkspaceBackup(JSON.stringify(badPrefs))).toBeNull();
+    const badKind = makeState();
+    (badKind.resources[0] as unknown as { kind: string }).kind = "exe";
+    expect(parseWorkspaceBackup(JSON.stringify(badKind))).toBeNull();
+    const badUrl = makeState();
+    badUrl.resources[0].imageDataUrl = "javascript:alert(1)";
+    expect(parseWorkspaceBackup(JSON.stringify(badUrl))).toBeNull();
+  });
+
+  it("validates image data URLs and themes built-in SVGs for Dark mode", () => {
+    expect(safeImageDataUrl("javascript:alert(1)")).toBeUndefined();
+    expect(safeImageDataUrl("https://evil.example/a.png")).toBeUndefined();
+    const svg = `data:image/svg+xml;utf8,${encodeURIComponent('<svg font-family="system-ui,-apple-system,sans-serif"><rect fill="#F5F5F7"/><text fill="#1D1D1F">Hi</text></svg>')}`;
+    expect(themeAwareSvgUrl(svg, false)).toBe(svg);
+    const dark = decodeURIComponent((themeAwareSvgUrl(svg, true) ?? "").replace("data:image/svg+xml;utf8,", ""));
+    expect(dark).toContain("#000000");
+    expect(dark).toContain("#f5f5f7");
   });
 });

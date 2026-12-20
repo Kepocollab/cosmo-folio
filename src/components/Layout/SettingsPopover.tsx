@@ -68,14 +68,24 @@ export function SettingsPopover({
 
   useEffect(() => {
     if (!open) return;
+    const raf = window.requestAnimationFrame(() => {
+      popoverRef.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const onResize = () => updatePosition();
     const onMouseDown = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target) return;
-      if (popoverRef.current?.contains(target) || triggerRef.current?.contains(target)) {
-        return;
-      }
+      if (popoverRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
       close(false);
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && !popoverRef.current?.contains(target) && !triggerRef.current?.contains(target)) close(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -84,10 +94,12 @@ export function SettingsPopover({
     };
     window.addEventListener("resize", onResize);
     document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("focusin", onFocusIn);
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("resize", onResize);
       document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("focusin", onFocusIn);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [open, close, updatePosition]);
@@ -190,38 +202,42 @@ export function SettingsPopover({
 
                 <div className="my-1.5 border-t border-[var(--line)]/80" />
 
-                {confirmReset ? (
-                  <div className="flex items-center justify-between gap-2 rounded-[10px] bg-[var(--danger-tint)] px-2.5 py-1.5">
-                    <span className="text-[12.5px] font-medium text-[var(--danger)]">
-                      Reset demo data?
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setConfirmReset(false)}
-                        className="js-btn-subtle inline-flex h-7 items-center justify-center rounded-[8px] px-2.5 text-[12px] font-medium"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleConfirmReset}
-                        className="js-btn-danger inline-flex h-7 items-center justify-center rounded-[8px] px-2.5 text-[12px] font-medium"
-                      >
-                        Reset
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(true)}
-                    className="js-press flex h-8 w-full items-center justify-between rounded-[10px] px-2.5 text-[13px] font-medium text-[var(--danger)] hover:bg-[var(--danger-tint)]"
-                  >
-                    <span>Reset demo data</span>
-                    <RotateCcw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
-                  </button>
-                )}
+                <AnimatePresence initial={false} mode="sync">
+                  {confirmReset ? (
+                    <motion.div
+                      key="confirm-reset"
+                      variants={reduced ? REDUCED_FADE : POPOVER_VARIANTS}
+                      initial="initial"
+                      animate="animate"
+                      exit="exit"
+                      className="flex items-center justify-between gap-2 rounded-[10px] bg-[var(--danger-tint)] px-2.5 py-1.5"
+                    >
+                      <span className="text-[12.5px] font-medium text-[var(--danger)]">Reset demo data?</span>
+                      <div className="flex items-center gap-1">
+                        <button type="button" onClick={() => setConfirmReset(false)} className="js-btn-subtle inline-flex h-7 items-center justify-center rounded-[8px] px-2.5 text-[12px] font-medium">
+                          Cancel
+                        </button>
+                        <button type="button" onClick={handleConfirmReset} className="js-btn-danger inline-flex h-7 items-center justify-center rounded-[8px] px-2.5 text-[12px] font-medium">
+                          Reset
+                        </button>
+                      </div>
+                    </motion.div>
+                  ) : (
+                    <motion.button
+                      key="trigger-reset"
+                      type="button"
+                      variants={REDUCED_FADE}
+                      initial="initial"
+                      animate="animate"
+                      exit="exit"
+                      onClick={() => setConfirmReset(true)}
+                      className="js-press flex h-8 w-full items-center justify-between rounded-[10px] px-2.5 text-[13px] font-medium text-[var(--danger)] hover:bg-[var(--danger-tint)]"
+                    >
+                      <span>Reset demo data</span>
+                      <RotateCcw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+                    </motion.button>
+                  )}
+                </AnimatePresence>
               </motion.div>
             )}
           </AnimatePresence>,

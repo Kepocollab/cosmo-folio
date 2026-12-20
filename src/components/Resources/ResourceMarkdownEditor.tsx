@@ -286,7 +286,7 @@ export function ResourceMarkdownEditor({
               onBlur={flushPending}
               aria-label="Document markdown editor"
               spellCheck={false}
-              className="min-h-[60vh] w-full resize-none border-0 bg-transparent p-0 font-mono-code text-[14px] leading-[1.72] text-[var(--fg)] outline-none focus:outline-none focus:shadow-none"
+              className="min-h-[60vh] w-full resize-none rounded-lg border-0 bg-transparent p-0 font-mono-code text-[14px] leading-[1.72] text-[var(--fg)] outline-none focus:outline-none focus:shadow-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
             />
           )}
         </div>

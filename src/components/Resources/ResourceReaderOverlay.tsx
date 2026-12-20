@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { ArrowLeft, Calendar, Download, Image as ImageIcon, Mail, Star, Trash2 } from "lucide-react";
 import { DIALOG_VARIANTS, SCRIM_VARIANTS } from "../../lib/motion";
+import { themeAwareSvgUrl, useIsDarkTheme } from "../../lib/themedSvg";
 import { downloadResourceFile } from "../../lib/workspaceBackup";
 import type { CalendarEvent, MailMessage, ResourceItem } from "../../types";
 import { isSelectDropdownOpen, useFocusTrap } from "../shared/ModalShell";
@@ -46,6 +47,7 @@ export function ResourceReaderOverlay({
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const cancelTitleRef = useRef(false);
   const reduced = useReducedMotion();
+  const isDark = useIsDarkTheme();
 
   const [titleDraft, setTitleDraft] = useState(resource?.title ?? "");
   const [starTick, setStarTick] = useState(0);
@@ -107,7 +109,7 @@ export function ResourceReaderOverlay({
   const visibleLinkedEvents = linkedEvents.slice(0, 2);
   const chipCls = "js-press inline-flex h-7 max-w-[260px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] px-2.5 text-[12px] font-medium text-[var(--fg)] transition-colors duration-150 hover:border-[var(--line-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]";
   const renderEventChip = (ev: CalendarEvent) => (
-    <button key={ev.id} type="button" onClick={() => onOpenEvent(ev.id, ev.date)} className={chipCls}>
+    <button key={ev.id} type="button" onClick={() => { onClose(); onOpenEvent(ev.id, ev.date); }} className={chipCls}>
       <Calendar className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" strokeWidth={1.8} />
       <span className="truncate">{ev.title}</span>
     </button>
@@ -176,7 +178,7 @@ export function ResourceReaderOverlay({
                     titleInputRef.current?.blur();
                   }
                 }}
-                className="h-8 min-w-0 flex-1 rounded-lg border-0 bg-transparent px-2 text-[14.5px] font-semibold tracking-[-0.012em] text-[var(--fg)] outline-none transition-colors duration-150 hover:bg-[var(--surface-alt)] focus:bg-[var(--surface-alt)] focus:outline-none focus:shadow-none"
+                className="h-8 min-w-0 flex-1 rounded-lg border-0 bg-transparent px-2 text-[14.5px] font-semibold tracking-[-0.012em] text-[var(--fg)] outline-none transition-colors duration-150 hover:bg-[var(--surface-alt)] focus:bg-[var(--surface-alt)] focus:outline-none focus:shadow-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
               />
 
               <div className="flex shrink-0 items-center gap-1">
@@ -219,6 +221,7 @@ export function ResourceReaderOverlay({
               {resource.kind === "spreadsheet" && (
                 <ResourceSpreadsheetViewer
                   key={resource.id}
+                  title={resource.title}
                   sheet={
                     resource.sheet ?? {
                       columns: ["Item", "Value", "Notes"],
@@ -242,7 +245,7 @@ export function ResourceReaderOverlay({
                   <div className="w-full overflow-hidden rounded-2xl bg-[var(--surface)] p-2.5 outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
                     {resource.imageDataUrl && failedImageUrl !== resource.imageDataUrl ? (
                       <img
-                        src={resource.imageDataUrl}
+                        src={themeAwareSvgUrl(resource.imageDataUrl, isDark)}
                         alt={resource.title}
                         onError={() => setFailedImageUrl(resource.imageDataUrl ?? null)}
                         className="mx-auto max-h-[calc(100vh-12rem)] w-auto max-w-full rounded-[6px] object-contain"

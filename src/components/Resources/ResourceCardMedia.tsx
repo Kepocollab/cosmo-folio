@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from "react";
 import { FileText, FileType, Image as ImageIcon, Presentation, Table2 } from "lucide-react";
+import { themeAwareSvgUrl, useIsDarkTheme } from "../../lib/themedSvg";
 import type { ResourceItem, ResourceKind } from "../../types";
 import { formatResourceKindLabel, stripInlineMarkdown } from "./resourceHelpers";
 
@@ -94,13 +95,14 @@ export const ResourceCardMedia = memo(function ResourceCardMedia({ resource }: {
     [resource.kind, resource.content, resource.excerpt, resource.title]
   );
 
+  const isDark = useIsDarkTheme();
   const pdfPreview = useMemo(
     () => (resource.kind === "pdf" ? parseMiniPdf(resource.content || resource.excerpt, resource.title) : null),
     [resource.kind, resource.content, resource.excerpt, resource.title]
   );
 
   if (resource.kind === "image") {
-    const src = resource.imageDataUrl;
+    const src = themeAwareSvgUrl(resource.imageDataUrl, isDark);
     if (!src || failedUrl === src) return <PreviewFallback kind="image" />;
     const isSvg = resource.mimeType?.toLowerCase().includes("svg") || src.startsWith("data:image/svg+xml");
     return (

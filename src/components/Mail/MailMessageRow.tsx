@@ -1,8 +1,16 @@
 import { memo, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, type Variants } from "motion/react";
 import { Paperclip, Star, Trash2, X } from "lucide-react";
+import { POPOVER_VARIANTS } from "../../lib/motion";
 import type { MailMessage } from "../../types";
 import { formatMailShortDate } from "./mailHelpers";
 import { MailSenderAvatar } from "./MailSenderAvatar";
+
+const REDUCED_FADE: Variants = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1, transition: { duration: 0.1 } },
+  exit: { opacity: 0, transition: { duration: 0.08 } },
+};
 
 export interface MailMessageRowProps {
   message: MailMessage;
@@ -165,42 +173,46 @@ export const MailMessageRow = memo(function MailMessageRow({
         </div>
       </button>
 
-      {confirmDelete ? (
-        <div
-          data-floating-overlay="true"
-          onClick={(e) => e.stopPropagation()}
-          className={`absolute right-2 top-2.5 z-10 flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 opacity-100 shadow-[var(--shadow-popover)] ${
-            reduced ? "" : "transition-opacity duration-150 starting:opacity-0"
-          }`}
-        >
-          <button
-            type="button"
-            data-confirm-mail-del="true"
-            onClick={() => {
-              setConfirmDelete(false);
-              onDelete(message);
-            }}
-            className="js-btn-danger inline-flex h-6 items-center rounded-md px-2 text-[11.5px] font-medium"
+      <AnimatePresence initial={false}>
+        {confirmDelete ? (
+          <motion.div
+            key="mail-confirm-del"
+            data-floating-overlay="true"
+            variants={reduced ? REDUCED_FADE : POPOVER_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            onClick={(e) => e.stopPropagation()}
+            className="absolute right-2 top-2.5 z-10 flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 shadow-[var(--shadow-popover)]"
           >
-            Delete
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setConfirmDelete(false);
-              window.requestAnimationFrame(() => {
-                rowRef.current
-                  ?.querySelector<HTMLElement>('[data-mail-trash-btn="true"]')
-                  ?.focus({ preventScroll: true });
-              });
-            }}
-            aria-label="Cancel delete"
-            className="js-btn-ghost flex h-6 w-6 items-center justify-center rounded-md"
-          >
-            <X className="h-3 w-3" strokeWidth={2} />
-          </button>
-        </div>
-      ) : (
+            <button
+              type="button"
+              data-confirm-mail-del="true"
+              onClick={() => {
+                setConfirmDelete(false);
+                onDelete(message);
+              }}
+              className="js-btn-danger inline-flex h-6 items-center rounded-md px-2 text-[11.5px] font-medium"
+            >
+              Delete
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmDelete(false);
+                window.requestAnimationFrame(() => {
+                  rowRef.current
+                    ?.querySelector<HTMLElement>('[data-mail-trash-btn="true"]')
+                    ?.focus({ preventScroll: true });
+                });
+              }}
+              aria-label="Cancel delete"
+              className="js-btn-ghost flex h-6 w-6 items-center justify-center rounded-md"
+            >
+              <X className="h-3 w-3" strokeWidth={2} />
+            </button>
+          </motion.div>
+        ) : (
         <button
           type="button"
           data-mail-trash-btn="true"
@@ -224,7 +236,8 @@ export const MailMessageRow = memo(function MailMessageRow({
         >
           <Trash2 className="h-3.5 w-3.5" strokeWidth={1.85} />
         </button>
-      )}
+        )}
+      </AnimatePresence>
     </div>
   );
 });

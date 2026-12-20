@@ -164,10 +164,24 @@
 }
 
 @media print {
+  :root[data-theme="dark"] {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-alt: #f5f5f7;
+    --fg: #111111;
+    --muted: #5e5e63;
+    --line: #d2d2d7;
+    --line-strong: #b0b0b8;
+    --hairline: #d2d2d7;
+  }
+
   html,
   body,
   #root,
-  .js-atmosphere {
+  .js-atmosphere,
+  main,
+  .js-scroll-page,
+  .js-scroll-contain {
     height: auto !important;
     min-height: 0 !important;
     overflow: visible !important;
@@ -175,6 +189,15 @@
     color: #111111 !important;
   }
 
+  main > div:not([aria-hidden="true"]),
+  [role="dialog"][aria-modal="true"] {
+    position: static !important;
+    height: auto !important;
+    inset: auto !important;
+    overflow: visible !important;
+  }
+
+  main > div[aria-hidden="true"],
   .no-print {
     display: none !important;
   }

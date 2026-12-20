@@ -76,11 +76,11 @@ export function ResourceSlideViewer({ slides, deckTitle }: ResourceSlideViewerPr
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
-      <div className="relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
+      <div className="relative min-h-[320px] w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow-card)] sm:aspect-[16/9]">
         <div
           key={current.id}
           style={shiftStyle}
-          className="js-tab-glide flex h-full w-full flex-col justify-between p-6 sm:p-10 md:p-14"
+          className="js-tab-glide flex h-full min-h-[320px] w-full flex-col justify-between p-5 sm:min-h-0 sm:p-10 md:p-14"
         >
           <div className="flex items-center justify-between gap-4">
             <span className="tabular-nums text-[12px] font-semibold tracking-[0.04em] text-[var(--muted)]">
@@ -91,7 +91,7 @@ export function ResourceSlideViewer({ slides, deckTitle }: ResourceSlideViewerPr
             )}
           </div>
 
-          <div className="my-auto flex flex-col gap-5 py-4 sm:gap-6">
+          <div className="my-auto flex flex-col gap-3.5 py-2 sm:gap-6 sm:py-4">
             <h2 className="font-display max-w-[24ch] text-[clamp(1.4rem,3.4vw,2.5rem)] font-semibold leading-[1.12] tracking-[-0.025em] text-[var(--fg)]">
               {current.title}
             </h2>

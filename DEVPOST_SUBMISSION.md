@@ -3,6 +3,8 @@
 - **Project Name:** Folio (CosmoFolio)
 - **Theme:** *Tech for Student & Community Life* — *"Small Problem. Real Impact."*
 - **Division:** **College / University**
+- **Live Demo:** https://cosmo-folio-three.vercel.app
+- **Source Code:** https://github.com/Kepocollab/cosmo-folio
 
 ## Tagline
 
@@ -98,6 +100,6 @@ Transparently disclosing AI assistance per **Cosmo Hacks 2026** rules: AI coding
 | **1:12–1:40** | Mail | Jump to `Mail` (note the top-bar **`+ New`** button adapts to **Compose mail**). Switch briefly across Campus, Community, and Personal filters. Open *"CS 201 Midterm Scope & Extra Office Hours"*. Click **Reply** (or press `R`) to reveal the inline collapsible composer, type a quick reply, and press `⌘↵` to send it into the thread. | *"One inbox for class, clubs, and community."* Show the smooth disclosure and threaded reply landing in place. |
 | **1:40–2:00** | Cross-tab bridges | From the same email, click **Add to Calendar** and confirm the pre-filled office hours event. Then click **Save to Resources** on `CS201-Midterm-Guide.pdf`—hold on the state change to **Saved · Open**, click it, and land directly inside the saved resource. | *"One click turns email into schedule and study material."* Do not cut away before **Saved · Open** registers. |
 | **2:00–2:15** | `⌘K` & Dark Mode | Press `⌘K`, type a quick query matching across tabs/events/files, navigate via keyboard. Toggle Light → Dark mode to show the calm 85 / 12 / 3 obsidian theme. | *"Keyboard-first, comfortable day or night."* |
-| **2:15–2:30** | Reload persistence & outro | Press `⌘R` to reload the browser. Show the sent reply, moved calendar event, saved PDF resource, and Dark theme intact from `localStorage`. Settle on a clean frame showing the Folio mark, tagline, and public repo URL. | *"Everything stays right where you left it—local-first, zero logins. Built for Cosmo Hacks 2026."* |
+| **2:15–2:30** | Reload persistence & outro | Press `⌘R` to reload the browser. Show the sent reply, moved calendar event, saved PDF resource, and Dark theme intact from `localStorage`. Settle on a clean frame showing the Folio mark, tagline, and public repo URL (`https://github.com/Kepocollab/cosmo-folio`). | *"Everything stays right where you left it—local-first, zero logins. Built for Cosmo Hacks 2026."* |
 
 *All Oakridge University names, email addresses, and datasets shown in the demo are 100% fictional.*

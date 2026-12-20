@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Upload, X } from "lucide-react";
 import type { ResourceItem } from "../../types";
+import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { AppSelect, type AppSelectOption } from "../shared/AppSelect";
 import { ModalShell } from "../shared/ModalShell";
 import { SlidingSegmentedControl, type SegmentedOption } from "../shared/SlidingSegmentedControl";
@@ -179,7 +180,9 @@ export function NewResourceModal({ open, folders, onClose, onCreate }: NewResour
               <span>Import file (.md, .txt, .csv, .svg)</span>
             </button>
           )}
-          {fileError && <p role="alert" className="mt-1.5 text-[12px] text-[var(--danger)]">{fileError}</p>}
+          <AnimatedBanner show={Boolean(fileError)} bannerKey="new-res-err" role="alert" className="mt-1.5 text-[12px] text-[var(--danger)]">
+            {fileError ?? ""}
+          </AnimatedBanner>
         </div>
       </form>
     </ModalShell>

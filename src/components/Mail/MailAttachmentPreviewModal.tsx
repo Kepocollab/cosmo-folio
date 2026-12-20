@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Check, ChevronLeft, ChevronRight, FolderPlus } from "lucide-react";
+import { themeAwareSvgUrl, useIsDarkTheme } from "../../lib/themedSvg";
 import type { MailAttachment } from "../../types";
 import { ModalShell } from "../shared/ModalShell";
+
+const KIND_LABELS: Record<MailAttachment["resourceKind"], string> = {
+  pdf: "PDF document",
+  slides: "Slide deck",
+  spreadsheet: "Spreadsheet",
+  image: "Image",
+  note: "Markdown note",
+};
 
 export interface MailAttachmentPreviewModalProps {
   attachment: MailAttachment | null;
@@ -23,6 +32,7 @@ export function MailAttachmentPreviewModal({
   const displayAtt = attachment ?? lastAttRef.current;
 
   const [slideIndex, setSlideIndex] = useState(0);
+  const isDark = useIsDarkTheme();
 
   useEffect(() => {
     setSlideIndex(0);
@@ -92,14 +102,14 @@ export function MailAttachmentPreviewModal({
       {displayAtt && (
         <div className="space-y-4">
           <p className="tabular-nums text-[12px] text-[var(--muted)]">
-            {displayAtt.mimeType} · {displayAtt.sizeLabel}
+            {KIND_LABELS[displayAtt.resourceKind]} · {displayAtt.sizeLabel}
           </p>
 
           {displayAtt.resourceKind === "image" && displayAtt.imageDataUrl ? (
             <div className="space-y-3">
               <div className="flex items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface-alt)] p-4">
                 <img
-                  src={displayAtt.imageDataUrl}
+                  src={themeAwareSvgUrl(displayAtt.imageDataUrl, isDark)}
                   alt={displayAtt.filename}
                   className="max-h-[420px] max-w-full rounded-lg object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
                 />

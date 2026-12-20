@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Send } from "lucide-react";
 import type { MailAccount } from "../../types";
+import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { AppSelect, type AppSelectOption } from "../shared/AppSelect";
 import { ModalShell } from "../shared/ModalShell";
 
@@ -192,11 +193,9 @@ export function MailComposeModal({
           />
         </div>
 
-        {error && (
-          <p role="alert" className="text-[12.5px] font-medium text-[var(--danger)]">
-            {error}
-          </p>
-        )}
+        <AnimatedBanner show={Boolean(error)} bannerKey="mail-compose-err" role="alert" className="text-[12.5px] font-medium text-[var(--danger)]">
+          {error ?? ""}
+        </AnimatedBanner>
       </form>
     </ModalShell>
   );

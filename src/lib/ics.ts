@@ -155,12 +155,13 @@ export function parseIcsToEvents(icsText: string): CalendarEvent[] {
   const rawLines = icsText.replace(/\r?\n[ \t]/g, "").split(/\r?\n/);
   const events: CalendarEvent[] = [];
   let inEvent = false;
+  let subDepth = 0;
   let fields: Record<string, { params: string; value: string }> = {};
 
   for (const line of rawLines) {
     const upper = line.trim().toUpperCase();
     if (!upper) continue;
-    if (upper === "BEGIN:VEVENT") { inEvent = true; fields = {}; continue; }
+    if (upper === "BEGIN:VEVENT") { inEvent = true; subDepth = 0; fields = {}; continue; }
     if (upper === "END:VEVENT") {
       const start = inEvent && fields.DTSTART ? parseIcsDateValue(fields.DTSTART.value, fields.DTSTART.params) : null;
       if (start) {
@@ -193,9 +194,14 @@ export function parseIcsToEvents(icsText: string): CalendarEvent[] {
         if (notes) event.notes = notes;
         events.push(event);
       }
-      inEvent = false; fields = {}; continue;
+      inEvent = false; subDepth = 0; fields = {}; continue;
     }
     if (!inEvent) continue;
+    if (upper.startsWith("BEGIN:")) { subDepth += 1; continue; }
+    if (subDepth > 0) {
+      if (upper.startsWith("END:")) subDepth -= 1;
+      continue;
+    }
     const colonIdx = line.indexOf(":");
     if (colonIdx <= 0) continue;
     const lhs = line.slice(0, colonIdx);

@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { ArrowUpRight, Check, Eye, FolderPlus, Paperclip } from "lucide-react";
+import { themeAwareSvgUrl, useIsDarkTheme } from "../../lib/themedSvg";
 import type { MailAttachment, MailMessage, ResourceItem } from "../../types";
 import { findSavedResourceForAttachment } from "./mailHelpers";
 
@@ -23,11 +24,14 @@ const INNER_PAPER_CLASS =
   "h-full w-full overflow-hidden rounded-[4px] bg-[var(--surface)] outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10";
 
 function AttachmentThumbnail({ att }: { att: MailAttachment }) {
+  const isDark = useIsDarkTheme();
   if (att.resourceKind === "image" && att.imageDataUrl) {
+    const safeSrc = themeAwareSvgUrl(att.imageDataUrl, isDark);
+    if (!safeSrc) return null;
     return (
       <div aria-hidden="true" className="flex h-28 w-full items-center justify-center p-2">
         <img
-          src={att.imageDataUrl}
+          src={safeSrc}
           alt=""
           className="max-h-full max-w-full rounded-[4px] object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
         />

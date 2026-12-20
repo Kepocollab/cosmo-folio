@@ -9,7 +9,7 @@ export interface MailSenderAvatarProps {
 }
 
 const SIZE_CLASSES: Record<NonNullable<MailSenderAvatarProps["size"]>, string> = {
-  xs: "h-7 w-7 text-[11px]",
+  xs: "h-7 w-7 text-[11.5px]",
   sm: "h-9 w-9 text-[12px]",
   md: "h-10 w-10 text-[13px]",
 };

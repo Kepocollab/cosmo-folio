@@ -32,8 +32,7 @@
     .js-btn-ink:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 86%, var(--surface)); }
     .js-btn-subtle:hover:not(:disabled) { background: var(--surface-alt); border-color: var(--line-strong); }
     .js-btn-ghost:hover:not(:disabled) { background: var(--surface-hover); color: var(--fg); }
-    .js-btn-danger:hover:not(:disabled) { background: var(--danger); }
-    :root[data-theme="dark"] .js-btn-danger:hover:not(:disabled) { background: #b91c1c; }
+    .js-btn-danger:hover:not(:disabled) { background: var(--danger-btn-hover); }
   }
 
   .js-glass-chrome {
@@ -167,7 +166,7 @@
   .js-field:focus,
   .js-field:focus-within {
     background: var(--surface);
-    border-color: var(--line-strong);
+    border-color: var(--focus-ring-edge);
     box-shadow: none;
     outline: none;
   }
