@@ -1,6 +1,6 @@
 import { memo, useMemo } from "react";
 import { Moon, Plus, Search, Sun } from "lucide-react";
-import type { MainTab, ThemeMode } from "../../types";
+import type { MainTab, ThemeMode, UserProfile } from "../../types";
 import { FolioMark } from "../shared/FolioMark";
 import { SlidingSegmentedControl } from "../shared/SlidingSegmentedControl";
 import { SettingsPopover } from "./SettingsPopover";
@@ -9,12 +9,14 @@ export interface AppTopBarProps {
   activeTab: MainTab;
   unreadMailCount: number;
   theme: ThemeMode;
+  userProfile?: UserProfile;
   onNavigateTab: (tab: MainTab) => void;
   onOpenSearch: () => void;
   onToggleTheme: () => void;
   onThemeChange: (theme: ThemeMode) => void;
   onExportWorkspace: () => void;
   onImportWorkspace: (file: File) => void;
+  onStartBlankWorkspace: () => void;
   onResetDemoData: () => void;
   onPrimaryNew: () => void;
 }
@@ -29,12 +31,14 @@ export const AppTopBar = memo(function AppTopBar({
   activeTab,
   unreadMailCount,
   theme,
+  userProfile,
   onNavigateTab,
   onOpenSearch,
   onToggleTheme,
   onThemeChange,
   onExportWorkspace,
   onImportWorkspace,
+  onStartBlankWorkspace,
   onResetDemoData,
   onPrimaryNew,
 }: AppTopBarProps) {
@@ -124,9 +128,11 @@ export const AppTopBar = memo(function AppTopBar({
 
         <SettingsPopover
           theme={theme}
+          userProfile={userProfile}
           onThemeChange={onThemeChange}
           onExportWorkspace={onExportWorkspace}
           onImportWorkspace={onImportWorkspace}
+          onStartBlankWorkspace={onStartBlankWorkspace}
           onResetDemoData={onResetDemoData}
         />
 

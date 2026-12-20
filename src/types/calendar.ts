@@ -25,6 +25,7 @@ export interface CalendarEvent {
   status: CalendarEventStatus;
   notes?: string;
   linkedResourceId?: string;
+  linkedResourceIds?: string[];
   sourceMailId?: string;
 }
 

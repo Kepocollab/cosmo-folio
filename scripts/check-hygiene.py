@@ -35,6 +35,9 @@ ROOT_FILES = (
     "package.json",
     "vite.config.ts",
     "tsconfig.json",
+    "tsconfig.test.json",
+    "vercel.json",
+    "public/theme-init.js",
     ".gitignore",
 )
 MAX_LINES = 300

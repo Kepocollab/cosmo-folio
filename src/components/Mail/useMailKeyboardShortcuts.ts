@@ -1,23 +1,19 @@
-import { useEffect, useRef, useState } from "react";
-import type { MailFilter, MailMessage } from "../../types";
+import { useEffect, useRef } from "react";
+import type { MailAttachment, MailFilter, MailMessage } from "../../types";
 import { hasFloatingOverlay } from "../shared/ModalShell";
 import { isEditableTarget } from "./mailHelpers";
 
-/** Track narrow mobile viewport (`< 768px`) for accessible `inert`/`aria-hidden` pane gating. */
-export function useIsMobileViewport(): boolean {
-  const [isMobile, setIsMobile] = useState(
-    () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(max-width: 767px)").matches),
-  );
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(max-width: 767px)");
-    const onChange = () => setIsMobile(mq.matches);
-    onChange();
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  return isMobile;
-}
+export type MailFocusRequestData = {
+  mailId?: string;
+  rev: number;
+  openImport?: boolean;
+  composeDraft?: {
+    toEmail?: string;
+    subject?: string;
+    body?: string;
+    attachments?: MailAttachment[];
+  };
+};
 
 export interface UseMailSelectionSyncOptions {
   messages: MailMessage[];
@@ -27,7 +23,7 @@ export interface UseMailSelectionSyncOptions {
   filter: MailFilter;
   searchQuery: string;
   mobilePane: "list" | "reader";
-  selectedMailRequest: { mailId: string; rev: number } | null;
+  selectedMailRequest: MailFocusRequestData | null;
   onSelectMailId: (id: string | null) => void;
   onSelectAccountId: (id: string | null) => void;
   onSetFilter: (filter: MailFilter) => void;
@@ -35,9 +31,11 @@ export interface UseMailSelectionSyncOptions {
   onSetSearchQuery: (query: string) => void;
   onSetMobilePane: (pane: "list" | "reader") => void;
   onToggleRead: (id: string, unread?: boolean) => void;
+  onOpenImport: () => void;
+  onOpenComposeDraft: (draft: NonNullable<MailFocusRequestData["composeDraft"]>) => void;
 }
 
-/** Keep mail selection synchronized with external open requests and active filter results. */
+/** Keep mail selection synchronized with external open/import/compose requests and filters. */
 export function useMailSelectionSync({
   messages,
   filteredMessages,
@@ -54,17 +52,32 @@ export function useMailSelectionSync({
   onSetSearchQuery,
   onSetMobilePane,
   onToggleRead,
+  onOpenImport,
+  onOpenComposeDraft,
 }: UseMailSelectionSyncOptions): void {
   const lastRequestRevRef = useRef(-1);
 
   useEffect(() => {
     if (!selectedMailRequest || selectedMailRequest.rev === lastRequestRevRef.current) return;
     lastRequestRevRef.current = selectedMailRequest.rev;
+
+    if (selectedMailRequest.openImport) {
+      onOpenImport();
+    }
+    if (selectedMailRequest.composeDraft) {
+      onOpenComposeDraft(selectedMailRequest.composeDraft);
+    }
+    if (!selectedMailRequest.mailId) return;
+
     const target = messages.find((m) => m.id === selectedMailRequest.mailId);
     if (!target) return;
     onSetShowArchived(target.isArchived);
     if (selectedAccountId && target.accountId !== selectedAccountId) onSelectAccountId(null);
-    if ((filter === "unread" && !target.isUnread) || (filter === "starred" && !target.isStarred)) {
+    if (
+      (filter === "unread" && !target.isUnread) ||
+      (filter === "starred" && !target.isStarred) ||
+      (filter === "sent" && !target.labels.includes("Sent"))
+    ) {
       onSetFilter("all");
     }
     if (searchQuery.trim()) onSetSearchQuery("");
@@ -84,6 +97,8 @@ export function useMailSelectionSync({
     onSetSearchQuery,
     onSetMobilePane,
     onToggleRead,
+    onOpenImport,
+    onOpenComposeDraft,
   ]);
 
   useEffect(() => {
@@ -100,30 +115,49 @@ export function useMailSelectionSync({
 
 export interface UseMailKeyboardShortcutsOptions {
   isActive: boolean;
+  isMobileViewport: boolean;
+  mobilePane: "list" | "reader";
   filteredMessages: MailMessage[];
   selectedMailId: string | null;
   selectedMail: MailMessage | null;
   onSelectMailId: (id: string) => void;
   onToggleRead: (id: string, unread?: boolean) => void;
+  onToggleStar: (id: string) => void;
   onOpenReply: () => void;
+  onOpenCompose: () => void;
+  onAddToCalendar: (mail: MailMessage) => void;
   onArchiveToggle: (mail: MailMessage) => void;
+  onFocusSearch: () => void;
+  onBackToList: () => void;
 }
 
-/** Keyboard navigation (`j`/`k`/arrows, `r` reply, `e` archive) while Mail workspace is active. */
+/** Keyboard navigation (`j`/`k`, `r`, `e`, `a`, `c`, `s`, `u`, `/`, mobile `Escape`). */
 export function useMailKeyboardShortcuts({
   isActive,
+  isMobileViewport,
+  mobilePane,
   filteredMessages,
   selectedMailId,
   selectedMail,
   onSelectMailId,
   onToggleRead,
+  onToggleStar,
   onOpenReply,
+  onOpenCompose,
+  onAddToCalendar,
   onArchiveToggle,
+  onFocusSearch,
+  onBackToList,
 }: UseMailKeyboardShortcutsOptions): void {
   useEffect(() => {
     if (!isActive) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || hasFloatingOverlay() || isEditableTarget(e.target)) {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || hasFloatingOverlay() || isEditableTarget(e.target)) {
+        return;
+      }
+      if (e.key === "Escape" && isMobileViewport && mobilePane === "reader") {
+        e.preventDefault();
+        onBackToList();
         return;
       }
       const key = e.key.toLowerCase();
@@ -140,11 +174,27 @@ export function useMailKeyboardShortcuts({
           ];
         if (nextMsg) {
           onSelectMailId(nextMsg.id);
-          if (nextMsg.isUnread) onToggleRead(nextMsg.id, false);
+          const skipAutoRead = isMobileViewport && mobilePane === "list";
+          if (!skipAutoRead && nextMsg.isUnread) onToggleRead(nextMsg.id, false);
         }
         return;
       }
-      if (key === "r" && selectedMail) {
+      if (e.key === "/") {
+        e.preventDefault();
+        onFocusSearch();
+      } else if (key === "c") {
+        e.preventDefault();
+        onOpenCompose();
+      } else if (key === "a" && selectedMail) {
+        e.preventDefault();
+        onAddToCalendar(selectedMail);
+      } else if (key === "s" && selectedMail) {
+        e.preventDefault();
+        onToggleStar(selectedMail.id);
+      } else if (key === "u" && selectedMail) {
+        e.preventDefault();
+        onToggleRead(selectedMail.id);
+      } else if (key === "r" && selectedMail) {
         e.preventDefault();
         onOpenReply();
       } else if (key === "e" && selectedMail) {
@@ -156,12 +206,19 @@ export function useMailKeyboardShortcuts({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     isActive,
+    isMobileViewport,
+    mobilePane,
     filteredMessages,
     selectedMailId,
     selectedMail,
     onSelectMailId,
     onToggleRead,
+    onToggleStar,
     onOpenReply,
+    onOpenCompose,
+    onAddToCalendar,
     onArchiveToggle,
+    onFocusSearch,
+    onBackToList,
   ]);
 }

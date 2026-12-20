@@ -1,5 +1,7 @@
 import type { ResourceItem } from "../types";
+import { getDynamicTermLabel } from "./seedHelpers";
 
+const TERM_LABEL = getDynamicTermLabel();
 const svgDataUrl = (svg: string): string => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 
 function offsetIsoTimestamp(daysOffset: number, hour = 14): string {
@@ -40,8 +42,8 @@ export const SEED_RESOURCES: ResourceItem[] = [
     createdAt: offsetIsoTimestamp(-12),
     updatedAt: offsetIsoTimestamp(-1, 16),
     excerpt: "BFS vs. DFS complexity, topological sort invariants, and Dijkstra relaxation checks.",
-    content: "# Graph Traversal Study Guide\n\n## Core Traversals\n- **BFS**: Queue-based, finds shortest path in unweighted graphs in `O(V + E)`.\n- **DFS**: Stack/recursive, ideal for cycle detection, SCCs, and topological ordering.\n\n## Dijkstra Checklist\n- Requires non-negative edge weights.\n- Always guard stale priority-queue entries (`if (dist > best[u]) continue`).\n\n## Practice Prompts\n1. Prove why BFS visits vertices in non-decreasing distance order.\n2. Trace Kruskal vs. Prim on a 7-vertex weighted cycle.",
-    linkedEventIds: ["evt-cs201-midterm", "evt-study-graphs"],
+    content: "## Core Traversals\n- **BFS**: Queue-based, finds shortest path in unweighted graphs in `O(V + E)`.\n- **DFS**: Stack/recursive, ideal for cycle detection, SCCs, and topological ordering.\n\n## Dijkstra Checklist\n- Requires non-negative edge weights.\n- Always guard stale priority-queue entries (`if (dist > best[u]) continue`).\n\n## Practice Prompts\n1. Prove why BFS visits vertices in non-decreasing distance order.\n2. Trace Kruskal vs. Prim on a 7-vertex weighted cycle.\n\n## Related Notes\n- Review [[Priority Queues & Binary Heaps]] for Dijkstra's min-heap operations.",
+    linkedEventIds: ["evt-cs201-midterm", "evt-study-graphs", "evt-hw4-deadline"],
   },
   {
     id: "res-math210-eigen",
@@ -53,7 +55,7 @@ export const SEED_RESOURCES: ResourceItem[] = [
     createdAt: offsetIsoTimestamp(-9),
     updatedAt: offsetIsoTimestamp(-2, 11),
     excerpt: "Characteristic polynomials, algebraic vs. geometric multiplicity, and spectral shortcut.",
-    content: "# Eigenvalues & Diagonalization\n\n- Solve `det(A - λI) = 0` for eigenvalues `λ`.\n- Eigenspace `E_λ = Null(A - λI)` must span `R^n` for `A = PDP⁻¹`.\n- **Symmetric real matrices** always have real eigenvalues and orthogonal eigenvectors.\n\n> Quick sanity check: sum of eigenvalues equals `trace(A)`; product equals `det(A)`.",
+    content: "## Spectral Checks\n- Solve `det(A - λI) = 0` for eigenvalues `λ`.\n- Eigenspace `Eλ = Null(A - λI)` must span `ℝⁿ` for `A = PDP⁻¹`.\n- **Symmetric real matrices** always have real eigenvalues and orthogonal eigenvectors.\n\n> Quick sanity check: sum of eigenvalues equals `trace(A)`; product equals `det(A)`.",
     linkedEventIds: ["evt-math210-lab", "evt-math210-quiz"],
   },
   {
@@ -66,7 +68,7 @@ export const SEED_RESOURCES: ResourceItem[] = [
     createdAt: offsetIsoTimestamp(-6),
     updatedAt: offsetIsoTimestamp(-1, 19),
     excerpt: "Action items for aluminum bracket swap, motor PID tuning, and atrium demo rehearsal.",
-    content: "# Rover Sprint 3 — Bay B\n\n## Decisions\n- Switch top deck to 2020 aluminum extrusion to cut flex under LiDAR mount.\n- Cap indoor demo speed at `0.8 m/s` with soft emergency stop.\n\n## Next Shift\n- **Samira**: calibrate wheel odometry.\n- **Noah**: tap mounting holes on side rails.\n- **Alex**: finalize waypoint visualization slides.",
+    content: "## Decisions — Bay B\n- Switch top deck to 2020 aluminum extrusion to cut flex under LiDAR mount.\n- Cap indoor demo speed at `0.8 m/s` with soft emergency stop.\n\n## Next Shift\n- **Samira**: calibrate wheel odometry.\n- **Noah**: tap mounting holes on side rails.\n- **Alex**: finalize waypoint visualization slides.",
     linkedEventIds: ["evt-robotics-build"],
   },
   {
@@ -79,12 +81,12 @@ export const SEED_RESOURCES: ResourceItem[] = [
     createdAt: offsetIsoTimestamp(-15),
     updatedAt: offsetIsoTimestamp(0, 8),
     excerpt: "Opening setup, allergen labeling, dry-goods crate ratios, and closing temperature log.",
-    content: "# Saturday Pantry Shift Checklist\n\n1. Unlock Community Hub west door by **08:45**.\n2. Verify cooler log stays below `4°C` before unpacking produce.\n3. Sort oat milk, rice, and lentils into allergen-labeled crates.\n4. Log remaining stock counts inside *Mutual Aid Pantry Inventory*.\n5. Wipe sorting tables and stage empty totes for Tuesday restock.",
+    content: "## Opening & Packing Steps\n1. Unlock Community Hub west door by **08:45**.\n2. Verify cooler log stays below `4°C` before unpacking produce.\n3. Sort oat milk, rice, and lentils into allergen-labeled crates.\n4. Log remaining stock counts inside *Mutual Aid Pantry Inventory*.\n5. Wipe sorting tables and stage empty totes for Tuesday restock.",
     linkedEventIds: ["evt-food-drive"],
   },
   {
     id: "res-cs201-syllabus",
-    title: "CS 201 Spring Syllabus & Grading",
+    title: `CS 201 ${TERM_LABEL} Syllabus & Grading`,
     kind: "pdf",
     folder: "CS 201 Algorithms",
     tags: ["syllabus", "grading"],
@@ -92,7 +94,7 @@ export const SEED_RESOURCES: ResourceItem[] = [
     createdAt: offsetIsoTimestamp(-35),
     updatedAt: offsetIsoTimestamp(-14),
     excerpt: "Weekly schedule, homework weights (35%), exam dates, and collaboration policy.",
-    content: "OAKRIDGE UNIVERSITY — DEPARTMENT OF COMPUTER SCIENCE\n\nCS 201: Data Structures & Algorithms\nInstructor: Prof. Elena Brooks · Science Hall 204\n\n1. Grading Breakdown\n- Problem Sets (6 total, lowest dropped): 35%\n- Lab Checkoffs: 15%\n- Midterm Exam: 20%\n- Final Exam: 30%\n\n2. Late Policy\nEach student receives 4 total grace days across the term; max 2 days per assignment.",
+    content: "OAKRIDGE UNIVERSITY — DEPARTMENT OF COMPUTER SCIENCE\n\nCS 201: Data Structures & Algorithms\nInstructor: Prof. Elena Brooks · Science Hall 204\n\n1. Grading Breakdown\n- Problem Sets (6 total, lowest dropped): 35%\n- Lab Checkoffs: 15%\n- Midterm Exam: 20%\n- Final Exam: 30%\n\n2. Late Policy\nEach student receives 4 total grace days across the term; max 2 days per assignment.\n\n3. Study Guides\n- Midterm prep: [[Graph Traversal Study Guide]]",
     fileSizeLabel: "420 KB",
     mimeType: "application/pdf",
   },
@@ -106,8 +108,8 @@ export const SEED_RESOURCES: ResourceItem[] = [
     createdAt: offsetIsoTimestamp(-11),
     updatedAt: offsetIsoTimestamp(-3),
     excerpt: "Annotated digest of Baddeley's multicomponent model and dual-task interference studies.",
-    content: "PSYC 105 SEMINAR PACKET — WEEK 7\n\nSection I: Multicomponent Working Memory\n- Phonological loop: brief verbal rehearsal buffer (~2 seconds).\n- Visuospatial sketchpad: spatial layout and mental rotation.\n- Central executive: attention switching and inhibition control.\n\nSection II: Discussion Prompts\nWhy does articulatory suppression hurt digit span even when digits are shown visually?",
-    linkedEventIds: ["evt-psyc-seminar"],
+    content: `PSYC 105 SEMINAR PACKET — ${TERM_LABEL.toUpperCase()}\n\nSection I: Multicomponent Working Memory\n- Phonological loop: brief verbal rehearsal buffer (~2 seconds).\n- Visuospatial sketchpad: spatial layout and mental rotation.\n- Central executive: attention switching and inhibition control.\n\nSection II: Discussion Prompts\nWhy does articulatory suppression hurt digit span even when digits are shown visually?`,
+    linkedEventIds: ["evt-psyc-seminar", "evt-psyc-outline"],
     fileSizeLabel: "1.2 MB",
     mimeType: "application/pdf",
   },
@@ -122,7 +124,9 @@ export const SEED_RESOURCES: ResourceItem[] = [
     updatedAt: offsetIsoTimestamp(-4),
     excerpt: "Shift norms, dignity-first distribution guidelines, and emergency contact numbers.",
     content: "OAKRIDGE MUTUAL AID — VOLUNTEER HANDBOOK\n\nCore Principles\n- Dignity first: neighbors choose items freely without paperwork.\n- Privacy: never photograph guests inside the pantry queue.\n- Safety: lift heavy crates in pairs (18 kg limit per tote).\n\nKey Contacts\n- Coordinator Desk: volunteers@oakridge-aid.org\n- Loading Dock Access: West Courtyard gate code updated weekly.",
+    linkedEventIds: ["evt-aid-sync"],
     sourceMailId: "mail-aid-briefing",
+    sourceAttachmentId: "att-aid-briefing-pdf",
     fileSizeLabel: "680 KB",
     mimeType: "application/pdf",
   },
@@ -166,6 +170,8 @@ export const SEED_RESOURCES: ResourceItem[] = [
       { id: "r-4", title: "Next Semester Roadmap", bullets: ["Add removable parcel bin for library book runs", "Open-source CAD brackets and ROS2 launch files", "Recruiting mechanical & embedded leads"], footer: "Demo Night" },
     ],
     linkedEventIds: ["evt-robotics-demo"],
+    sourceMailId: "mail-robotics-demo",
+    sourceAttachmentId: "att-rover-slides",
     fileSizeLabel: "3.1 MB",
     mimeType: "application/vnd.folio.slides",
   },
@@ -179,15 +185,14 @@ export const SEED_RESOURCES: ResourceItem[] = [
     createdAt: offsetIsoTimestamp(-25),
     updatedAt: offsetIsoTimestamp(-1, 12),
     excerpt: "Course credits, current weighted percentage, next milestone, and letter target.",
-    content: "Live spring term tracker across four courses totaling 15 credits.",
+    content: `Live ${TERM_LABEL.toLowerCase()} tracker across three courses totaling 11 credits.`,
     sheet: {
       columns: ["Course", "Credits", "Current %", "Next Milestone", "Weight", "Target"],
       rows: [
         ["CS 201 Algorithms", "4", "92.4%", "Problem Set 4", "6%", "A"],
         ["MATH 210 Linear Algebra", "4", "88.7%", "Quiz 3", "8%", "A-"],
         ["PSYC 105 Cognitive Psych", "3", "94.1%", "Paper Draft", "18%", "A"],
-        ["ENGL 140 Civic Writing", "4", "90.5%", "Peer Review", "10%", "A-"],
-        ["Total / Weighted Avg", "15", "91.2%", "Midterm Window", "42%", "3.84 GPA"],
+        ["Total / Weighted Avg", "11", "91.5%", "Midterm Window", "—", "3.89 GPA"],
       ],
     },
     fileSizeLabel: "18 KB",
@@ -218,6 +223,7 @@ export const SEED_RESOURCES: ResourceItem[] = [
       ],
     },
     sourceMailId: "mail-aid-inventory",
+    sourceAttachmentId: "att-pantry-csv",
     fileSizeLabel: "24 KB",
     mimeType: "text/csv",
   },

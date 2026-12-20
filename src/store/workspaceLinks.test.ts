@@ -34,6 +34,8 @@ describe("workspaceStore link integrity & cross-tab storage sync", () => {
     const draft = buildEventDraftFromMail(mail);
     upsertEvent(draft);
     const saved = saveAttachmentToResources(mail, mail.attachments[0]);
+    expect(saved).not.toBeNull();
+    if (!saved) return;
     expect(getState().events.find((e) => e.id === draft.id)?.linkedResourceId).toBe(saved.id);
     expect(getState().resources.find((r) => r.id === saved.id)?.linkedEventIds).toContain(draft.id);
 
@@ -58,10 +60,12 @@ describe("workspaceStore link integrity & cross-tab storage sync", () => {
     if (!mail) return;
 
     const saved = saveAttachmentToResources(mail, mail.attachments[0]);
+    expect(saved).not.toBeNull();
+    if (!saved) return;
     updateResource(saved.id, { title: "Renamed Midterm Sheet" });
     const countAfterFirst = getState().resources.length;
     const savedAgain = saveAttachmentToResources(mail, mail.attachments[0]);
-    expect(savedAgain.id).toBe(saved.id);
+    expect(savedAgain?.id).toBe(saved.id);
     expect(getState().resources).toHaveLength(countAfterFirst);
 
     upsertEventsBatch([
@@ -94,6 +98,8 @@ describe("workspaceStore link integrity & cross-tab storage sync", () => {
     expect(mail).toBeDefined();
     if (!mail) return;
     const saved = saveAttachmentToResources(mail, mail.attachments[0]);
+    expect(saved).not.toBeNull();
+    if (!saved) return;
     const draft = buildEventDraftFromMail(mail);
     upsertEvent(draft);
 

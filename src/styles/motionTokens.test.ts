@@ -5,11 +5,18 @@ import { describe, expect, it } from "vitest";
 
 const STYLES_DIR = path.dirname(fileURLToPath(import.meta.url));
 
+function stripCssComments(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//g, "");
+}
+
 function readStyleFiles(): Array<{ name: string; content: string }> {
   return readdirSync(STYLES_DIR)
     .filter((name) => name.endsWith(".css"))
     .sort()
-    .map((name) => ({ name, content: readFileSync(path.join(STYLES_DIR, name), "utf8") }));
+    .map((name) => ({
+      name,
+      content: stripCssComments(readFileSync(path.join(STYLES_DIR, name), "utf8")),
+    }));
 }
 
 function extractRootBlock(tokensCss: string): string {
@@ -82,5 +89,27 @@ describe("motion tokens and focus hygiene", () => {
       for (const value of shadows) expect(value).toBe("none");
     }
     expect(focusBodies.some((body) => /box-shadow\s*:\s*none\b/i.test(body))).toBe(true);
+  });
+
+  it("avoids grid-template-rows transitions, transition: all, and box-shadow transitions", () => {
+    const files = readStyleFiles();
+    expect(
+      files.filter((f) => /grid-template-rows\s*:/i.test(f.content) || /transition(?:-property)?\s*:[^;]*grid-template-rows/i.test(f.content)).map((f) => f.name),
+    ).toEqual([]);
+    expect(
+      files.filter((f) => /transition(?:-property)?\s*:\s*all\b/i.test(f.content)).map((f) => f.name),
+    ).toEqual([]);
+    expect(
+      files.filter((f) => /transition(?:-property)?\s*:[^;]*box-shadow/i.test(f.content)).map((f) => f.name),
+    ).toEqual([]);
+  });
+
+  it("uses --surface-active token in glass.css and provides .js-touch-visible", () => {
+    const files = readStyleFiles();
+    const glassCss = files.find((f) => f.name === "glass.css")?.content ?? "";
+    const baseCss = files.find((f) => f.name === "base.css")?.content ?? "";
+    expect(glassCss).not.toMatch(/#2c2c31/i);
+    expect(glassCss).toContain("var(--surface-active)");
+    expect(baseCss).toMatch(/\.js-touch-visible\s*\{/);
   });
 });

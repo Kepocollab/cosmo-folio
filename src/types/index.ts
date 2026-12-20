@@ -22,6 +22,11 @@ export interface ToastItem {
   action?: ToastAction;
 }
 
+export interface UserProfile {
+  name: string;
+  email: string;
+}
+
 export interface WorkspaceState {
   version: number;
   resources: ResourceItem[];
@@ -29,4 +34,5 @@ export interface WorkspaceState {
   mailAccounts: MailAccount[];
   messages: MailMessage[];
   calendarPrefs: CalendarPrefs;
+  userProfile?: UserProfile;
 }

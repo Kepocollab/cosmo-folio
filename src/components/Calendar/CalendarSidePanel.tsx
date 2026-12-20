@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Check, FileText, Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { prefersReducedMotion } from "../../lib/motion";
+import { getEventResourceIds } from "../../store/workspaceLinks";
 import type { CalendarEvent } from "../../types/calendar";
 import type { ResourceItem } from "../../types/resources";
+import { ResourceKindIcon } from "../Resources/ResourceCardMedia";
 import { compactEventTitle, formatAriaDate, formatShortDate, resolveEventSwatch, todayIso } from "./calendarUtils";
 
 export interface CalendarSidePanelProps {
@@ -119,7 +121,9 @@ export function CalendarSidePanel({
                 {selectedDayEvents.map((ev) => {
                   const swatch = resolveEventSwatch(ev.color);
                   const isDone = ev.status === "done";
-                  const linked = ev.linkedResourceId ? resourceMap.get(ev.linkedResourceId) : undefined;
+                  const linkedList = getEventResourceIds(ev)
+                    .map((id) => resourceMap.get(id))
+                    .filter((item): item is ResourceItem => Boolean(item));
                   const meta = [
                     ev.startTime ? `${ev.startTime}${ev.endTime ? ` – ${ev.endTime}` : ""}` : "All day",
                     ev.status === "provisional" ? "Provisional" : null,
@@ -155,14 +159,18 @@ export function CalendarSidePanel({
                           <div className="mt-0.5 truncate text-[12px] tabular-nums text-[var(--muted)]">{meta.join(" · ")}</div>
                         </button>
 
-                        {linked && (
-                          <button
-                            type="button" onClick={() => onOpenResource(linked.id)}
-                            className={`js-btn-ghost js-press mt-1 inline-flex min-h-[24px] max-w-full items-center gap-1 rounded-md px-1.5 text-[11.5px] font-medium text-[var(--muted)] ${RING_CLS}`}
-                          >
-                            <FileText className="h-3 w-3 shrink-0" strokeWidth={1.8} />
-                            <span className="truncate">{linked.title}</span>
-                          </button>
+                        {linkedList.length > 0 && (
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {linkedList.map((res) => (
+                              <button
+                                key={res.id} type="button" onClick={() => onOpenResource(res.id)}
+                                className={`js-btn-ghost js-press inline-flex min-h-[24px] max-w-full items-center gap-1 rounded-md px-1.5 text-[11.5px] font-medium text-[var(--muted)] ${RING_CLS}`}
+                              >
+                                <ResourceKindIcon kind={res.kind} className="h-3 w-3 shrink-0" />
+                                <span className="truncate">{res.title}</span>
+                              </button>
+                            ))}
+                          </div>
                         )}
                       </div>
                     </div>
@@ -180,13 +188,24 @@ export function CalendarSidePanel({
         </div>
 
         {upcomingEvents.length === 0 ? (
-          <p className="py-6 text-center text-[13.5px] text-[var(--muted)]">No upcoming events.</p>
+          <div className="flex flex-col items-center justify-center gap-2.5 py-6 text-center">
+            <p className="text-[13.5px] text-[var(--muted)]">No upcoming events.</p>
+            <button
+              type="button" onClick={() => onQuickAdd(today)}
+              className={`js-btn-subtle js-press inline-flex min-h-[30px] items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium ${RING_CLS}`}
+            >
+              <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+              <span>New event</span>
+            </button>
+          </div>
         ) : (
           <div className="mt-1.5 space-y-0.5">
             {upcomingEvents.slice(0, 6).map((ev) => {
               const swatch = resolveEventSwatch(ev.color);
               const isCompleting = completingIds.has(ev.id);
-              const linked = ev.linkedResourceId ? resourceMap.get(ev.linkedResourceId) : undefined;
+              const linkedList = getEventResourceIds(ev)
+                .map((id) => resourceMap.get(id))
+                .filter((item): item is ResourceItem => Boolean(item));
               return (
                 <div
                   key={ev.id}
@@ -216,14 +235,18 @@ export function CalendarSidePanel({
                     </span>
                   </button>
 
-                  {linked && (
-                    <button
-                      type="button" aria-label={`Open ${linked.title}`} title={linked.title}
-                      onClick={() => onOpenResource(linked.id)}
-                      className={`js-btn-ghost js-press flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${RING_CLS}`}
-                    >
-                      <FileText className="h-3.5 w-3.5" strokeWidth={1.8} />
-                    </button>
+                  {linkedList.length > 0 && (
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      {linkedList.map((res) => (
+                        <button
+                          key={res.id} type="button" aria-label={`Open ${res.title}`} title={res.title}
+                          onClick={() => onOpenResource(res.id)}
+                          className={`js-btn-ghost js-press flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${RING_CLS}`}
+                        >
+                          <ResourceKindIcon kind={res.kind} className="h-3.5 w-3.5" />
+                        </button>
+                      ))}
+                    </div>
                   )}
                 </div>
               );

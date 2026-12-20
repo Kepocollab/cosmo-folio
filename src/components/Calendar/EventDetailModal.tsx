@@ -1,15 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
-import { ArrowUpRight, Calendar, Check, Clock, Download, FileText, Mail, MapPin, Trash2 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { ArrowUpRight, Calendar, Check, Clock, Download, FilePlus2, Mail, MapPin, Reply, Trash2 } from "lucide-react";
 import { exportEventsToIcs } from "../../lib/ics";
-import { EASE_OUT, PILL_VARIANTS } from "../../lib/motion";
+import { EASE_OUT, PILL_VARIANTS, REDUCED_FADE } from "../../lib/motion";
 import { downloadBlobFile, slugifyFilename } from "../../lib/workspaceBackup";
+import { getEventResourceIds } from "../../store/workspaceLinks";
+import { workspaceActions } from "../../store/workspaceStore";
 import type { CalendarEvent } from "../../types/calendar";
-import type { MailMessage } from "../../types/mail";
+import type { MailAttachment, MailMessage } from "../../types/mail";
 import type { ResourceItem } from "../../types/resources";
+import { ResourceKindIcon } from "../Resources/ResourceCardMedia";
 import { ModalShell } from "../shared/ModalShell";
 import { CATEGORY_LABELS, resolveEventSwatch } from "./calendarUtils";
 import { formatEventDateLine, formatEventTimeLine, useEscapeCancel } from "./eventEditorHelpers";
+
+export interface EventDetailComposeDraft {
+  toEmail?: string;
+  subject?: string;
+  body?: string;
+  attachments?: MailAttachment[];
+}
 
 export interface EventDetailModalProps {
   event: CalendarEvent | null;
@@ -18,23 +28,18 @@ export interface EventDetailModalProps {
   onToggleDone: (id: string) => void;
   onEdit: (ev: CalendarEvent) => void;
   onDelete: (ev: CalendarEvent) => void;
-  onOpenResource: (resourceId: string) => void;
+  onOpenResource: (resourceId: string, edit?: boolean) => void;
   onOpenMail?: (mailId: string) => void;
+  onOpenComposeDraft?: (draft: EventDetailComposeDraft) => void;
   onClose: () => void;
 }
-
-const REDUCED_PILL: Variants = {
-  initial: { opacity: 0 },
-  animate: { opacity: 1, transition: { duration: 0.1 } },
-  exit: { opacity: 0, transition: { duration: 0.08 } },
-};
 
 const ARROW_CLS =
   "h-3.5 w-3.5 shrink-0 transition-transform duration-150 ease-[var(--ease-out)] group-hover:translate-x-[1.5px] group-hover:-translate-y-[1.5px] motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0";
 const RING_CLS = "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]";
 
 export function EventDetailModal({
-  event, resources, messages, onToggleDone, onEdit, onDelete, onOpenResource, onOpenMail, onClose,
+  event, resources, messages, onToggleDone, onEdit, onDelete, onOpenResource, onOpenMail, onOpenComposeDraft, onClose,
 }: EventDetailModalProps) {
   const reduced = useReducedMotion();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -60,8 +65,52 @@ export function EventDetailModal({
 
   const isDone = shown?.status === "done";
   const swatch = shown ? resolveEventSwatch(shown.color) : null;
-  const linked = shown?.linkedResourceId ? resources.find((r) => r.id === shown.linkedResourceId) : undefined;
+  const linkedResources = shown
+    ? getEventResourceIds(shown)
+        .map((id) => resources.find((r) => r.id === id))
+        .filter((r): r is ResourceItem => Boolean(r))
+    : [];
   const sourceMail = shown?.sourceMailId && messages ? messages.find((m) => m.id === shown.sourceMailId) : undefined;
+
+  const deriveFolder = (ev: CalendarEvent): string => {
+    const folders = Array.from(new Set(resources.map((r) => r.folder.trim()).filter(Boolean)));
+    const code = /\b([A-Za-z]{2,5})\s*(\d{3})\b/.exec(ev.title);
+    if (code) {
+      const norm = `${code[1].toUpperCase()} ${code[2]}`;
+      return folders.find((f) => f.toUpperCase().replace(/\s+/g, " ").includes(norm)) ?? norm;
+    }
+    if (linkedResources[0]?.folder.trim()) return linkedResources[0].folder.trim();
+    const catHint = ev.category === "community" ? /community|pantry|aid/i : ev.category === "club" ? /club|robotics/i : null;
+    if (catHint) { const hit = folders.find((f) => catHint.test(f)); if (hit) return hit; }
+    return folders.find((f) => f.toLowerCase() === CATEGORY_LABELS[ev.category].toLowerCase()) ?? "General";
+  };
+
+  const handleCreateLinkedNote = () => {
+    if (!shown) return;
+    const dateLine = formatEventDateLine(shown);
+    const timeLine = formatEventTimeLine(shown);
+    const item = workspaceActions.addResource({
+      title: `${shown.title} Notes`, kind: "note", folder: deriveFolder(shown), tags: ["event-note"], isFavorite: false,
+      excerpt: `Notes for ${shown.title}`,
+      content: `# ${shown.title}\n\n- Date: ${dateLine}\n- Time: ${timeLine}${shown.location ? `\n- Location: ${shown.location}` : ""}\n\n## Notes\n\n`,
+      linkedEventIds: [shown.id],
+    });
+    if (!item) return;
+    workspaceActions.linkResourceToEvent(item.id, shown.id);
+    onClose();
+    onOpenResource(item.id, true);
+  };
+
+  const handleReplyOrganizer = () => {
+    if (!sourceMail || !onOpenComposeDraft || !shown) return;
+    const subject = /^re:/i.test(sourceMail.subject.trim()) ? sourceMail.subject : `Re: ${sourceMail.subject}`;
+    onClose();
+    onOpenComposeDraft({
+      toEmail: sourceMail.fromEmail,
+      subject,
+      body: `Hi ${sourceMail.fromName || "there"},\n\nRegarding "${shown.title}" (${formatEventDateLine(shown)}):\n\n`,
+    });
+  };
 
   const handleExportSingle = () => {
     if (!shown) return;
@@ -149,7 +198,7 @@ export function EventDetailModal({
               <AnimatePresence initial={false}>
                 {isDone && (
                   <motion.span
-                    key="ev-done-badge" variants={reduced ? REDUCED_PILL : PILL_VARIANTS}
+                    key="ev-done-badge" variants={reduced ? REDUCED_FADE : PILL_VARIANTS}
                     initial="initial" animate="animate" exit="exit"
                     className="inline-flex rounded-full bg-[var(--surface-alt)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--muted)]"
                   >
@@ -181,25 +230,46 @@ export function EventDetailModal({
                 <span className="min-w-0 break-words">{shown.location}</span>
               </div>
             )}
-            {linked && (
-              <div className="py-2">
-                <button
-                  type="button" onClick={() => { onOpenResource(linked.id); onClose(); }}
-                  className={`group js-row-interactive -mx-2 flex min-h-[34px] w-full items-center justify-between gap-2 rounded-[10px] px-2 text-left text-[13.5px] font-medium text-[var(--accent)] ${RING_CLS}`}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <FileText className="h-4 w-4 shrink-0" strokeWidth={1.8} />
-                    <span className="truncate">{linked.title}</span>
-                  </span>
-                  <ArrowUpRight className={ARROW_CLS} strokeWidth={1.9} />
-                </button>
+            {linkedResources.length > 0 && (
+              <div className="space-y-0.5 py-1.5">
+                {linkedResources.map((res) => (
+                  <button
+                    key={res.id}
+                    type="button" onClick={() => { onOpenResource(res.id); onClose(); }}
+                    className={`group js-row-interactive -mx-2 flex min-h-[34px] w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-[10px] px-2 text-left text-[13.5px] font-medium text-[var(--accent)] ${RING_CLS}`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <ResourceKindIcon kind={res.kind} className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{res.title}</span>
+                    </span>
+                    <ArrowUpRight className={ARROW_CLS} strokeWidth={1.9} />
+                  </button>
+                ))}
               </div>
             )}
+            <div className="flex flex-wrap items-center gap-1.5 py-2">
+              <button
+                type="button" onClick={handleCreateLinkedNote}
+                className={`js-btn-subtle js-press inline-flex min-h-[30px] items-center gap-1.5 rounded-full px-3 text-[12px] font-medium ${RING_CLS}`}
+              >
+                <FilePlus2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
+                <span>Create linked note</span>
+              </button>
+              {sourceMail && onOpenComposeDraft && (
+                <button
+                  type="button" onClick={handleReplyOrganizer}
+                  className={`js-btn-subtle js-press inline-flex min-h-[30px] items-center gap-1.5 rounded-full px-3 text-[12px] font-medium ${RING_CLS}`}
+                >
+                  <Reply className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
+                  <span>Reply to organizer</span>
+                </button>
+              )}
+            </div>
             {sourceMail && onOpenMail && (
               <div className="py-2">
                 <button
                   type="button" onClick={() => { onOpenMail(sourceMail.id); onClose(); }}
-                  className={`group js-row-interactive -mx-2 flex min-h-[34px] w-full items-center justify-between gap-2 rounded-[10px] px-2 py-1 text-left text-[13.5px] font-medium text-[var(--accent)] ${RING_CLS}`}
+                  className={`group js-row-interactive -mx-2 flex min-h-[34px] w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-[10px] px-2 py-1 text-left text-[13.5px] font-medium text-[var(--accent)] ${RING_CLS}`}
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <Mail className="h-4 w-4 shrink-0" strokeWidth={1.8} />

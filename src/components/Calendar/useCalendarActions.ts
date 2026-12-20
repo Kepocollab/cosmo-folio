@@ -1,13 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { exportEventsToIcs, parseIcsToEvents } from "../../lib/ics";
+import { exportEventsToIcs, parseIcsWithReport } from "../../lib/ics";
+import { downloadBlobFile } from "../../lib/workspaceBackup";
+import { captureWorkspaceSnapshot } from "../../store/undoHistory";
 import { mergeImportedIcsEvents } from "../../store/workspaceLinks";
-import type { CalendarEvent } from "../../types";
+import { getState, workspaceActions } from "../../store/workspaceStore";
+import type { CalendarEvent, CalendarViewMode, ToastAction } from "../../types";
 import { hasFloatingOverlay } from "../shared/ModalShell";
 
 export interface LastDroppedState {
   eventId: string;
   targetIso: string;
 }
+
+export type CalendarNotifyFn = (
+  msg: string,
+  tone?: "neutral" | "accent" | "danger",
+  action?: ToastAction,
+) => void;
 
 export interface UseCalendarActionsParams {
   events: CalendarEvent[];
@@ -17,8 +26,8 @@ export interface UseCalendarActionsParams {
   stepPeriod: (delta: number) => void;
   jumpToday: () => void;
   openQuickAdd: (iso: string, startTime?: string, endTime?: string) => void;
-  onUpsertEventsBatch: (batch: CalendarEvent[]) => void;
-  onNotify: (msg: string, tone?: "neutral" | "accent" | "danger") => void;
+  onViewModeChange: (mode: CalendarViewMode) => void;
+  onNotify: CalendarNotifyFn;
 }
 
 function isEditableTarget(el: HTMLElement | null): boolean {
@@ -31,6 +40,14 @@ function isEditableTarget(el: HTMLElement | null): boolean {
   );
 }
 
+function focusGlobalSearch(): void {
+  if (typeof document === "undefined") return;
+  const searchBtn = document.querySelector<HTMLButtonElement>(
+    'header button[aria-label="Search (⌘K)"]',
+  );
+  searchBtn?.click();
+}
+
 export function useCalendarActions({
   events,
   isActive,
@@ -39,7 +56,7 @@ export function useCalendarActions({
   stepPeriod,
   jumpToday,
   openQuickAdd,
-  onUpsertEventsBatch,
+  onViewModeChange,
   onNotify,
 }: UseCalendarActionsParams) {
   const [lastDropped, setLastDropped] = useState<LastDroppedState | null>(null);
@@ -62,17 +79,11 @@ export function useCalendarActions({
   }, []);
 
   const handleExportIcs = useCallback(() => {
-    const url = URL.createObjectURL(
-      new Blob([exportEventsToIcs(events)], { type: "text/calendar;charset=utf-8" }),
+    downloadBlobFile(
+      "folio-calendar.ics",
+      exportEventsToIcs(events),
+      "text/calendar;charset=utf-8",
     );
-    const link = Object.assign(document.createElement("a"), {
-      href: url,
-      download: "folio-calendar.ics",
-    });
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     onNotify(
       `Exported ${events.length} event${events.length === 1 ? "" : "s"} to .ics`,
       "accent",
@@ -82,22 +93,41 @@ export function useCalendarActions({
   const handleImportIcs = useCallback(
     async (file: File) => {
       try {
-        const imported = parseIcsToEvents(await file.text());
-        if (imported.length === 0) {
+        const report = parseIcsWithReport(await file.text());
+        const snapshot = captureWorkspaceSnapshot(getState());
+        const cancelledSet = new Set(report.cancelledIds);
+        let removedCount = 0;
+        for (const id of cancelledSet) {
+          if (workspaceActions.deleteEvent(id)) removedCount += 1;
+        }
+        const survivingEvents = snapshot.events.filter((ev) => !cancelledSet.has(ev.id));
+        const incoming = report.events.filter((ev) => !cancelledSet.has(ev.id));
+        if (incoming.length === 0 && removedCount === 0) {
           onNotify("No valid events found in this .ics file", "danger");
           return;
         }
-        const merged = mergeImportedIcsEvents(events, imported);
-        onUpsertEventsBatch(merged);
-        onNotify(
-          `Imported ${merged.length} event${merged.length === 1 ? "" : "s"} from .ics`,
-          "accent",
-        );
+        const merged = mergeImportedIcsEvents(survivingEvents, incoming);
+        if (merged.length > 0 && workspaceActions.upsertEventsBatch(merged) === 0 && removedCount === 0) return;
+
+        const notes: string[] = [];
+        if (merged.length > 0) notes.push(`Imported ${merged.length} event${merged.length === 1 ? "" : "s"}`);
+        if (removedCount > 0) notes.push(`${removedCount} cancelled`);
+        if (report.recurringExpandedCount > 0) notes.push(`${report.recurringExpandedCount} recurring`);
+        if (report.skippedCount > 0) notes.push(`${report.skippedCount} skipped`);
+        if (report.timezoneWarnings > 0) notes.push(`${report.timezoneWarnings} timezone warning${report.timezoneWarnings === 1 ? "" : "s"}`);
+
+        onNotify(notes.join(" · "), "accent", {
+          label: "Undo",
+          onClick: () => {
+            workspaceActions.restoreWorkspaceSnapshot(snapshot);
+            onNotify("Calendar import undone", "neutral");
+          },
+        });
       } catch {
         onNotify("Unable to read .ics file", "danger");
       }
     },
-    [events, onUpsertEventsBatch, onNotify],
+    [onNotify],
   );
 
   const handleImportIcsSync = useCallback(
@@ -133,11 +163,23 @@ export function useCalendarActions({
       } else if (key === "n") {
         e.preventDefault();
         openQuickAdd(selectedDate);
+      } else if (key === "m") {
+        e.preventDefault();
+        onViewModeChange("month");
+      } else if (key === "w") {
+        e.preventDefault();
+        onViewModeChange("week");
+      } else if (key === "a") {
+        e.preventDefault();
+        onViewModeChange("agenda");
+      } else if (e.key === "/") {
+        e.preventDefault();
+        focusGlobalSearch();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isActive, modalOpen, stepPeriod, jumpToday, openQuickAdd, selectedDate]);
+  }, [isActive, modalOpen, stepPeriod, jumpToday, openQuickAdd, selectedDate, onViewModeChange]);
 
   return {
     lastDropped,

@@ -1,25 +1,37 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
-import { DIALOG_VARIANTS, SCRIM_VARIANTS } from "../../lib/motion";
+import { DIALOG_VARIANTS, REDUCED_FADE, SCRIM_VARIANTS } from "../../lib/motion";
+
+export { hasFloatingOverlay } from "../../lib/overlayState";
 
 const FOCUSABLE_SELECTOR =
   "a[href], button:not([disabled]), input:not([disabled]):not([type='hidden']), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
-const REDUCED_FADE: Variants = {
-  initial: { opacity: 0 },
-  animate: { opacity: 1, transition: { duration: 0.12 } },
-  exit: { opacity: 0, transition: { duration: 0.1 } },
-};
-
-const trapStack: Array<{
-  token: symbol;
-  previouslyFocused: HTMLElement | null;
-  containerRef: RefObject<HTMLElement | null>;
-}> = [];
+const trapStack: Array<{ token: symbol; previouslyFocused: HTMLElement | null; containerRef: RefObject<HTMLElement | null> }> = [];
 let rootTriggerFocus: HTMLElement | null = null;
 let lastSelectDismissedAt = 0;
+
+export function isElementVisible(el: HTMLElement): boolean {
+  return el.getClientRects().length > 0 && window.getComputedStyle(el).visibility !== "hidden";
+}
+
+export function focusAdjacentToTrigger(trigger: HTMLElement | null, backwards: boolean): boolean {
+  if (!trigger || typeof document === "undefined") return false;
+  const dialog = trigger.closest<HTMLElement>('[role="dialog"], [aria-modal="true"]');
+  const scope = dialog ?? document.body;
+  const nodes = Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => !el.closest('[data-select-popover="true"], [data-datepicker-popover="true"]') && (isElementVisible(el) || el === trigger),
+  );
+  const idx = nodes.indexOf(trigger);
+  if (idx < 0 || nodes.length === 0) return false;
+  const nextIdx = dialog ? (idx + (backwards ? -1 : 1) + nodes.length) % nodes.length : idx + (backwards ? -1 : 1);
+  const target = nodes[nextIdx];
+  if (!target) return false;
+  target.focus();
+  return true;
+}
 
 export function markSelectDismissed(): void {
   lastSelectDismissedAt = Date.now();
@@ -39,7 +51,7 @@ export function stepMenuFocus(
   selector = '[role="menuitem"]:not([disabled]), button:not([disabled])',
 ): boolean {
   if (!container || !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return false;
-  const items = Array.from(container.querySelectorAll<HTMLElement>(selector)).filter((el) => el.offsetParent !== null);
+  const items = Array.from(container.querySelectorAll<HTMLElement>(selector)).filter(isElementVisible);
   if (items.length === 0) return false;
   e.preventDefault();
   const idx = items.indexOf(document.activeElement as HTMLElement);
@@ -49,17 +61,6 @@ export function stepMenuFocus(
   const next = idx < 0 ? (delta > 0 ? 0 : items.length - 1) : (idx + delta + items.length) % items.length;
   items[next].focus();
   return true;
-}
-
-export function hasFloatingOverlay(): boolean {
-  return (
-    typeof document !== "undefined" &&
-    Boolean(
-      document.querySelector(
-        '[role="dialog"], [aria-modal="true"], .js-modal-scrim, .js-palette-scrim, [data-floating-overlay="true"], [data-select-popover="true"]',
-      ),
-    )
-  );
 }
 
 /** Accessible dialog focus trap: keeps Tab/Shift+Tab inside the top-most dialog and restores trigger focus on close. */
@@ -102,14 +103,14 @@ export function useFocusTrap(
       const root = containerRef.current;
       if (!root) return;
       const current = document.activeElement as HTMLElement | null;
-      if (current?.closest('[role="menu"]')) return;
+      if (current?.closest('[role="menu"], [data-select-popover="true"], [data-datepicker-popover="true"]')) return;
       const ownedPopover =
         current && !root.contains(current)
-          ? (current.closest('[data-select-popover="true"], [data-floating-overlay="true"]') as HTMLElement | null)
+          ? (current.closest('[data-floating-overlay="true"]') as HTMLElement | null)
           : null;
       const scope = ownedPopover ?? root;
       const nodes = Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-        (el) => el.offsetParent !== null || el === document.activeElement,
+        (el) => isElementVisible(el) || el === document.activeElement,
       );
       if (nodes.length === 0) { e.preventDefault(); return; }
       const first = nodes[0];
@@ -148,7 +149,7 @@ export function useFocusTrap(
       if (trapStack.length > 0) {
         const parentRoot = trapStack[trapStack.length - 1]?.containerRef.current;
         if (parentRoot && document.contains(parentRoot)) {
-          const first = parentRoot.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+          const first = Array.from(parentRoot.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find(isElementVisible);
           (first ?? parentRoot).focus({ preventScroll: true });
         }
         return;
@@ -241,7 +242,7 @@ export function ModalShell({
         >
           <motion.div
             ref={dialogRef}
-            role="dialog" aria-modal="true"
+            role="dialog" aria-modal="true" data-modal-overlay="true"
             aria-labelledby={ariaLabel ? undefined : titleId} aria-label={ariaLabel}
             variants={reduced ? REDUCED_FADE : DIALOG_VARIANTS}
             initial="initial" animate="animate" exit="exit"

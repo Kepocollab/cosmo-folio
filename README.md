@@ -1,42 +1,84 @@
 # Folio (CosmoFolio)
 
-**Turn a campus email into a plan.** CosmoFolio is a student workspace that connects course resources, calendar events, and campus mail so deadlines and documents don't get lost between tabs.
+**Turn a campus email into a plan.** Folio (CosmoFolio) is a local-first student and community workspace that connects Mail, Calendar, and Resources so deadlines and documents never get lost between tabs.
 
-[Try the live demo](https://cosmo-folio-three.vercel.app/) · [Cosmo Hacks 2026](https://cosmohacks.devpost.com/) · [Design documentation](DESIGN.md)
+[Live demo](https://cosmo-folio-three.vercel.app/) · [Source code](https://github.com/Kepocollab/cosmo-folio) · [Cosmo Hacks 2026](https://cosmohacks.devpost.com/) · [Design system](DESIGN.md)
 
 Built for **Cosmo Hacks 2026 · College / University division**.
 
 ## Try it in under a minute
 
-1. Open **Mail** and choose a sample message with a deadline or attachment.
-2. Select **Add to Calendar** to create a prefilled event. Open the event to see the link back to the original message.
-3. Select **Save to Resources** on an attachment, then open it in **Resources** without searching your inbox again.
+1. Open **Mail** and select Prof. Brooks' midterm email (*CS 201 Midterm Scope & Extra Office Hours*), which surfaces **both** Extra Office Hours and the CS 201 Midterm Exam.
+2. Click **Plan this email** (or **Add to Calendar** on an individual card and **Save to Resources** on the attachment) without leaving the message.
+3. Follow **In Calendar · View** or **Saved · Open** to jump straight between the event, the study guide, and the source email — then reload (`⌘R`) to confirm everything persists locally.
 
-Start with the included Oakridge University sample workspace. No account or API key is required. The demo inbox is fictional: it does not connect to your real mailbox or send external email.
+Start with the included Oakridge University sample workspace. No account or API key is required. The demo inbox is fictional: it does not connect to a real mailbox or send external email.
+
+## Cross-tab dataflow
+
+```mermaid
+flowchart LR
+  M["Mail (threads, .eml / paste import)"] -->|"Plan this email / Add to Calendar"| C["Calendar (Month, Week, Agenda)"]
+  M -->|"Save to Resources"| R["Resources (notes, handouts, PDFs, slides, sheets)"]
+  C <-->|"linkedEventIds / linkedResourceIds"| R
+  C -->|"sourceMailId / Reply"| M
+  R -->|"sourceMailId / Share"| M
+  R --> LS["localStorage"]
+  C --> LS
+  M --> LS
+  R --> IDB["IndexedDB (local .pdf blobs)"]
+  C --> ICS[".ics import / export"]
+  R --> JSON["JSON workspace backup"]
+  C --> JSON
+  M --> JSON
+```
 
 ## Screenshots
 
-**From a campus email to a plan.** Save the office-hours slot to Calendar and the study guide to Resources from the same message.
+**From a campus email to a plan.** Turn an office-hours slot into a Calendar event and save the midterm study guide to Resources right from the same message.
 
-![CosmoFolio Mail showing a sample midterm email with Add to Calendar and Save to Resources buttons](docs/screenshots/mail-to-plan.png)
+![Folio Mail showing a sample midterm email with Add to Calendar and Save to Resources buttons](docs/screenshots/mail-to-plan.png)
 
-**Course materials in one view.** Browse notes and documents by course or file type.
+**Every saved document stays linked.** Open the saved study guide in Resources to read the formatted handout alongside direct chips back to the source email and its scheduled event.
 
-![CosmoFolio Resources showing course notes and PDF handouts in a grid](docs/screenshots/resources.png)
+![Folio Resources reader showing CS 201 Midterm Scope with linked source email and calendar event chips](docs/screenshots/linked-pdf-reader.png)
 
-**Every saved document stays linked.** Open the saved study guide in Resources to see the PDF masthead along with direct chips back to the source email and its scheduled office-hours event.
+**Course materials in one view.** Browse notes, handouts, decks, spreadsheets, and diagrams by course folder or file type.
 
-![Folio Resources PDF reader showing CS 201 Midterm Scope with linked source email and calendar event chips](docs/screenshots/linked-pdf-reader.png)
+![Folio Resources showing course notes and handouts in a grid](docs/screenshots/resources.png)
+
+**Pure black (`#000000`) dark theme.** Switch themes smoothly with full contrast parity across the fixed 42-cell Month grid, Week timeline, and Agenda view.
+
+![Folio Calendar in pure black dark theme showing the month grid](docs/screenshots/calendar-dark.png)
 
 ## What you can do
 
 | View | What it offers |
 | --- | --- |
-| **Resources** | Browse folders and files, import local documents, edit Markdown notes, and preview slides and spreadsheets. |
-| **Calendar** | Switch between month, week, and agenda, move events, and import or export `.ics` calendar files. |
-| **Mail** | Read sample threads, preview attachments, and turn a message into an event or save its attachment. |
+| **Resources** | Browse folders and files, import local files, edit Markdown notes and slide decks, edit CSV spreadsheets with live sums, and follow linked events or emails. |
+| **Calendar** | Switch between a fixed 42-cell Month grid, overlap-aware Week view (drag-move & 15-min resize), and Agenda; import/export RFC 5545 `.ics` files. |
+| **Mail** | Read fictional threaded accounts, paste or import `.eml` messages, detect multiple events with overlap cues, and bundle actions with **Plan this email**. |
 
-Changes are stored in the browser. Use **Settings** to export or import a JSON backup or reset the demo. Workspace changes do not sync across devices. The app includes light and dark themes and a keyboard command palette (`⌘K` on macOS).
+> **Honesty note on PDFs & sync:** Folio supports Markdown-backed handouts + local IndexedDB binary `.pdf` upload/download — no cloud sync or server parsing. Workspace metadata persists in `localStorage` (`cosmo-folio.workspace.v1`), and uploaded `.pdf` binaries stay in browser IndexedDB on this device.
+
+## Keyboard shortcuts
+
+| Shortcut | Scope | Action |
+| --- | --- | --- |
+| `⌘1` / `⌘2` / `⌘3` | Global | Switch to Resources, Calendar, or Mail |
+| `⌘K` | Global | Open command palette & quick event add |
+| `j` / `k` | Mail, Resources | Move to next or previous item |
+| `Enter` | Resources | Open highlighted resource |
+| `a` | Mail | Add email to Calendar |
+| `c` | Mail | Compose a new message |
+| `s` | Mail | Star or unstar the open message |
+| `u` | Mail | Toggle read or unread status |
+| `n` | Resources | Create a new resource |
+| `f` | Resources | Toggle favorite on active resource |
+| `g` / `l` | Resources | Switch between Grid and List views |
+| `m` / `w` / `a` | Calendar | Switch between Month, Week, and Agenda views |
+| `/` | Active tab | Focus search input |
+| `Esc` | Global | Close top-most popover, modal, reader, or reply |
 
 ## Run locally
 
@@ -47,22 +89,29 @@ npm run dev
 
 Open the URL Vite prints (default: `http://localhost:5178`).
 
-Built with React, TypeScript, Vite, Tailwind CSS, and Motion. The workspace state lives in `src/store`, sample data in `src/data`, and the three views in `src/components`.
+Built with React 19, TypeScript, Vite, Tailwind CSS, and Motion. State lives in `src/store`, sample data in `src/data`, parsers/codecs in `src/lib`, and the three views in `src/components`.
 
 ### Project checks
 
 ```bash
 npm run guard
 npm run typecheck
+npm run typecheck:tests
 npm test
 npm run build
 ```
 
-The guard scripts use Python 3. After building, `python3 scripts/qa_verify_localhost.py` runs the browser checks in the project's QA environment.
+The guard scripts use Python 3. To run the localhost browser verification script after `npm run build`, install Playwright first:
 
-## AI use
+```bash
+python3 -m pip install playwright
+python3 -m playwright install chromium
+python3 scripts/qa_verify_localhost.py
+```
 
-AI coding assistants helped scaffold components and tests, draft documentation, and write QA scripts. The project keeps its scope to three connected views and uses repository checks for code and UI constraints.
+## AI Tool Usage Disclosure
+
+Transparently disclosing AI assistance per **Cosmo Hacks 2026** rules: AI coding assistants were used for scaffolding, iterative React/TypeScript/CSS code generation, automated QA and static guardrail scripting, documentation drafting, and visual/motion audit checks. Architectural decisions, scope limits (3 tabs, local-first storage, fictional demo data), `DESIGN.md` standards, and automated verification gates (`guard`, `typecheck`, `test`, `build`, and multi-viewport QA) were directed, reviewed, and enforced throughout development.
 
 ## License
 

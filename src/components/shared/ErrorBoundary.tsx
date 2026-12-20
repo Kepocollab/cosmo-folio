@@ -1,6 +1,8 @@
 import { Component } from "react";
 import type { ErrorInfo, ReactNode } from "react";
-import { AlertTriangle, RefreshCw, RotateCcw } from "lucide-react";
+import { AlertTriangle, Download, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+
+const WORKSPACE_STORAGE_KEY = "cosmo-folio.workspace.v1";
 
 export interface ErrorBoundaryProps {
   children: ReactNode;
@@ -42,6 +44,32 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     window.location.reload();
   };
 
+  private handleExportBackup = () => {
+    try {
+      const raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY) ?? "{}";
+      const blob = new Blob([raw], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "folio-raw-backup.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      console.error("[Folio ErrorBoundary] backup export failed", err);
+    }
+  };
+
+  private handleResetDemoData = () => {
+    try {
+      window.localStorage.removeItem(WORKSPACE_STORAGE_KEY);
+    } catch (err) {
+      console.error("[Folio ErrorBoundary] localStorage reset failed", err);
+    }
+    window.location.reload();
+  };
+
   render() {
     if (!this.state.hasError) return this.props.children;
     const variant = this.props.variant ?? "app";
@@ -75,14 +103,32 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
           <div className="flex flex-wrap items-center justify-end gap-2">
             {isApp && (
-              <button
-                type="button"
-                onClick={this.handleReload}
-                className="js-btn-subtle inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-medium"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Reload page
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={this.handleExportBackup}
+                  className="js-btn-subtle inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-medium"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  Export raw backup
+                </button>
+                <button
+                  type="button"
+                  onClick={this.handleResetDemoData}
+                  className="js-btn-subtle inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-medium text-[var(--danger)]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Reset demo data
+                </button>
+                <button
+                  type="button"
+                  onClick={this.handleReload}
+                  className="js-btn-subtle inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-medium"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Reload page
+                </button>
+              </>
             )}
             <button
               type="button"

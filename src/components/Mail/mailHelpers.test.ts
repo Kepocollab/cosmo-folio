@@ -43,6 +43,8 @@ describe("mailHelpers", () => {
       expect(filterMailMessages(messages, { accountId: null, filter: "unread", showArchived: false, query: "" }).map((m) => m.id)).toEqual(["m1", "m2"]);
       expect(filterMailMessages(messages, { accountId: null, filter: "starred", showArchived: false, query: "" }).map((m) => m.id)).toEqual(["m1"]);
       expect(filterMailMessages(messages, { accountId: "campus", filter: "starred", showArchived: true, query: "" }).map((m) => m.id)).toEqual(["m3"]);
+      const sentMsg = makeMail({ id: "m5", accountId: "campus", labels: ["Sent"] });
+      expect(filterMailMessages([...messages, sentMsg], { accountId: null, filter: "sent", showArchived: false, query: "" }).map((m) => m.id)).toEqual(["m5"]);
     });
 
     it("matches search queries case-insensitively across headers, body, labels, and attachment names", () => {
@@ -70,7 +72,7 @@ describe("mailHelpers", () => {
       const earlierIso = new Date(2026, 10, 5, 10, 0, 0).toISOString();
       const lastYearSameDayIso = new Date(2025, 11, 19, 8, 40, 0).toISOString();
 
-      expect(formatMailShortDate(todayIso)).toMatch(/^8:40\s*AM$/);
+      expect(formatMailShortDate(todayIso)).toBe("08:40");
       expect(formatMailShortDate(earlierIso)).toBe("Nov 5");
       expect(formatMailShortDate(lastYearSameDayIso)).toBe("Dec 19");
       expect(formatMailShortDate("invalid-iso")).toBe("");
@@ -183,7 +185,7 @@ describe("mailHelpers", () => {
       expect(flyer?.suggestedEvent).toBeUndefined();
       const flyerSuggestion = flyer ? resolveMailSuggestedEvent(flyer) : null;
       expect(flyerSuggestion).toMatchObject({
-        title: "Weekend Bike Repair Pop-Up Flyer",
+        title: "Bike Repair Clinic",
         startTime: "10:00",
         endTime: "14:00",
         location: "Community Hub West Courtyard",

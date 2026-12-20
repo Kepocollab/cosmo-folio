@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, ChevronDown, Search } from "lucide-react";
-import { POPOVER_VARIANTS } from "../../lib/motion";
-import { markSelectDismissed } from "./ModalShell";
+import { POPOVER_VARIANTS, REDUCED_POPOVER } from "../../lib/motion";
+import { focusAdjacentToTrigger, markSelectDismissed } from "./ModalShell";
 import {
   computeSelectMenuPosition,
   filterSelectOptions,
@@ -22,24 +22,13 @@ export interface AppSelectOption<T extends string = string> {
 }
 
 export interface AppSelectProps<T extends string = string> {
-  value: T;
-  options: ReadonlyArray<AppSelectOption<T>>;
-  onChange: (value: T) => void;
-  placeholder?: string;
-  ariaLabel?: string;
-  ariaLabelledBy?: string;
-  title?: string;
-  disabled?: boolean;
-  size?: "xs" | "sm" | "md";
-  align?: "left" | "right";
-  variant?: "field" | "pill" | "ghost";
-  searchable?: boolean;
-  searchPlaceholder?: string;
-  className?: string;
-  triggerClassName?: string;
+  value: T; options: ReadonlyArray<AppSelectOption<T>>; onChange: (value: T) => void;
+  placeholder?: string; ariaLabel?: string; ariaLabelledBy?: string; title?: string;
+  disabled?: boolean; size?: "xs" | "sm" | "md"; align?: "left" | "right";
+  variant?: "field" | "pill" | "ghost"; searchable?: boolean; searchPlaceholder?: string;
+  className?: string; triggerClassName?: string;
 }
 
-const REDUCED_POPOVER: Variants = { initial: { opacity: 0 }, animate: { opacity: 1, transition: { duration: 0.1 } }, exit: { opacity: 0, transition: { duration: 0.08 } } };
 const SIZE_CLASSES: Record<NonNullable<AppSelectProps["size"]>, string> = {
   xs: "h-7 px-2.5 text-[12px] gap-1.5",
   sm: "h-8 px-3 text-[12.5px] gap-2",
@@ -140,16 +129,18 @@ export function AppSelect<T extends string = string>({
     };
     const onViewport = (e: Event) => {
       if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
-      if (viewportRaf !== 0) return;
-      viewportRaf = requestAnimationFrame(() => {
-        viewportRaf = 0;
-        measure();
-      });
+      if (viewportRaf === 0) viewportRaf = requestAnimationFrame(() => { viewportRaf = 0; measure(); });
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target as Node | null;
+      if (target && (triggerRef.current?.contains(target) || menuRef.current?.contains(target))) return;
+      closeMenu(false);
     };
     window.addEventListener("pointerdown", onPointer);
     window.addEventListener("keydown", onEscape, true);
     window.addEventListener("resize", onViewport);
     window.addEventListener("scroll", onViewport, true);
+    document.addEventListener("focusin", onFocusIn);
     return () => {
       if (raf !== null) cancelAnimationFrame(raf);
       if (viewportRaf !== 0) cancelAnimationFrame(viewportRaf);
@@ -157,6 +148,7 @@ export function AppSelect<T extends string = string>({
       window.removeEventListener("keydown", onEscape, true);
       window.removeEventListener("resize", onViewport);
       window.removeEventListener("scroll", onViewport, true);
+      document.removeEventListener("focusin", onFocusIn);
     };
   }, [open, showSearch, closeMenu, measure]);
 
@@ -168,11 +160,12 @@ export function AppSelect<T extends string = string>({
   filteredRef.current = filtered;
 
   useEffect(() => {
-    if (!open) return;
     const list = filteredRef.current;
+    optRefs.current.length = list.length;
+    if (!open) return;
     const selIdx = list.findIndex((o) => o.value === value && !o.disabled);
     setHighlighted(selIdx >= 0 ? selIdx : firstEnabledOptionIndex(list));
-  }, [query, open, filtered.length, value]);
+  }, [query, open, options, value]);
 
   const handleTypeahead = (ch: string) => {
     const state = typeaheadRef.current;
@@ -196,23 +189,23 @@ export function AppSelect<T extends string = string>({
     else if (e.key === "Home" && !inSearchInput) { e.preventDefault(); setHighlighted(firstEnabledOptionIndex(filtered, false)); }
     else if (e.key === "End" && !inSearchInput) { e.preventDefault(); setHighlighted(firstEnabledOptionIndex(filtered, true)); }
     else if (e.key === "Enter" || (e.key === " " && !inSearchInput)) { e.preventDefault(); commit(filtered[highlighted]); }
-    else if (e.key === "Tab") { if (inSearchInput) { e.preventDefault(); closeMenu(true); } else closeMenu(false); }
+    else if (e.key === "Tab") {
+      if ((inSearchInput || menuRef.current?.contains(e.target as Node)) && focusAdjacentToTrigger(triggerRef.current, e.shiftKey)) e.preventDefault();
+      closeMenu(false);
+    }
     else if (!inSearchInput && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) handleTypeahead(e.key);
   };
 
   const triggerLeft = open ? triggerRef.current?.getBoundingClientRect().left : undefined;
-  const horizontalOrigin =
-    align === "right" || (pos && triggerLeft !== undefined && pos.left < triggerLeft - 4)
-      ? "right"
-      : "left";
+  const horizontalOrigin = align === "right" || (pos && triggerLeft !== undefined && pos.left < triggerLeft - 4) ? "right" : "left";
   const origin = `${pos?.placement === "top" ? "bottom" : "top"} ${horizontalOrigin}`;
   const widthClass = variant === "field" ? (/\bw-/.test(className) ? "" : "w-full") : "inline-block";
 
   return (
     <div className={`relative ${widthClass} ${className}`}>
       <button
-        ref={triggerRef} type="button" role="combobox" aria-haspopup="listbox" aria-expanded={open}
-        aria-controls={open ? listboxId : undefined} aria-activedescendant={open && highlighted >= 0 ? `${listboxId}-opt-${highlighted}` : undefined}
+        ref={triggerRef} type="button" role={showSearch ? undefined : "combobox"} aria-haspopup="listbox" aria-expanded={open}
+        aria-controls={!showSearch && open ? listboxId : undefined} aria-activedescendant={!showSearch && open && highlighted >= 0 ? `${listboxId}-opt-${highlighted}` : undefined}
         aria-label={ariaLabel} aria-labelledby={ariaLabelledBy} title={title} disabled={disabled}
         onClick={() => (open ? closeMenu(false) : openMenu())} onKeyDown={(e) => handleKeyDown(e, false)}
         className={`js-press flex items-center justify-between text-left focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${/\brounded(?:-|$|\s)/.test(triggerClassName) ? "" : VARIANT_RADIUS[variant]} ${SIZE_CLASSES[size]} ${open && variant !== "ghost" ? "border-[var(--line-strong)]" : ""} ${triggerClassName}`}
@@ -239,7 +232,8 @@ export function AppSelect<T extends string = string>({
                 <div className="mb-1 flex items-center gap-1.5 rounded-[10px] border border-[var(--line)] bg-[var(--surface-alt)] px-2.5 py-1.5 transition-[border-color] duration-150 focus-within:border-[var(--line-strong)]">
                   <Search className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
                   <input
-                    ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchPlaceholder} aria-label={searchPlaceholder}
+                    ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchPlaceholder} aria-label={ariaLabel ?? searchPlaceholder ?? "Filter options"}
+                    role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={listboxId} aria-activedescendant={highlighted >= 0 ? `${listboxId}-opt-${highlighted}` : undefined}
                     className="w-full bg-transparent text-[12.5px] text-[var(--fg)] placeholder:text-[var(--muted)] focus:outline-none"
                   />
                 </div>

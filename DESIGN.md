@@ -10,7 +10,7 @@ description: Calm Apple Editorial / Poster design system for a local-first stude
 
 **Folio (CosmoFolio)** is a local-first productivity workspace built for **Cosmo Hacks 2026** (*Tech for Student & Community Life*). Designed around the **Apple Editorial / Poster** visual language, Folio prioritizes instant recognition, quiet architectural surfaces, and crisp 120Hz responsiveness across three integrated tabs:
 
-1. **Resources** — Study notes, formatted academic PDFs/handouts, slide decks, spreadsheets, and architectural diagrams organized by course and community folder, with fast filtering, search, favorites, and distraction-free reading.
+1. **Resources** — Study notes, Markdown-backed handouts + local IndexedDB binary `.pdf` upload/download (no cloud sync), slide decks, spreadsheets, and architectural diagrams organized by course and community folder, with fast filtering, search, favorites, and distraction-free reading.
 2. **Calendar** — Month (fixed 6-row 42-cell grid), Week (overlap-aware timed columns), and Agenda views for courses, exams, club meetings, deadlines, and community drives, with direct drag-and-drop rescheduling and full RFC 5545 `.ics` import/export.
 3. **Mail** — Unified campus, community, and personal inbox with clean message reading, threaded replies, one-click **Save Attachment to Resources**, and one-click **Create Calendar Event from Mail**.
 
@@ -20,7 +20,7 @@ Folio adopts an **Operate + Read** posture: navigation landmarks stay locked and
 
 Folio enforces a disciplined **85 / 12 / 3** visual ratio in both Light and Dark modes:
 
-- **85% Canvas & Paper:** Neutral architectural backgrounds (`#F5F5F7` canvas and `#FFFFFF` paper in Light; `#000000` canvas, `#161617` primary surface, and `#1D1D1F` secondary surface in Dark) with zero decorative gradients or background halos.
+- **85% Canvas & Paper:** Neutral architectural backgrounds (`#F5F5F7` canvas and `#FFFFFF` paper in Light; pure black `#000000` canvas, `#161617` primary surface, and `#1D1D1F` secondary surface in the Dark theme) with zero decorative gradients or background halos.
 - **12% Ink:** Crisp primary typography, neutral icons, active monochrome pills, and `1.5px` editorial rules (`#1D1D1F` Light / `#F5F5F7` Dark).
 - **3% Action Blue:** Reserved strictly for the single primary CTA per surface, active links, and primary selections (`#0066CC` Light / `#2997FF` Dark). Keyboard focus rings use neutral graphite (`#6E6E73` / `#8E8E93`), and text inputs use flat border emphasis with zero blue outer glow.
 
@@ -85,7 +85,7 @@ colors:
 
 ## Typography
 
-Folio uses native Apple system typography with crisp optical sizing, tight display tracking, comfortable long-form reading measures (`68ch` cap on prose columns), and mandatory `tabular-nums` on every numeric readout (dates, timestamps, calendar cells, attachment counts, grade/budget spreadsheets). Micro-labels stay at or above `11.5px`.
+Folio uses native Apple system typography with crisp optical sizing, tight display tracking, comfortable long-form reading measures (`68ch` cap on prose columns), and mandatory `tabular-nums` on every numeric readout (dates, timestamps, calendar cells, attachment counts, grade/budget spreadsheets). UI chrome micro-labels stay `>= 11.5px` (scaled document preview thumbnails excepted).
 
 ```yaml
 typography:
@@ -188,7 +188,7 @@ Folio's motion language is **immediate, interruptible, zero-bounce, and engineer
 - **Calibrated Deceleration:** `cubic-bezier(0.22, 0.61, 0.36, 1)` governs views, tabs, popovers, drawers, and tactile presses; `cubic-bezier(0.25, 0.1, 0.25, 1)` provides a gentle S-curve for conversation/thread items.
 - **Brisker Exits (`<= 220ms`) & Zero Hard Unmounts:** Every dismissible overlay (`×`, `Esc`, outside click, accordion close, toast dismiss) plays a smooth GPU exit strictly `<= 220ms` (`140–220ms`) before unmounting—always brisker than entrances and never an instantaneous pop-out.
 - **Capped Organic Stagger:** List entrances stagger by `<= 45ms` per item, capped at `6–8` items (`<= 360ms` total) so interaction is never delayed.
-- **Composite-Only Stability:** Animate only `transform`, `opacity`, `clip-path`, and CSS Grid `0fr <-> 1fr`. Strictly zero `layoutId`, zero `AnimatePresence mode="wait"`, and zero `height: "auto"` transitions. In Motion v12 (`motion-dom`), omit `transitionEnd: { transform: "none" }` on resting `animate` states (it suppresses exit transforms); apply `transform: none` only at the end of CSS `@keyframes`.
+- **Composite-Only Stability:** Animate only `transform`, `opacity`, and `clip-path` (compositor-only `opacity` + `translate3d` reveal, zero `grid-template-rows` animation). Strictly zero `layoutId`, zero `AnimatePresence mode="wait"`, and zero `height: "auto"` transitions. In Motion v12 (`motion-dom`), omit `transitionEnd: { transform: "none" }` on resting `animate` states (it suppresses exit transforms); apply `transform: none` only at the end of CSS `@keyframes`.
 
 ```yaml
 motion:
@@ -243,7 +243,7 @@ Folio standardizes six reusable UI primitives across all three tabs:
 
 - **`SlidingSegmentedControl`** — Primary tab bar (`Resources` · `Calendar` · `Mail`), Calendar view switcher (`Month` · `Week` · `Agenda`), and Mail/Resource filter bars with a composite-only `clip-path` sliding indicator pill.
 - **`AnimatedTabPanel`** — Directional horizontal view and tab glides (`220ms`) with interruptible CSS animations and zero layout jump.
-- **`CollapsibleRegion`** — Asymmetric CSS Grid disclosure (`0fr -> 1fr` `300ms` open / `1fr -> 0fr` `200ms` close) with automatic `aria-hidden` and `inert` focus protection when collapsed.
+- **`CollapsibleRegion`** — Compositor-only `opacity` + `translate3d` reveal (`200ms`/`220ms` open, `160ms` close, `180ms` unmount delay, zero `grid-template-rows` animation) with `display: none`, `aria-hidden`, and `inert` focus protection when collapsed.
 - **`AppSelect`** — Portaled custom selector replacing every native `<select>`, featuring a rotating chevron (`220ms`), rendered-width viewport clamping, keyboard navigation, and `220ms`/`180ms` GPU open/close motion.
 - **`DatePickerPopover`** — Portaled custom calendar replacing every native `<input type="date">`, with a fixed 6-row 42-cell grid (`0 px` vertical shift) and horizontal month glide.
 - **`ModalShell`** — Accessible `role="dialog" aria-modal="true"` container (`max-h-[88dvh]`, `overscroll-contain` scrollable body with scroll-edge cue, pinned footer, smooth scrim + card GPU exit).

@@ -1,5 +1,5 @@
 import { memo, useMemo } from "react";
-import { Archive, CheckCheck } from "lucide-react";
+import { Archive, CheckCheck, Upload } from "lucide-react";
 import type { MailAccount } from "../../types";
 import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { AppSelect, type AppSelectOption } from "../shared/AppSelect";
@@ -12,6 +12,7 @@ export interface MailHeaderProps {
   unreadCount: number;
   onSelectAccount: (accountId: string | null) => void;
   onToggleArchived: () => void;
+  onOpenImport: () => void;
   onMarkAllRead: () => void;
 }
 
@@ -25,6 +26,7 @@ export const MailHeader = memo(function MailHeader({
   unreadCount,
   onSelectAccount,
   onToggleArchived,
+  onOpenImport,
   onMarkAllRead,
 }: MailHeaderProps) {
   const accountOptions = useMemo<ReadonlyArray<AppSelectOption<string>>>(
@@ -36,7 +38,7 @@ export const MailHeader = memo(function MailHeader({
   );
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface)] px-3 py-2 sm:px-4">
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface)] px-2.5 py-2 sm:px-4">
       <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
         <AppSelect
           value={selectedAccountId ?? ALL_INBOXES_VALUE}
@@ -45,7 +47,7 @@ export const MailHeader = memo(function MailHeader({
           ariaLabel="Mail account"
           size="sm"
           variant="pill"
-          triggerClassName="max-w-[144px] sm:max-w-[200px]"
+          triggerClassName="max-w-[116px] sm:max-w-[200px]"
         />
 
         <button
@@ -53,7 +55,7 @@ export const MailHeader = memo(function MailHeader({
           onClick={onToggleArchived}
           aria-pressed={showArchived}
           title={showArchived ? "Back to inbox" : "View archived messages"}
-          className={`js-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium transition-colors duration-150 ${
+          className={`js-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium transition-colors duration-150 sm:px-2.5 ${
             showArchived
               ? "bg-[var(--surface-hover)] text-[var(--fg)]"
               : "js-btn-ghost"
@@ -68,12 +70,25 @@ export const MailHeader = memo(function MailHeader({
           )}
         </button>
 
+        <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-[var(--line)]" />
+
         <span
           title="Sample inbox stored locally in your browser — no external email is sent."
-          className="hidden select-none whitespace-nowrap pl-1 text-[11.5px] text-[var(--muted)] sm:inline"
+          className="inline-flex shrink-0 select-none items-center whitespace-nowrap rounded-md border border-[var(--line)] bg-[var(--surface-alt)] px-1.5 py-0.5 text-[11.5px] font-medium leading-none text-[var(--muted)]"
         >
-          Local demo
+          Demo
         </span>
+
+        <button
+          type="button"
+          onClick={onOpenImport}
+          title="Import email (.eml or paste)"
+          aria-label="Import email"
+          className="js-btn-ghost js-press inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg text-[12.5px] font-medium whitespace-nowrap sm:w-auto sm:px-2.5"
+        >
+          <Upload className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
+          <span className="hidden sm:inline">Import</span>
+        </button>
       </div>
 
       <AnimatedBanner
@@ -87,10 +102,10 @@ export const MailHeader = memo(function MailHeader({
           onClick={onMarkAllRead}
           title="Mark all inbox messages as read"
           aria-label="Mark all read"
-          className="js-btn-ghost inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium whitespace-nowrap"
+          className="js-btn-ghost inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg text-[12.5px] font-medium whitespace-nowrap sm:w-auto sm:px-2.5"
         >
           <CheckCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
-          <span>Mark all read</span>
+          <span className="hidden sm:inline">Mark all read</span>
         </button>
       </AnimatedBanner>
     </div>

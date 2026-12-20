@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ToastItem } from "../types";
 
 const TOAST_AUTO_DISMISS_MS = 4500;
+const TOAST_ACTION_DISMISS_MS = 6500;
 const MIN_RESUME_MS = 800;
 
 export function useToast() {
@@ -53,7 +54,7 @@ export function useToast() {
         tone: options?.tone ?? "neutral",
         action: options?.action,
       });
-      scheduleDismiss(TOAST_AUTO_DISMISS_MS);
+      scheduleDismiss(options?.action ? TOAST_ACTION_DISMISS_MS : TOAST_AUTO_DISMISS_MS);
     },
     [scheduleDismiss],
   );

@@ -1,67 +1,37 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
-import { EASE_OUT, POPOVER_VARIANTS } from "../../lib/motion";
-import { markSelectDismissed } from "./ModalShell";
+import { formatIsoDate, parseIsoDate } from "../../lib/isoDate";
+import { EASE_OUT, POPOVER_VARIANTS, REDUCED_POPOVER } from "../../lib/motion";
+import { focusAdjacentToTrigger, markSelectDismissed } from "./ModalShell";
 
 export interface DatePickerPopoverProps {
-  value: string;
-  onChange: (isoDate: string) => void;
-  ariaLabel?: string;
-  placeholder?: string;
-  weekStartsOn?: 0 | 1;
-  disabled?: boolean;
-  className?: string;
-  triggerClassName?: string;
-  align?: "left" | "right";
+  value: string; onChange: (isoDate: string) => void; ariaLabel?: string; placeholder?: string;
+  weekStartsOn?: 0 | 1; disabled?: boolean; className?: string; triggerClassName?: string; align?: "left" | "right";
 }
 
-interface DateParts { year: number; month: number; day: number }
 interface CalendarCell { iso: string; day: number; label: string; inMonth: boolean }
 interface PopoverPos { placement: "top" | "bottom"; top?: number; bottom?: number; left: number; width: number; maxHeight: number }
 
-const REDUCED_POPOVER: Variants = { initial: { opacity: 0 }, animate: { opacity: 1, transition: { duration: 0.1 } }, exit: { opacity: 0, transition: { duration: 0.08 } } };
 const WEEKDAYS_MON = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] as const;
 const WEEKDAYS_SUN = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] as const;
 const ROW_INDICES = [0, 1, 2, 3, 4, 5] as const;
 const TRIGGER_FMT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 const MONTH_FMT = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
 
-function parseIso(iso: string): DateParts | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
-  if (!m) return null;
-  const [year, month, day] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
-  const d = new Date(year, month, day);
-  return d.getFullYear() === year && d.getMonth() === month && d.getDate() === day ? { year, month, day } : null;
-}
-
-function toIso(year: number, month: number, day: number): string {
-  const d = new Date(year, month, day);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function todayParts(): DateParts {
-  const n = new Date();
-  return { year: n.getFullYear(), month: n.getMonth(), day: n.getDate() };
-}
-
 function shiftDate(iso: string, days: number, months = 0): string {
-  const p = parseIso(iso) ?? todayParts();
-  if (months === 0) return toIso(p.year, p.month, p.day + days);
-  return toIso(p.year, p.month + months, Math.min(p.day, new Date(p.year, p.month + months + 1, 0).getDate()));
+  const d = parseIsoDate(iso.trim()) ?? new Date();
+  if (months === 0) return formatIsoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days));
+  const maxDay = new Date(d.getFullYear(), d.getMonth() + months + 1, 0).getDate();
+  return formatIsoDate(new Date(d.getFullYear(), d.getMonth() + months, Math.min(d.getDate(), maxDay)));
 }
 
 function buildMonthCells(year: number, month: number, weekStartsOn: 0 | 1): CalendarCell[] {
   const leading = (new Date(year, month, 1).getDay() - weekStartsOn + 7) % 7;
   return Array.from({ length: 42 }, (_, i) => {
     const d = new Date(year, month, 1 - leading + i);
-    return {
-      iso: toIso(d.getFullYear(), d.getMonth(), d.getDate()),
-      day: d.getDate(),
-      label: TRIGGER_FMT.format(d),
-      inMonth: d.getFullYear() === year && d.getMonth() === month,
-    };
+    return { iso: formatIsoDate(d), day: d.getDate(), label: TRIGGER_FMT.format(d), inMonth: d.getFullYear() === year && d.getMonth() === month };
   });
 }
 
@@ -89,12 +59,12 @@ export function DatePickerPopover({
   value, onChange, ariaLabel = "Choose date", placeholder = "Select date…",
   weekStartsOn = 1, disabled = false, className = "", triggerClassName = "", align = "left",
 }: DatePickerPopoverProps) {
-  const now = todayParts();
-  const today = toIso(now.year, now.month, now.day);
-  const seed = parseIso(value) ?? now;
+  const now = new Date();
+  const today = formatIsoDate(now);
+  const seed = parseIsoDate(value.trim()) ?? now;
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<PopoverPos | null>(null);
-  const [view, setView] = useState({ year: seed.year, month: seed.month });
+  const [view, setView] = useState({ year: seed.getFullYear(), month: seed.getMonth() });
   const [focusedIso, setFocusedIso] = useState(value || today);
   const [glideDir, setGlideDir] = useState<-1 | 0 | 1>(0);
 
@@ -105,8 +75,8 @@ export function DatePickerPopover({
   const dayRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const focusDayPendingRef = useRef(false);
 
-  const parsedValue = useMemo(() => parseIso(value), [value]);
-  const triggerLabel = parsedValue ? TRIGGER_FMT.format(new Date(parsedValue.year, parsedValue.month, parsedValue.day)) : placeholder;
+  const parsedValue = useMemo(() => parseIsoDate(value.trim()), [value]);
+  const triggerLabel = parsedValue ? TRIGGER_FMT.format(parsedValue) : placeholder;
   const cells = useMemo(() => buildMonthCells(view.year, view.month, weekStartsOn), [view.year, view.month, weekStartsOn]);
   const activeTabIso = useMemo(
     () => (cells.some((c) => c.iso === focusedIso) ? focusedIso : (cells.find((c) => c.inMonth) ?? cells[0]).iso),
@@ -127,9 +97,9 @@ export function DatePickerPopover({
 
   const openPopover = useCallback(() => {
     if (disabled) return;
-    const base = parseIso(value) ?? todayParts();
-    setView({ year: base.year, month: base.month });
-    setFocusedIso(toIso(base.year, base.month, base.day));
+    const base = parseIsoDate(value.trim()) ?? new Date();
+    setView({ year: base.getFullYear(), month: base.getMonth() });
+    setFocusedIso(formatIsoDate(base));
     setGlideDir(0);
     focusDayPendingRef.current = true;
     measure();
@@ -142,12 +112,12 @@ export function DatePickerPopover({
     setView((p) => { const d = new Date(p.year, p.month + delta, 1); return { year: d.getFullYear(), month: d.getMonth() }; });
   }, []);
   const moveFocusToIso = useCallback((nextIso: string) => {
-    const parts = parseIso(nextIso);
-    if (!parts) return;
+    const d = parseIsoDate(nextIso.trim());
+    if (!d) return;
     focusDayPendingRef.current = true;
     setFocusedIso(nextIso);
-    const diff = parts.year * 12 + parts.month - (view.year * 12 + view.month);
-    if (diff !== 0) { setGlideDir(diff > 0 ? 1 : -1); setView({ year: parts.year, month: parts.month }); }
+    const diff = d.getFullYear() * 12 + d.getMonth() - (view.year * 12 + view.month);
+    if (diff !== 0) { setGlideDir(diff > 0 ? 1 : -1); setView({ year: d.getFullYear(), month: d.getMonth() }); }
   }, [view.month, view.year]);
 
   useLayoutEffect(() => { if (open) measure(); }, [open, measure]);
@@ -160,25 +130,38 @@ export function DatePickerPopover({
 
   useEffect(() => {
     if (!open) return;
-    const onPointer = (e: PointerEvent) => {
-      const t = e.target as Node | null;
-      if (t && (triggerRef.current?.contains(t) || popoverRef.current?.contains(t))) return;
-      markSelectDismissed();
-      closePopover(false);
-    };
+    let viewportRaf = 0;
+    const isInside = (t: EventTarget | null) => t instanceof Node && Boolean(triggerRef.current?.contains(t) || popoverRef.current?.contains(t));
+    const onPointer = (e: PointerEvent) => { if (!isInside(e.target)) { markSelectDismissed(); closePopover(false); } };
     const onEscape = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePopover(true); } };
-    const onViewport = (e: Event) => { if (!(e.target instanceof Node && popoverRef.current?.contains(e.target))) measure(); };
+    const onFocusIn = (e: FocusEvent) => { if (!isInside(e.target)) closePopover(false); };
+    const onViewport = (e: Event) => {
+      if (e.target instanceof Node && popoverRef.current?.contains(e.target)) return;
+      if (viewportRaf === 0) viewportRaf = requestAnimationFrame(() => { viewportRaf = 0; measure(); });
+    };
     window.addEventListener("pointerdown", onPointer);
     window.addEventListener("keydown", onEscape, true);
     window.addEventListener("resize", onViewport);
     window.addEventListener("scroll", onViewport, true);
+    document.addEventListener("focusin", onFocusIn);
     return () => {
+      if (viewportRaf !== 0) cancelAnimationFrame(viewportRaf);
       window.removeEventListener("pointerdown", onPointer);
       window.removeEventListener("keydown", onEscape, true);
       window.removeEventListener("resize", onViewport);
       window.removeEventListener("scroll", onViewport, true);
+      document.removeEventListener("focusin", onFocusIn);
     };
   }, [open, closePopover, measure]);
+
+  const handlePopoverKeyDown = (e: ReactKeyboardEvent) => {
+    if (e.key !== "Tab" || !popoverRef.current) return;
+    const tabbables = Array.from(popoverRef.current.querySelectorAll<HTMLButtonElement>('button:not([disabled]):not([tabindex="-1"])'));
+    const atEdge = e.shiftKey ? e.target === tabbables[0] : e.target === tabbables[tabbables.length - 1];
+    if (!atEdge) return;
+    if (focusAdjacentToTrigger(triggerRef.current, e.shiftKey)) e.preventDefault();
+    closePopover(false);
+  };
 
   const handleGridKeyDown = (e: ReactKeyboardEvent) => {
     const dayDeltas: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
@@ -203,7 +186,7 @@ export function DatePickerPopover({
       <button
         ref={triggerRef} type="button" aria-label={ariaLabel} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? dialogId : undefined} disabled={disabled}
         onClick={() => (open ? closePopover(false) : openPopover())}
-        onKeyDown={(e) => { if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); openPopover(); } }}
+        onKeyDown={(e) => { if (open && e.key === "Tab") closePopover(false); else if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); openPopover(); } }}
         className={`js-field js-press flex min-h-[36px] w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13.5px] tabular-nums focus:outline-none focus-visible:border-[var(--focus-ring-edge)] disabled:cursor-not-allowed disabled:opacity-50 ${open ? "border-[var(--line-strong)]" : ""} ${triggerClassName}`}
       >
         <span className={`min-w-0 truncate ${parsedValue ? "text-[var(--fg)]" : "text-[var(--muted)]"}`}>{triggerLabel}</span>
@@ -215,7 +198,8 @@ export function DatePickerPopover({
           {open && pos && (
             <motion.div
               key="date-picker-popover"
-              ref={popoverRef} id={dialogId} role="dialog" aria-label={ariaLabel} data-floating-overlay="true"
+              ref={popoverRef} id={dialogId} role="dialog" aria-label={ariaLabel} data-floating-overlay="true" data-datepicker-popover="true"
+              onKeyDown={handlePopoverKeyDown}
               variants={reduced ? REDUCED_POPOVER : POPOVER_VARIANTS} initial="initial" animate="animate" exit="exit"
               style={{ position: "fixed", top: pos.top, bottom: pos.bottom, left: pos.left, width: pos.width, maxHeight: pos.maxHeight, transformOrigin: origin }}
               className="js-glass-popover z-[150] overflow-y-auto overscroll-contain rounded-[16px] border border-[var(--line-strong)] bg-[var(--surface)] p-2 text-[var(--fg)] shadow-[var(--shadow-popover)]"

@@ -16,7 +16,6 @@ import { isMailEventLikely } from "./mailHelpers";
 export interface MailReaderToolbarProps {
   message: MailMessage;
   replyOpen: boolean;
-  hideAddToCalendar?: boolean;
   onBack?: () => void;
   onToggleRead: () => void;
   onToggleStar: () => void;
@@ -29,7 +28,6 @@ export interface MailReaderToolbarProps {
 export const MailReaderToolbar = memo(function MailReaderToolbar({
   message,
   replyOpen,
-  hideAddToCalendar = false,
   onBack,
   onToggleRead,
   onToggleStar,
@@ -146,20 +144,18 @@ export const MailReaderToolbar = memo(function MailReaderToolbar({
           <span className="hidden sm:inline">Reply</span>
         </button>
 
-        {!hideAddToCalendar && (
-          <button
-            type="button"
-            onClick={onAddToCalendar}
-            title="Add to Calendar"
-            aria-label="Add to Calendar"
-            className={`js-btn-ghost inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium ${
-              eventLikely ? "text-[var(--fg)]" : ""
-            }`}
-          >
-            <CalendarPlus className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-            <span className="hidden sm:inline">Add to Calendar</span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onAddToCalendar}
+          title="Add to Calendar (A)"
+          aria-label="Add to Calendar"
+          className={`js-btn-ghost inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium ${
+            eventLikely ? "text-[var(--fg)]" : ""
+          }`}
+        >
+          <CalendarPlus className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+          <span className="hidden sm:inline">Add to Calendar</span>
+        </button>
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">

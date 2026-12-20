@@ -1,6 +1,6 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, type RefObject } from "react";
 import { useReducedMotion } from "motion/react";
-import { Archive, Inbox, Search, X } from "lucide-react";
+import { Archive, Inbox, PenSquare, Search, Upload, X } from "lucide-react";
 import type { MailAccount, MailFilter, MailMessage } from "../../types";
 import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { SlidingSegmentedControl, type SegmentedOption } from "../shared/SlidingSegmentedControl";
@@ -17,11 +17,16 @@ export interface MailMessageListProps {
   filter: MailFilter;
   unreadCount: number;
   starredCount: number;
+  sentCount: number;
   searchQuery: string;
+  searchInputRef?: RefObject<HTMLInputElement | null>;
   onFilterChange: (filter: MailFilter) => void;
   onSearchChange: (query: string) => void;
   onSelectMessage: (msg: MailMessage) => void;
+  onArchiveMessage?: (msg: MailMessage) => void;
   onDeleteMessage: (msg: MailMessage) => void;
+  onOpenImport: () => void;
+  onOpenCompose: () => void;
   onResetFilters: () => void;
 }
 
@@ -35,11 +40,16 @@ export const MailMessageList = memo(function MailMessageList({
   filter,
   unreadCount,
   starredCount,
+  sentCount,
   searchQuery,
+  searchInputRef,
   onFilterChange,
   onSearchChange,
   onSelectMessage,
+  onArchiveMessage,
   onDeleteMessage,
+  onOpenImport,
+  onOpenCompose,
   onResetFilters,
 }: MailMessageListProps) {
   const reduced = Boolean(useReducedMotion());
@@ -49,8 +59,9 @@ export const MailMessageList = memo(function MailMessageList({
       { id: "all", label: "All" },
       { id: "unread", label: "Unread", count: unreadCount > 0 ? unreadCount : undefined },
       { id: "starred", label: "Starred", count: starredCount > 0 ? starredCount : undefined },
+      { id: "sent", label: "Sent", count: sentCount > 0 ? sentCount : undefined },
     ],
-    [unreadCount, starredCount],
+    [unreadCount, starredCount, sentCount],
   );
 
   const hasActiveFilter = filter !== "all" || searchQuery.trim().length > 0;
@@ -65,6 +76,7 @@ export const MailMessageList = memo(function MailMessageList({
         <div className="js-field flex h-9 items-center gap-2 rounded-xl px-2.5">
           <Search className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" strokeWidth={1.85} />
           <input
+            ref={searchInputRef}
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
@@ -95,7 +107,7 @@ export const MailMessageList = memo(function MailMessageList({
           onChange={onFilterChange}
           ariaLabel="Message filter"
           className="h-8 w-full"
-          buttonClassName="flex-1 h-full py-0 px-2 text-[12.5px]"
+          buttonClassName="flex-1 h-full py-0 px-1.5 text-[12px]"
         />
       </div>
 
@@ -118,7 +130,7 @@ export const MailMessageList = memo(function MailMessageList({
                   ? "Archive is empty"
                   : "Inbox is clear"}
             </p>
-            {hasActiveFilter && (
+            {hasActiveFilter ? (
               <button
                 type="button"
                 onClick={onResetFilters}
@@ -126,7 +138,26 @@ export const MailMessageList = memo(function MailMessageList({
               >
                 Reset filters
               </button>
-            )}
+            ) : !showArchived ? (
+              <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={onOpenImport}
+                  className="js-btn-subtle inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium"
+                >
+                  <Upload className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
+                  <span>Import email</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenCompose}
+                  className="js-btn-ink inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium"
+                >
+                  <PenSquare className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
+                  <span>Compose</span>
+                </button>
+              </div>
+            ) : null}
           </div>
         ) : (
           <div key={listKey} className="js-mail-list-enter divide-y divide-[var(--line)]">
@@ -140,6 +171,7 @@ export const MailMessageList = memo(function MailMessageList({
                 isMobileList={isMobileList}
                 reduced={reduced}
                 onSelect={onSelectMessage}
+                onArchive={onArchiveMessage}
                 onDelete={onDeleteMessage}
               />
             ))}

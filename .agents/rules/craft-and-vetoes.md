@@ -41,7 +41,7 @@ This rulebook fuses all 10 Human Design Vetoes with anti-saccade and direct-mani
 - **Immediate Tactile Response:** Interactive controls respond on the next frame (`150ms var(--ease-out)` micro-compression `scale(0.96–0.992)` on `:active`), with hover transforms gated by `@media (hover: hover)`. Never shift list rows horizontally (`translateX`) on hover.
 - **Smooth Direct Manipulation:** Calendar drag-and-drop freezes scale during drag (`0` stutter), bounds tracks cleanly without overlapping numbers/handles, and always cleans up listeners on `window` `pointerup` / `blur` + `releasePointerCapture`.
 - **120Hz Performance Budget:** Maintain **`CLS = 0`** and **`<= 8.33ms`** per animation frame (`<= 16.67ms` at 60Hz):
-  - Animate composite-only properties (`transform`, `opacity`, `clip-path`, or CSS Grid `0fr <-> 1fr`).
+  - Animate composite-only properties (`transform`, `opacity`, `clip-path`, or compositor-only `opacity` + `translate3d` reveal with zero `grid-template-rows` animation).
   - **ZERO `layoutId`**, **ZERO `AnimatePresence mode="wait"`**, **ZERO `height: "auto"`** in motion transitions.
   - In Motion v12 (`motion-dom`), omit `transitionEnd: { transform: "none" }` on resting `animate` states (it suppresses `buildTransform()` during `exit`). Use `transform: none` only at the end of CSS `@keyframes`.
   - Lock main page scrollers to `overflow-y: scroll` + `overscroll-behavior: contain` (`.js-scroll-page`) so scrollbar toggling causes `0 px` horizontal shift.
@@ -66,14 +66,14 @@ This rulebook fuses all 10 Human Design Vetoes with anti-saccade and direct-mani
 
 ## Veto 9 — Zero Native `<select>`, Zero Native `<input type="date">` & Fixed 6-Row 42-Cell Calendar Grid
 
-- **ZERO Native `<select>`:** Never render raw browser `<select>` anywhere in `src/`. Every dropdown uses `<AppSelect>` (portaled popover, rotating chevron, smooth `220ms` in / `140ms` out GPU motion, keyboard navigation).
+- **ZERO Native `<select>`:** Never render raw browser `<select>` anywhere in `src/`. Every dropdown uses `<AppSelect>` (portaled popover, rotating chevron, smooth `220ms` in / `180ms` out GPU motion, keyboard navigation).
 - **ZERO Native `<input type="date">`:** Never render raw `<input type="date">` anywhere in `src/`. Every date input uses `<DatePickerPopover>` (portaled custom calendar, GPU open/close, horizontal month glide).
 - **Fixed 6-Row × 7-Column (42-Cell) Calendar Grid:** Both the main monthly Calendar grid and `DatePickerPopover` ALWAYS render 6 fixed week rows (`42` day cells), guaranteeing **`0 px` vertical jump** when navigating between 28-, 30-, and 31-day months.
 - **Zero In-Flow Expansion Shift:** Opening a popover, quick-add menu, or selector inside a grid card floats cleanly above the grid (`0.0 px` height shift; `align-items: start` prevents stretching sibling cards).
 
 ## Veto 10 — Recurring Zero-Tolerance Interaction Laws
 
-1. **Smooth GPU Exit Animation On EVERY Dismiss (`×`, `Esc`, outside click, accordion close, toast dismiss):** NEVER hard-unmount a modal, popover, drawer, banner, or toast with raw `{open && <div />}`. Every appearing surface MUST play a calibrated GPU exit (`opacity` + subtle `scale`/`translate3d` over `140–220ms var(--ease-out)`, or CSS Grid `0fr <-> 1fr` for disclosures) before unmounting.
+1. **Smooth GPU Exit Animation On EVERY Dismiss (`×`, `Esc`, outside click, accordion close, toast dismiss):** NEVER hard-unmount a modal, popover, drawer, banner, or toast with raw `{open && <div />}`. Every appearing surface MUST play a calibrated GPU exit (`opacity` + subtle `scale`/`translate3d` over `140–220ms var(--ease-out)`, or compositor-only `opacity` + `translate3d` reveal for disclosures with zero `grid-template-rows` animation) before unmounting.
 2. **Flat Crisp Input Focus — ZERO Blue Focus Boxes & ZERO Outer Focus Glow On Inputs:** NEVER apply browser native blue (`outline: auto`), `--accent` blue rings, or outer `box-shadow` glow around `<input>`, `<textarea>`, or field wrappers (prevents clipping inside `overflow: hidden` containers and eliminates visual noise). Text fields (`.js-field`) transition ONLY `border-color: var(--line-strong)` with `outline: none; box-shadow: none;`. Buttons, tabs, and links use calm neutral graphite `:focus-visible` (`outline: 2px solid var(--focus-ring-edge); outline-offset: 2px;`).
 3. **Physical Hit Targets `>= 24 px` Everywhere:** Size interactive controls intrinsically to `>= 28–34 px` (`h-7 w-7` compact / `h-8 w-8` headers & modals; larger where touch ergonomics benefit) so real rendered hit targets remain `>= 24 px` across `420px`, `1280px`, and `1440px`.
 4. **Zero Ghost-Width Theft & Local Selection Hygiene:** Overlay hover-revealed row actions (`absolute right-2`) rather than reserving invisible horizontal space. Clicking outside clears local selection; highlight only the selected item (`data-selected="true"`), never an entire parent container; commit and `blur()` single-line editable inputs on `Enter`.

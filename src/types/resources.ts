@@ -41,4 +41,6 @@ export interface ResourceItem {
   linkedEventIds?: string[];
   fileSizeLabel?: string;
   mimeType?: string;
+  hasLocalPdfBlob?: boolean;
+  pdfPageCount?: number;
 }

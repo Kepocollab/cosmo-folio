@@ -1,5 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CalendarEvent, CalendarPrefs, CalendarViewMode, MailMessage, ResourceItem } from "../../types";
+import { captureWorkspaceSnapshot } from "../../store/undoHistory";
+import { getState, workspaceActions } from "../../store/workspaceStore";
+import type {
+  CalendarEvent, CalendarPrefs, CalendarViewMode, MailAttachment, MailMessage, ResourceItem, ToastAction,
+} from "../../types";
 import { AnimatedTabPanel } from "../shared/AnimatedTabPanel";
 import { CalendarAgendaList, type AgendaScope } from "./CalendarAgendaList";
 import { CalendarMonthGrid } from "./CalendarMonthGrid";
@@ -14,29 +18,28 @@ import {
 } from "./calendarUtils";
 import { useCalendarActions } from "./useCalendarActions";
 
+type NotifyFn = (msg: string, tone?: "neutral" | "accent" | "danger", action?: ToastAction) => void;
+type ComposeDraftRequest = { toEmail?: string; subject?: string; body?: string; attachments?: MailAttachment[] };
+type CalendarFocusRequest = { eventId?: string; date: string; rev: number; draftEvent?: CalendarEvent };
+
 export interface CalendarViewProps {
   events: CalendarEvent[];
   resources: ResourceItem[];
   messages: MailMessage[];
   prefs: CalendarPrefs;
   isActive: boolean;
-  focusRequest: { eventId?: string; date: string; rev: number } | null;
+  focusRequest: CalendarFocusRequest | null;
   newModalOpen: boolean;
   onCloseNewModal: () => void;
-  onUpsertEvent: (ev: CalendarEvent) => void;
-  onUpsertEventsBatch: (batch: CalendarEvent[]) => void;
-  onMoveEventDate: (id: string, targetIso: string) => void;
-  onMoveTimedEvent: (id: string, targetIso: string, startTime: string, endTime: string) => void;
-  onToggleDone: (id: string) => void;
-  onDeleteEvent: (ev: CalendarEvent) => void;
-  onUpdatePrefs: (next: CalendarPrefs) => void;
-  onOpenResource: (resourceId: string) => void;
+  onOpenResource: (resourceId: string, edit?: boolean) => void;
   onOpenMail: (mailId: string) => void;
-  onNotify: (msg: string, tone?: "neutral" | "accent" | "danger") => void;
+  onOpenComposeDraft: (draft: ComposeDraftRequest) => void;
+  onNotify: NotifyFn;
 }
 
 interface EditorState {
   open: boolean;
+  mode: "create" | "edit";
   event: CalendarEvent | null;
   defaultDate: string;
   defaultStartTime?: string;
@@ -45,13 +48,21 @@ interface EditorState {
 
 const EMPTY_DAY_EVENTS: CalendarEvent[] = [];
 const VIEW_ORDER: Record<CalendarViewMode, number> = { month: 0, week: 1, agenda: 2 };
+const VIEW_STORAGE_KEY = "cosmo-folio.cal-view";
+
+function loadInitialViewMode(): CalendarViewMode {
+  try {
+    const raw = typeof window !== "undefined" ? window.sessionStorage?.getItem(VIEW_STORAGE_KEY) : null;
+    if (raw === "month" || raw === "week" || raw === "agenda") return raw;
+  } catch { /* ignore storage restrictions */ }
+  return "month";
+}
 
 export const CalendarView = memo(function CalendarView({
   events, resources, messages, prefs, isActive, focusRequest, newModalOpen, onCloseNewModal,
-  onUpsertEvent, onUpsertEventsBatch, onMoveEventDate, onMoveTimedEvent, onToggleDone,
-  onDeleteEvent, onUpdatePrefs, onOpenResource, onOpenMail, onNotify,
+  onOpenResource, onOpenMail, onOpenComposeDraft, onNotify,
 }: CalendarViewProps) {
-  const [viewMode, setViewMode] = useState<CalendarViewMode>("month");
+  const [viewMode, setViewMode] = useState<CalendarViewMode>(loadInitialViewMode);
   const [agendaScope, setAgendaScope] = useState<AgendaScope>("upcoming");
   const [viewDir, setViewDir] = useState(0);
   const [cursorYear, setCursorYear] = useState(() => new Date().getFullYear());
@@ -59,22 +70,24 @@ export const CalendarView = memo(function CalendarView({
   const [selectedDate, setSelectedDate] = useState(() => todayIso());
   const [navDir, setNavDir] = useState(0);
   const [detailEventId, setDetailEventId] = useState<string | null>(null);
-  const [editorState, setEditorState] = useState<EditorState>(() => ({ open: false, event: null, defaultDate: todayIso() }));
+  const [editorState, setEditorState] = useState<EditorState>(() => ({ open: false, mode: "create", event: null, defaultDate: todayIso() }));
 
   const lastFocusRevRef = useRef<number | null>(null);
   const stateRef = useRef({ selectedDate, cursorYear, cursorMonth, viewMode });
   stateRef.current = { selectedDate, cursorYear, cursorMonth, viewMode };
 
+  useEffect(() => {
+    try { window.sessionStorage?.setItem(VIEW_STORAGE_KEY, viewMode); } catch { /* ignore */ }
+  }, [viewMode]);
+
   const jumpToIso = useCallback((iso: string) => {
     const cur = stateRef.current;
     const [y, m] = iso.split("-").map(Number);
     if (y && m) {
-      if (cur.viewMode === "week") {
-        setNavDir(iso === cur.selectedDate ? 0 : iso > cur.selectedDate ? 1 : -1);
-      } else {
-        const diff = y * 12 + (m - 1) - (cur.cursorYear * 12 + cur.cursorMonth);
-        setNavDir(diff === 0 ? 0 : diff > 0 ? 1 : -1);
-      }
+      const diff = cur.viewMode === "week"
+        ? (iso === cur.selectedDate ? 0 : iso > cur.selectedDate ? 1 : -1)
+        : (y * 12 + (m - 1) - (cur.cursorYear * 12 + cur.cursorMonth));
+      setNavDir(diff === 0 ? 0 : diff > 0 ? 1 : -1);
       setCursorYear(y);
       setCursorMonth(m - 1);
     }
@@ -84,6 +97,13 @@ export const CalendarView = memo(function CalendarView({
   useEffect(() => {
     if (!focusRequest || focusRequest.rev === lastFocusRevRef.current) return;
     lastFocusRevRef.current = focusRequest.rev;
+    if (focusRequest.draftEvent) {
+      const draft = focusRequest.draftEvent;
+      jumpToIso(draft.date || focusRequest.date || todayIso());
+      setDetailEventId(null);
+      setEditorState({ open: true, mode: "create", event: draft, defaultDate: draft.date || todayIso(), defaultStartTime: draft.startTime, defaultEndTime: draft.endTime });
+      return;
+    }
     const matched = focusRequest.eventId ? events.find((e) => e.id === focusRequest.eventId) : undefined;
     const targetDate = focusRequest.date || matched?.date;
     if (targetDate) jumpToIso(targetDate);
@@ -93,7 +113,7 @@ export const CalendarView = memo(function CalendarView({
   useEffect(() => {
     if (!newModalOpen) return;
     setDetailEventId(null);
-    setEditorState({ open: true, event: null, defaultDate: stateRef.current.selectedDate });
+    setEditorState({ open: true, mode: "create", event: null, defaultDate: stateRef.current.selectedDate });
   }, [newModalOpen]);
 
   const eventsByDate = useMemo(() => indexEventsByDate(events), [events]);
@@ -113,10 +133,7 @@ export const CalendarView = memo(function CalendarView({
   const toolbarTitle = viewMode === "week"
     ? formatWeekRangeTitle(selectedDate, prefs.weekStartsOn, prefs.showWeekends)
     : formatMonthTitle(cursorYear, cursorMonth);
-  const toolbarKey = viewMode === "week"
-    ? `week-${weekStartIso}-${prefs.showWeekends ? "7" : "5"}`
-    : `month-${cursorYear}-${cursorMonth}`;
-
+  const toolbarKey = viewMode === "week" ? `week-${weekStartIso}-${prefs.showWeekends ? "7" : "5"}` : `month-${cursorYear}-${cursorMonth}`;
   const today = todayIso();
   const now = new Date();
   const sameMonth = cursorYear === now.getFullYear() && cursorMonth === now.getMonth();
@@ -166,7 +183,7 @@ export const CalendarView = memo(function CalendarView({
 
   const openQuickAdd = useCallback((iso: string, startTime?: string, endTime?: string) => {
     setDetailEventId(null);
-    setEditorState({ open: true, event: null, defaultDate: iso, defaultStartTime: startTime, defaultEndTime: endTime });
+    setEditorState({ open: true, mode: "create", event: null, defaultDate: iso, defaultStartTime: startTime, defaultEndTime: endTime });
   }, []);
 
   const closeEditor = useCallback(() => {
@@ -176,38 +193,46 @@ export const CalendarView = memo(function CalendarView({
 
   const { lastDropped, triggerDropSettle, handleExportIcs, handleImportIcsSync } = useCalendarActions({
     events, isActive, modalOpen: editorState.open || Boolean(detailEvent), selectedDate,
-    stepPeriod, jumpToday, openQuickAdd, onUpsertEventsBatch, onNotify,
+    stepPeriod, jumpToday, openQuickAdd, onViewModeChange: handleViewModeChange, onNotify,
   });
 
+  const handleToggleDone = useCallback((id: string) => workspaceActions.toggleEventDone(id), []);
+  const handleUpdatePrefs = useCallback((next: CalendarPrefs) => workspaceActions.updateCalendarPrefs(next), []);
+  const handleSelectEvent = useCallback((ev: CalendarEvent) => setDetailEventId(ev.id), []);
+
   const handleSaveEvent = useCallback((ev: CalendarEvent) => {
-    const isEdit = Boolean(editorState.event);
-    onUpsertEvent(ev);
+    const isEdit = editorState.mode === "edit";
+    const snapshot = captureWorkspaceSnapshot(getState());
+    const saved = workspaceActions.upsertEvent(ev);
+    if (!saved) return;
     closeEditor();
-    jumpToIso(ev.date);
-    onNotify(isEdit ? "Event updated" : "Event added", "accent");
-  }, [editorState.event, onUpsertEvent, closeEditor, jumpToIso, onNotify]);
+    jumpToIso(saved.date);
+    onNotify(isEdit ? "Event updated" : "Event added", "accent", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
+  }, [editorState.mode, closeEditor, jumpToIso, onNotify]);
 
   const handleDeleteEvent = useCallback((ev: CalendarEvent) => {
-    onDeleteEvent(ev);
+    const snapshot = captureWorkspaceSnapshot(getState());
+    if (!workspaceActions.deleteEvent(ev.id)) return;
     setDetailEventId((cur) => (cur === ev.id ? null : cur));
     if (editorState.event?.id === ev.id) closeEditor();
-  }, [onDeleteEvent, editorState.event, closeEditor]);
+    onNotify(`Deleted "${compactEventTitle(ev.title)}"`, "neutral", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
+  }, [editorState.event, closeEditor, onNotify]);
 
-  const handleMoveEvent = useCallback((ev: CalendarEvent, _fromIso: string, targetIso: string) => {
-    onMoveEventDate(ev.id, targetIso);
+  const handleMoveEvent = useCallback((ev: CalendarEvent, fromIso: string, targetIso: string) => {
+    const snapshot = captureWorkspaceSnapshot(getState());
+    if (!workspaceActions.moveEventDate(ev.id, targetIso, fromIso)) return;
     setSelectedDate(targetIso);
     triggerDropSettle(ev.id, targetIso);
-    onNotify(`Moved "${compactEventTitle(ev.title)}" to ${formatShortDate(targetIso)}`, "neutral");
-  }, [onMoveEventDate, triggerDropSettle, onNotify]);
+    onNotify(`Moved "${compactEventTitle(ev.title)}" to ${formatShortDate(targetIso)}`, "neutral", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
+  }, [triggerDropSettle, onNotify]);
 
   const handleMoveTimedEvent = useCallback((ev: CalendarEvent, targetIso: string, startTime: string, endTime: string) => {
-    onMoveTimedEvent(ev.id, targetIso, startTime, endTime);
+    const snapshot = captureWorkspaceSnapshot(getState());
+    if (!workspaceActions.moveTimedEvent(ev.id, targetIso, startTime, endTime)) return;
     setSelectedDate(targetIso);
     triggerDropSettle(ev.id, targetIso);
-    onNotify(`Updated "${compactEventTitle(ev.title)}" · ${startTime}–${endTime}`, "neutral");
-  }, [onMoveTimedEvent, triggerDropSettle, onNotify]);
-
-  const handleSelectEvent = useCallback((ev: CalendarEvent) => setDetailEventId(ev.id), []);
+    onNotify(`Updated "${compactEventTitle(ev.title)}" · ${startTime}–${endTime}`, "neutral", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
+  }, [triggerDropSettle, onNotify]);
 
   return (
     <section className="js-scroll-page h-full w-full px-3 py-4 pb-10 sm:px-6">
@@ -215,7 +240,7 @@ export const CalendarView = memo(function CalendarView({
         <CalendarToolbar
           title={toolbarTitle} titleKey={toolbarKey} navDir={navDir} isAtToday={isAtToday}
           viewMode={viewMode} prefs={prefs} onViewModeChange={handleViewModeChange}
-          onStepPeriod={stepPeriod} onJumpToday={jumpToday} onUpdatePrefs={onUpdatePrefs}
+          onStepPeriod={stepPeriod} onJumpToday={jumpToday} onUpdatePrefs={handleUpdatePrefs}
           onImportIcs={handleImportIcsSync} onExportIcs={handleExportIcs}
         />
         <AnimatedTabPanel panelKey={viewMode} direction={viewDir}>
@@ -223,48 +248,42 @@ export const CalendarView = memo(function CalendarView({
             <CalendarMonthGrid
               year={cursorYear} monthIndex={cursorMonth} monthDir={navDir} selectedDate={selectedDate}
               lastDropped={lastDropped} events={events} eventsByDate={eventsByDate} prefs={prefs}
-              onSelectDate={setSelectedDate} onQuickAdd={openQuickAdd}
-              onSelectEvent={handleSelectEvent} onMoveEvent={handleMoveEvent}
+              onSelectDate={setSelectedDate} onQuickAdd={openQuickAdd} onSelectEvent={handleSelectEvent} onMoveEvent={handleMoveEvent}
             />
           )}
           {viewMode === "week" && (
             <CalendarWeekGrid
-              anchorDate={selectedDate} selectedDate={selectedDate} weekDir={navDir}
-              lastDropped={lastDropped} events={events} eventsByDate={eventsByDate} prefs={prefs}
-              onSelectDate={jumpToIso} onQuickAdd={openQuickAdd}
-              onSelectEvent={handleSelectEvent} onMoveTimedEvent={handleMoveTimedEvent}
+              anchorDate={selectedDate} selectedDate={selectedDate} weekDir={navDir} lastDropped={lastDropped}
+              events={events} eventsByDate={eventsByDate} prefs={prefs} onSelectDate={jumpToIso}
+              onQuickAdd={openQuickAdd} onSelectEvent={handleSelectEvent} onMoveEvent={handleMoveEvent} onMoveTimedEvent={handleMoveTimedEvent}
             />
           )}
           {viewMode === "agenda" && (
             <CalendarAgendaList
-              events={events} resources={resources} selectedDate={selectedDate}
-              cursorYear={cursorYear} cursorMonth={cursorMonth} navDir={navDir}
-              scope={agendaScope} onScopeChange={setAgendaScope}
-              onToggleDone={onToggleDone} onSelectEvent={handleSelectEvent}
-              onOpenResource={onOpenResource} onQuickAdd={openQuickAdd}
+              events={events} resources={resources} selectedDate={selectedDate} cursorYear={cursorYear}
+              cursorMonth={cursorMonth} navDir={navDir} scope={agendaScope} onScopeChange={setAgendaScope}
+              onToggleDone={handleToggleDone} onSelectEvent={handleSelectEvent} onOpenResource={onOpenResource} onQuickAdd={openQuickAdd}
             />
           )}
         </AnimatedTabPanel>
         {viewMode !== "agenda" && (
           <CalendarSidePanel
-            selectedDate={selectedDate} selectedDayEvents={selectedDayEvents}
-            upcomingEvents={upcomingEvents} resources={resources} onQuickAdd={openQuickAdd}
-            onToggleDone={onToggleDone} onSelectEvent={handleSelectEvent}
-            onOpenResource={onOpenResource}
+            selectedDate={selectedDate} selectedDayEvents={selectedDayEvents} upcomingEvents={upcomingEvents}
+            resources={resources} onQuickAdd={openQuickAdd} onToggleDone={handleToggleDone} onSelectEvent={handleSelectEvent} onOpenResource={onOpenResource}
           />
         )}
       </div>
       <EventDetailModal
-        event={detailEvent} resources={resources} messages={messages} onToggleDone={onToggleDone}
-        onEdit={(ev) => { setDetailEventId(null); setEditorState({ open: true, event: ev, defaultDate: ev.date }); }}
-        onDelete={handleDeleteEvent} onOpenResource={onOpenResource} onOpenMail={onOpenMail} onClose={() => setDetailEventId(null)}
+        event={detailEvent} resources={resources} messages={messages} onToggleDone={handleToggleDone}
+        onEdit={(ev) => { setDetailEventId(null); setEditorState({ open: true, mode: "edit", event: ev, defaultDate: ev.date }); }}
+        onDelete={handleDeleteEvent} onOpenResource={onOpenResource} onOpenMail={onOpenMail}
+        onOpenComposeDraft={onOpenComposeDraft} onClose={() => setDetailEventId(null)}
       />
       <EventEditorModal
-        open={editorState.open} mode={editorState.event ? "edit" : "create"}
-        initialEvent={editorState.event} defaultDate={editorState.defaultDate}
+        open={editorState.open} mode={editorState.mode} initialEvent={editorState.event} defaultDate={editorState.defaultDate}
         defaultStartTime={editorState.defaultStartTime} defaultEndTime={editorState.defaultEndTime}
         resources={resources} weekStartsOn={prefs.weekStartsOn} onSave={handleSaveEvent}
-        onDelete={editorState.event ? handleDeleteEvent : undefined} onClose={closeEditor}
+        onDelete={editorState.mode === "edit" && editorState.event ? handleDeleteEvent : undefined} onClose={closeEditor}
       />
     </section>
   );

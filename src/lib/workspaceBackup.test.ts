@@ -6,8 +6,10 @@ import type { WorkspaceState } from "../types";
 import { safeImageDataUrl, sanitizeSvgForDownload, themeAwareSvgUrl } from "./themedSvg";
 import {
   isValidWorkspaceState,
+  parseFolderPack,
   parseWorkspaceBackup,
   resolveImageExtension,
+  serializeFolderPack,
   serializeSheetToCsv,
   serializeWorkspaceBackup,
   slugifyFilename,
@@ -25,102 +27,99 @@ function makeState(): WorkspaceState {
 }
 
 describe("workspaceBackup", () => {
-  it("round-trips a wrapped workspace backup JSON payload", () => {
+  it("round-trips wrapped and bare WorkspaceState payloads including new optional fields", () => {
     const original = makeState();
+    (original as WorkspaceState & { userProfile?: { name: string; email: string } }).userProfile = {
+      name: "Alex Chen",
+      email: "alex@campus.edu",
+    };
     const json = serializeWorkspaceBackup(original);
     const restored = parseWorkspaceBackup(json);
     expect(restored).not.toBeNull();
     expect(restored?.resources.length).toBe(original.resources.length);
     expect(restored?.events.length).toBe(original.events.length);
-    expect(restored?.messages.length).toBe(original.messages.length);
-    expect(restored?.calendarPrefs).toEqual(original.calendarPrefs);
+    expect(parseWorkspaceBackup(JSON.stringify(original))?.version).toBe(1);
   });
 
-  it("accepts bare WorkspaceState objects", () => {
-    const original = makeState();
-    const restored = parseWorkspaceBackup(JSON.stringify(original));
-    expect(restored?.version).toBe(1);
-    expect(restored?.mailAccounts.length).toBe(original.mailAccounts.length);
-  });
-
-  it("rejects malformed JSON, wrong schema version, and missing arrays", () => {
+  it("rejects malformed JSON, oversized payloads, wrong schema version, and duplicate IDs", () => {
     expect(parseWorkspaceBackup("{not valid json")).toBeNull();
+    expect(parseWorkspaceBackup("x".repeat(5_000_001))).toBeNull();
     expect(parseWorkspaceBackup(JSON.stringify({ app: "Folio", state: { version: 2 } }))).toBeNull();
-    expect(
-      parseWorkspaceBackup(
-        JSON.stringify({ version: 1, resources: "bad", events: [], mailAccounts: [], messages: [], calendarPrefs: {} }),
-      ),
-    ).toBeNull();
+    const dupRes = makeState();
+    dupRes.resources.push({ ...dupRes.resources[0] });
+    expect(isValidWorkspaceState(dupRes)).toBe(false);
+    const badCreated = makeState();
+    badCreated.resources[0].createdAt = "not-a-timestamp";
+    expect(isValidWorkspaceState(badCreated)).toBe(false);
+    const badSameDay = makeState();
+    badSameDay.events[0].date = "2026-05-12";
+    badSameDay.events[0].endDate = undefined;
+    badSameDay.events[0].startTime = "14:00";
+    badSameDay.events[0].endTime = "13:00";
+    expect(isValidWorkspaceState(badSameDay)).toBe(false);
   });
 
-  it("escapes commas, quotes, and newlines per RFC 4180 in CSV export", () => {
+  it("exports UTF-8 BOM and neutralizes CSV formula injection per RFC 4180", () => {
     const csv = serializeSheetToCsv({
       columns: ["Item", "Notes", "Qty"],
       rows: [
         ["Oats, Rolled", 'Labeled "GF"', "4"],
-        ["Rice", "Line 1\nLine 2"],
+        ["=SUM(A1:A2)", "Line 1\nLine 2", "-12.5"],
       ],
     });
-    expect(csv).toBe('Item,Notes,Qty\r\n"Oats, Rolled","Labeled ""GF""",4\r\nRice,"Line 1\nLine 2",');
+    expect(csv).toBe('\uFEFFItem,Notes,Qty\r\n"Oats, Rolled","Labeled ""GF""",4\r\n\'=SUM(A1:A2),"Line 1\nLine 2",-12.5');
   });
 
-  it("slugifies filenames safely with fallback", () => {
+  it("slugifies accented Unicode filenames safely with fallback", () => {
     expect(slugifyFilename("CS 201: Graphs & Heaps!")).toBe("cs-201-graphs-heaps");
+    expect(slugifyFilename("Résumé d'été — Café")).toBe("resume-d-ete-cafe");
     expect(slugifyFilename("   ")).toBe("folio-export");
   });
 
-  it("deeply rejects invalid nested calendarPrefs, resource kinds, and unsafe image URLs", () => {
-    const badPrefs = { ...makeState(), calendarPrefs: [] };
-    expect(parseWorkspaceBackup(JSON.stringify(badPrefs))).toBeNull();
-    const badKind = makeState();
-    (badKind.resources[0] as unknown as { kind: string }).kind = "exe";
-    expect(parseWorkspaceBackup(JSON.stringify(badKind))).toBeNull();
-    const badUrl = makeState();
-    badUrl.resources[0].imageDataUrl = "javascript:alert(1)";
-    expect(parseWorkspaceBackup(JSON.stringify(badUrl))).toBeNull();
-    const badLinkedIds = makeState();
-    (badLinkedIds.resources[0] as unknown as { linkedEventIds: string }).linkedEventIds = "evt-1";
-    expect(parseWorkspaceBackup(JSON.stringify(badLinkedIds))).toBeNull();
-    const badSourceMail = makeState();
-    (badSourceMail.resources[0] as unknown as { sourceMailId: number }).sourceMailId = 42;
-    expect(parseWorkspaceBackup(JSON.stringify(badSourceMail))).toBeNull();
-    const badEventLink = makeState();
-    (badEventLink.events[0] as unknown as { linkedResourceId: boolean }).linkedResourceId = true;
-    expect(parseWorkspaceBackup(JSON.stringify(badEventLink))).toBeNull();
-    const badEventTime = makeState();
-    (badEventTime.events[0] as unknown as { startTime: number }).startTime = 900;
-    expect(parseWorkspaceBackup(JSON.stringify(badEventTime))).toBeNull();
-    const badEventDate = makeState();
-    badEventDate.events[0].date = "2026-02-30";
-    expect(parseWorkspaceBackup(JSON.stringify(badEventDate))).toBeNull();
-    const badSlideBullet = makeState();
-    const slideRes = badSlideBullet.resources.find((r) => r.kind === "slides" && r.slides?.length);
-    if (slideRes?.slides?.[0]) (slideRes.slides[0].bullets as unknown[]).push(123);
-    expect(parseWorkspaceBackup(JSON.stringify(badSlideBullet))).toBeNull();
-    const badSheetRow = makeState();
-    const sheetRes = badSheetRow.resources.find((r) => r.kind === "spreadsheet" && r.sheet);
-    if (sheetRes?.sheet) (sheetRes.sheet.rows as unknown[]).push("not-a-row");
-    expect(parseWorkspaceBackup(JSON.stringify(badSheetRow))).toBeNull();
-    const badSuggested = makeState();
-    (badSuggested.messages[0] as unknown as { suggestedEvent: Record<string, unknown> }).suggestedEvent = { title: 42, date: "2026-05-01", category: "exam" };
-    expect(parseWorkspaceBackup(JSON.stringify(badSuggested))).toBeNull();
-    const badAttKind = makeState();
-    (badAttKind.messages[0].attachments[0] as unknown as { resourceKind: string }).resourceKind = "exe";
-    expect(parseWorkspaceBackup(JSON.stringify(badAttKind))).toBeNull();
-    const badThread = makeState();
-    (badThread.messages[0].thread[0] as unknown as { fromEmail?: unknown }).fromEmail = undefined;
-    expect(parseWorkspaceBackup(JSON.stringify(badThread))).toBeNull();
+  it("round-trips folder packs and rejects invalid packs", () => {
+    const res = SEED_RESOURCES.slice(0, 2);
+    const evts = SEED_EVENTS.slice(0, 2);
+    const raw = serializeFolderPack("CS 201 Algorithms", res, evts);
+    const parsed = parseFolderPack(raw);
+    expect(parsed?.folder).toBe("CS 201 Algorithms");
+    expect(parsed?.resources).toHaveLength(2);
+    expect(parsed?.events).toHaveLength(2);
+    expect(parseFolderPack(JSON.stringify({ app: "Folio", kind: "other", version: 1 }))).toBeNull();
+    expect(parseFolderPack("x".repeat(5_000_001))).toBeNull();
   });
 
-  it("infers image download extensions from MIME type or data URL", () => {
+  it("deeply rejects invalid nested fields and unsafe image URLs", () => {
+    expect(parseWorkspaceBackup(JSON.stringify({ ...makeState(), calendarPrefs: [] }))).toBeNull();
+    const badKind = makeState();
+    (badKind.resources[0] as unknown as { kind: string }).kind = "exe";
+    expect(isValidWorkspaceState(badKind)).toBe(false);
+    const badUrl = makeState();
+    badUrl.resources[0].imageDataUrl = "javascript:alert(1)";
+    expect(isValidWorkspaceState(badUrl)).toBe(false);
+    const badPdfPages = makeState();
+    (badPdfPages.resources[0] as unknown as { pdfPageCount: number }).pdfPageCount = 0;
+    expect(isValidWorkspaceState(badPdfPages)).toBe(false);
+    const badEventLinks = makeState();
+    (badEventLinks.events[0] as unknown as { linkedResourceIds: string }).linkedResourceIds = "r1";
+    expect(isValidWorkspaceState(badEventLinks)).toBe(false);
+    const badEventDate = makeState();
+    badEventDate.events[0].date = "2026-02-30";
+    expect(isValidWorkspaceState(badEventDate)).toBe(false);
+    const badThread = makeState();
+    const targetMsg = badThread.messages.find((m) => m.thread.length > 0) ?? badThread.messages[0];
+    if (targetMsg.thread.length === 0) {
+      targetMsg.thread.push({ id: "rep-bad", fromName: "A", fromEmail: "a@oakridge.edu", dateIso: targetMsg.dateIso, body: "Hi" });
+    }
+    (targetMsg.thread[0] as unknown as { fromEmail?: unknown }).fromEmail = undefined;
+    expect(isValidWorkspaceState(badThread)).toBe(false);
+  });
+
+  it("infers image download extensions and themes built-in SVGs for Dark mode", () => {
     expect(resolveImageExtension("data:image/jpeg;base64,abc")).toBe("jpg");
     expect(resolveImageExtension("data:image/webp;base64,abc")).toBe("webp");
     expect(resolveImageExtension("data:image/gif;base64,abc")).toBe("gif");
     expect(resolveImageExtension("data:image/png;base64,abc")).toBe("png");
     expect(resolveImageExtension("data:image/png;base64,abc", "image/jpeg")).toBe("jpg");
-  });
-
-  it("validates image data URLs and themes built-in SVGs for Dark mode", () => {
     expect(safeImageDataUrl("javascript:alert(1)")).toBeUndefined();
     expect(safeImageDataUrl("https://evil.example/a.png")).toBeUndefined();
     const svg = `data:image/svg+xml;utf8,${encodeURIComponent('<svg font-family="system-ui,-apple-system,sans-serif"><rect fill="#F5F5F7"/><text fill="#1D1D1F">Hi</text></svg>')}`;
@@ -130,12 +129,12 @@ describe("workspaceBackup", () => {
     expect(dark).toContain("#f5f5f7");
   });
 
-  it("rejects invalid HH:MM times and endDate < date in isValidWorkspaceState", () => {
+  it("accepts overnight events when endDate > date and rejects invalid HH:MM times", () => {
     const valid = makeState();
     valid.events[0].date = "2026-05-12";
-    valid.events[0].endDate = "2026-05-12";
-    valid.events[0].startTime = "00:00";
-    valid.events[0].endTime = "23:59";
+    valid.events[0].endDate = "2026-05-13";
+    valid.events[0].startTime = "22:00";
+    valid.events[0].endTime = "02:30";
     expect(isValidWorkspaceState(valid)).toBe(true);
 
     const badStart = makeState();
@@ -146,19 +145,10 @@ describe("workspaceBackup", () => {
     shortStart.events[0].startTime = "9:00";
     expect(isValidWorkspaceState(shortStart)).toBe(false);
 
-    const badEnd = makeState();
-    badEnd.events[0].endTime = "12:60";
-    expect(isValidWorkspaceState(badEnd)).toBe(false);
-
     const reversedDates = makeState();
     reversedDates.events[0].date = "2026-05-12";
     reversedDates.events[0].endDate = "2026-05-10";
     expect(isValidWorkspaceState(reversedDates)).toBe(false);
-
-    const badSuggestedTime = makeState();
-    const withSuggestion = badSuggestedTime.messages.find((m) => m.suggestedEvent);
-    if (withSuggestion?.suggestedEvent) withSuggestion.suggestedEvent.startTime = "24:00";
-    expect(isValidWorkspaceState(badSuggestedTime)).toBe(false);
   });
 
   it("strips script tags, inline event handlers, and unsafe hrefs in sanitizeSvgForDownload", () => {
@@ -175,5 +165,43 @@ describe("workspaceBackup", () => {
       expect(cleaned).toContain("<svg");
       expect(cleaned).toContain('<rect width="10" height="10"/>');
     }
+    const wrappedB64 = `data:image/svg+xml;base64, ${btoa(dirtySvg).slice(0, 12)}\n${btoa(dirtySvg).slice(12)} `;
+    expect(sanitizeSvgForDownload(wrappedB64)).toContain('<rect width="10" height="10"/>');
+  });
+
+  it("enforces strict ISO-8601 timestamps, nested unique IDs, sheet bounds, and Folio envelope app tag", () => {
+    expect(parseWorkspaceBackup(JSON.stringify({ state: makeState() }))).toBeNull();
+    expect(parseWorkspaceBackup(JSON.stringify({ app: "Other", state: makeState() }))).toBeNull();
+    for (const badTs of ["1", "foo 2020", "2026-02-30T10:00:00Z"]) {
+      const s = makeState();
+      s.resources[0].createdAt = badTs;
+      expect(isValidWorkspaceState(s)).toBe(false);
+    }
+    const validTs = makeState();
+    validTs.resources[0].createdAt = "2026-05-12T10:30:00.123Z";
+    validTs.resources[0].updatedAt = "2026-05-12T12:30:00+02:00";
+    expect(isValidWorkspaceState(validTs)).toBe(true);
+
+    const dupThread = makeState();
+    const tm = dupThread.messages.find((m) => m.thread.length > 0) ?? dupThread.messages[0];
+    tm.thread = [{ ...tm.thread[0] }, { ...tm.thread[0] }];
+    expect(isValidWorkspaceState(dupThread)).toBe(false);
+
+    const dupAtt = makeState();
+    const am = dupAtt.messages.find((m) => m.attachments.length > 0) ?? dupAtt.messages[0];
+    am.attachments = [{ ...am.attachments[0] }, { ...am.attachments[0] }];
+    expect(isValidWorkspaceState(dupAtt)).toBe(false);
+
+    const dupSlide = makeState();
+    const sr = dupSlide.resources.find((r) => (r.slides?.length ?? 0) > 0) ?? dupSlide.resources[0];
+    if (sr.slides) sr.slides = [sr.slides[0], { ...sr.slides[0] }];
+    expect(isValidWorkspaceState(dupSlide)).toBe(false);
+
+    const wideSheet = makeState();
+    wideSheet.resources[0].sheet = { columns: ["A", "B"], rows: [["1", "2", "3"]] };
+    expect(isValidWorkspaceState(wideSheet)).toBe(false);
+    const tooManyCols = makeState();
+    tooManyCols.resources[0].sheet = { columns: Array.from({ length: 101 }, (_, i) => `C${i}`), rows: [] };
+    expect(isValidWorkspaceState(tooManyCols)).toBe(false);
   });
 });

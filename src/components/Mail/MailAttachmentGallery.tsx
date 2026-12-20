@@ -1,8 +1,9 @@
 import { memo } from "react";
-import { ArrowUpRight, Check, Eye, FolderPlus, Paperclip } from "lucide-react";
+import { ArrowUpRight, Check, Download, Eye, FolderPlus, Paperclip } from "lucide-react";
 import { themeAwareSvgUrl, useIsDarkTheme } from "../../lib/themedSvg";
 import type { MailAttachment, MailMessage, ResourceItem } from "../../types";
 import { isPdfMastheadLine } from "../Resources/resourceHelpers";
+import { downloadMailAttachment } from "./mailAttachmentUtils";
 import { findSavedResourceForAttachment } from "./mailHelpers";
 import { MAIL_SAVED_PILL_CLASS } from "./MailSuggestedEventCard";
 
@@ -15,7 +16,7 @@ export interface MailAttachmentGalleryProps {
 }
 
 const KIND_LABEL: Record<MailAttachment["resourceKind"], string> = {
-  pdf: "PDF",
+  pdf: "Handout · Markdown",
   spreadsheet: "CSV",
   slides: "Slides",
   image: "Image",
@@ -31,7 +32,7 @@ function AttachmentThumbnail({ att }: { att: MailAttachment }) {
     const safeSrc = themeAwareSvgUrl(att.imageDataUrl, isDark);
     if (!safeSrc) return null;
     return (
-      <div aria-hidden="true" className="flex h-28 w-full items-center justify-center p-2">
+      <div aria-hidden="true" className="flex h-24 w-full items-center justify-center p-2">
         <img
           src={safeSrc}
           alt=""
@@ -45,7 +46,7 @@ function AttachmentThumbnail({ att }: { att: MailAttachment }) {
     const cols = att.sheet.columns.slice(0, 3);
     const rows = att.sheet.rows.slice(0, 3);
     return (
-      <div aria-hidden="true" className="h-28 w-full overflow-hidden p-2">
+      <div aria-hidden="true" className="h-24 w-full overflow-hidden p-2">
         <div className={INNER_PAPER_CLASS}>
           <table className="w-full table-fixed border-collapse text-[11.5px] tabular-nums">
             <thead>
@@ -77,7 +78,7 @@ function AttachmentThumbnail({ att }: { att: MailAttachment }) {
   if (att.resourceKind === "slides" && att.slides && att.slides.length > 0) {
     const first = att.slides[0];
     return (
-      <div aria-hidden="true" className="flex h-28 w-full items-center justify-center p-2">
+      <div aria-hidden="true" className="flex h-24 w-full items-center justify-center p-2">
         <div className={`${INNER_PAPER_CLASS} flex flex-col justify-between px-3 py-2 text-left`}>
           <div className="min-h-0 overflow-hidden">
             <p className="truncate text-[11.5px] font-semibold tracking-[-0.01em] text-[var(--fg)]">
@@ -109,7 +110,7 @@ function AttachmentThumbnail({ att }: { att: MailAttachment }) {
   const bodyLines = isPdfMasthead ? previewLines.slice(1) : previewLines;
 
   return (
-    <div aria-hidden="true" className="h-28 w-full overflow-hidden p-2">
+    <div aria-hidden="true" className="h-24 w-full overflow-hidden p-2">
       <div className={`${INNER_PAPER_CLASS} relative px-3 py-2 text-left`}>
         {isPdfMasthead && (
           <>
@@ -149,8 +150,8 @@ export const MailAttachmentGallery = memo(function MailAttachmentGallery({
   const isSingle = mail.attachments.length === 1;
 
   return (
-    <section aria-label="Attachments" className="mt-6 border-t border-[var(--line)] pt-5">
-      <div className="mb-3 flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--muted)]">
+    <section aria-label="Attachments" className="mt-3 border-t border-[var(--line)] pt-2.5">
+      <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-[var(--muted)]">
         <Paperclip className="h-3.5 w-3.5" strokeWidth={1.85} />
         <span className="tabular-nums">
           {mail.attachments.length} attachment{mail.attachments.length > 1 ? "s" : ""}
@@ -192,7 +193,7 @@ export const MailAttachmentGallery = memo(function MailAttachmentGallery({
                   </p>
                 </div>
 
-                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => onPreview(att)}
@@ -200,6 +201,16 @@ export const MailAttachmentGallery = memo(function MailAttachmentGallery({
                   >
                     <Eye className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
                     <span>Preview</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => downloadMailAttachment(att)}
+                    aria-label={`Download ${att.filename}`}
+                    title={`Download ${att.filename}`}
+                    className="js-btn-subtle inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                  >
+                    <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
                   </button>
 
                   {saved ? (

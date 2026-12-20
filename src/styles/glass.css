@@ -35,26 +35,10 @@
     .js-btn-danger:hover:not(:disabled) { background: var(--danger-btn-hover); }
   }
 
-  .js-glass-chrome {
-    background: var(--glass-chrome);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    border-bottom: 1px solid var(--hairline);
-  }
-
   .js-glass-popover {
     background: var(--surface);
     border: 1px solid var(--line-strong);
     box-shadow: var(--shadow-popover);
-  }
-
-  .js-glass-capsule {
-    border-radius: 9999px;
-    background: var(--glass-chrome);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    border: 1px solid var(--hairline);
-    box-shadow: var(--shadow-capsule);
   }
 
   .js-glass-frosted {
@@ -64,23 +48,7 @@
     box-shadow: var(--shadow-popover);
   }
 
-  .js-glass-sheet {
-    border-radius: 16px;
-    border: 1px solid var(--line);
-    background: var(--glass-sheet);
-    box-shadow: var(--shadow-sheet);
-  }
-
-  .js-glass-bar {
-    transition: transform var(--dur-press) var(--ease-out), opacity 130ms var(--ease-out);
-  }
-
-  .js-origin-tl { transform-origin: top left; }
   .js-origin-tr { transform-origin: top right; }
-  .js-origin-tc { transform-origin: top center; }
-  .js-origin-bl { transform-origin: bottom left; }
-  .js-origin-br { transform-origin: bottom right; }
-  .js-origin-bc { transform-origin: bottom center; }
 
   .js-modal-scrim,
   .js-palette-scrim {
@@ -98,22 +66,6 @@
   }
 
   .js-atmosphere { background: var(--bg-atmosphere); }
-
-  .js-drawer-right {
-    transition: transform var(--dur-drawer) var(--ease-drawer), opacity 180ms var(--ease-out);
-    @starting-style {
-      opacity: 0;
-      transform: translateX(16px);
-    }
-  }
-
-  .js-toast {
-    transition: transform var(--dur-toast) var(--ease-out), opacity 220ms ease;
-    @starting-style {
-      opacity: 0;
-      transform: translateY(100%) scale(0.97);
-    }
-  }
 
   .js-kbd {
     display: inline-flex;
@@ -144,14 +96,14 @@
   }
 
   .js-segmented-active {
-    background: var(--surface);
+    background: var(--surface-active);
     color: var(--fg);
     font-weight: 600;
     box-shadow: var(--shadow-pill-active);
   }
 
   :root[data-theme="dark"] .js-segmented-active {
-    background: #2c2c31;
+    background: var(--surface-active);
     color: var(--fg);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
   }
@@ -177,7 +129,7 @@
 }
 
 /* Tactile press transitions live unlayered so Tailwind transition utilities never strip transform easing */
-.js-press, .js-press-sm, .js-btn-primary, .js-btn-ink, .js-btn-subtle, .js-btn-ghost, .js-btn-danger {
+.js-press, .js-btn-primary, .js-btn-ink, .js-btn-subtle, .js-btn-ghost, .js-btn-danger {
   transition:
     transform var(--dur-press) var(--ease-out),
     background-color var(--dur-fast) ease,
@@ -187,7 +139,6 @@
 }
 
 .js-press:active:not(:disabled),
-.js-press-sm:active:not(:disabled),
 .js-btn-primary:active:not(:disabled),
 .js-btn-ink:active:not(:disabled),
 .js-btn-subtle:active:not(:disabled),
@@ -207,10 +158,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .js-field, .js-glass-popover, .js-sliding-pill-animated,
-  .js-press, .js-press-sm, .js-btn-primary, .js-btn-ink, .js-btn-subtle, .js-btn-ghost, .js-btn-danger {
+  .js-press, .js-btn-primary, .js-btn-ink, .js-btn-subtle, .js-btn-ghost, .js-btn-danger {
     transition: opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease !important;
   }
-  .js-press:active:not(:disabled), .js-press-sm:active:not(:disabled),
+  .js-press:active:not(:disabled),
   .js-btn-primary:active:not(:disabled), .js-btn-ink:active:not(:disabled),
   .js-btn-subtle:active:not(:disabled), .js-btn-ghost:active:not(:disabled), .js-btn-danger:active:not(:disabled) {
     transform: none !important;

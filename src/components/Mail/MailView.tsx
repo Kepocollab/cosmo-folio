@@ -1,22 +1,30 @@
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { captureWorkspaceSnapshot } from "../../store/undoHistory";
+import { getState, workspaceActions } from "../../store/workspaceStore";
 import type {
-  CalendarEvent, CalendarPrefs, MailAccount, MailAttachment,
-  MailFilter, MailMessage, ResourceItem,
+  CalendarEvent, CalendarPrefs, MailAccount, MailAttachment, MailFilter,
+  MailMessage, MailSuggestedEvent, ResourceItem, ToastAction,
 } from "../../types";
 import { EventEditorModal } from "../Calendar/EventEditorModal";
 import { MailAttachmentPreviewModal } from "./MailAttachmentPreviewModal";
-import { MailComposeModal } from "./MailComposeModal";
+import { MailComposeModal, type ComposeDraftData } from "./MailComposeModal";
 import { MailHeader } from "./MailHeader";
+import { MailImportModal } from "./MailImportModal";
 import {
-  computeMailCounts, filterMailMessages, findSavedResourceForAttachment, todayIsoDate,
+  computeMailCounts, filterMailMessages, findMatchingCalendarEvent,
+  findSavedResourceForAttachment, resolveMailSuggestedEvents, todayIsoDate,
 } from "./mailHelpers";
 import { MailMessageList } from "./MailMessageList";
 import { MailReaderPane } from "./MailReaderPane";
 import {
-  useIsMobileViewport,
   useMailKeyboardShortcuts,
   useMailSelectionSync,
 } from "./useMailKeyboardShortcuts";
+
+type NotifyFn = (msg: string, tone?: "neutral" | "accent" | "danger", action?: ToastAction) => void;
+type ComposeDraftRequest = { toEmail?: string; subject?: string; body?: string; attachments?: MailAttachment[] };
+type MailFocusRequest = { mailId?: string; rev: number; openImport?: boolean; composeDraft?: ComposeDraftRequest };
 
 export interface MailViewProps {
   accounts: MailAccount[];
@@ -25,31 +33,17 @@ export interface MailViewProps {
   events: CalendarEvent[];
   calendarPrefs: CalendarPrefs;
   isActive: boolean;
-  selectedMailRequest: { mailId: string; rev: number } | null;
+  selectedMailRequest: MailFocusRequest | null;
   composeModalOpen: boolean;
   onCloseComposeModal: () => void;
-  onToggleRead: (id: string, unread?: boolean) => void;
-  onToggleStar: (id: string) => void;
-  onArchiveMail: (id: string) => void;
-  onUnarchiveMail: (id: string) => void;
-  onDeleteMail: (mail: MailMessage) => void;
-  onSendReply: (mailId: string, body: string) => void;
-  onSendNewMail: (input: { accountId: string; toEmail: string; subject: string; body: string }) => MailMessage;
-  onMarkAllRead: (accountId?: string) => void;
-  onSaveAttachmentToResources: (mail: MailMessage, att: MailAttachment, folder?: string) => ResourceItem;
-  onBuildEventDraft: (mail: MailMessage) => CalendarEvent;
-  onUpsertEvent: (ev: CalendarEvent) => void;
-  onOpenResource: (resourceId: string) => void;
+  onOpenResource: (resourceId: string, edit?: boolean) => void;
   onJumpToCalendar: (dateIso: string, eventId?: string) => void;
-  onNotify: (msg: string, tone?: "neutral" | "accent" | "danger") => void;
+  onNotify: NotifyFn;
 }
 
 export const MailView = memo(function MailView({
   accounts, messages, resources, events, calendarPrefs, isActive, selectedMailRequest,
-  composeModalOpen, onCloseComposeModal, onToggleRead, onToggleStar,
-  onArchiveMail, onUnarchiveMail, onDeleteMail, onSendReply, onSendNewMail,
-  onMarkAllRead, onSaveAttachmentToResources, onBuildEventDraft,
-  onUpsertEvent, onOpenResource, onJumpToCalendar, onNotify,
+  composeModalOpen, onCloseComposeModal, onOpenResource, onJumpToCalendar, onNotify,
 }: MailViewProps) {
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
   const [filter, setFilter] = useState<MailFilter>("all");
@@ -61,39 +55,55 @@ export const MailView = memo(function MailView({
   const [mobilePane, setMobilePane] = useState<"list" | "reader">("list");
   const [replyTriggerRev, setReplyTriggerRev] = useState(0);
   const [previewAtt, setPreviewAtt] = useState<MailAttachment | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [localComposeOpen, setLocalComposeOpen] = useState(false);
+  const [composeDraft, setComposeDraft] = useState<ComposeDraftData | null>(null);
   const [eventEditorOpen, setEventEditorOpen] = useState(false);
   const [eventDraft, setEventDraft] = useState<CalendarEvent | null>(null);
-  const isMobileViewport = useIsMobileViewport();
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const isMobileViewport = useMediaQuery("(max-width: 767px)");
+  const isComposeOpen = composeModalOpen || localComposeOpen;
 
-  const accountsById = useMemo(
-    () => new Map<string, MailAccount>(accounts.map((acc) => [acc.id, acc])),
-    [accounts],
-  );
-  const counts = useMemo(
-    () => computeMailCounts(messages, selectedAccountId, showArchived),
-    [messages, selectedAccountId, showArchived],
-  );
+  const closeCompose = useCallback(() => {
+    setLocalComposeOpen(false);
+    setComposeDraft(null);
+    if (composeModalOpen) onCloseComposeModal();
+  }, [composeModalOpen, onCloseComposeModal]);
+
+  const openComposeEmpty = useCallback(() => {
+    setComposeDraft(null);
+    setLocalComposeOpen(true);
+  }, []);
+
+  const openComposeDraft = useCallback((draft: ComposeDraftData) => {
+    setComposeDraft(draft);
+    setLocalComposeOpen(true);
+  }, []);
+
+  const accountsById = useMemo(() => new Map<string, MailAccount>(accounts.map((acc) => [acc.id, acc])), [accounts]);
+  const counts = useMemo(() => computeMailCounts(messages, selectedAccountId, showArchived), [messages, selectedAccountId, showArchived]);
   const filteredMessages = useMemo(
     () => filterMailMessages(messages, { accountId: selectedAccountId, filter, showArchived, query: searchQuery }),
     [messages, selectedAccountId, filter, showArchived, searchQuery],
   );
-  const selectedMail = useMemo(
-    () => filteredMessages.find((m) => m.id === selectedMailId) ?? null,
-    [filteredMessages, selectedMailId],
-  );
+  const selectedMail = useMemo(() => filteredMessages.find((m) => m.id === selectedMailId) ?? null, [filteredMessages, selectedMailId]);
+
+  const handleToggleRead = useCallback((id: string, unread?: boolean) => workspaceActions.toggleMailRead(id, unread), []);
+  const handleToggleStar = useCallback((id: string) => workspaceActions.toggleMailStar(id), []);
 
   useMailSelectionSync({
     messages, filteredMessages, selectedMailId, selectedAccountId, filter, searchQuery, mobilePane,
     selectedMailRequest, onSelectMailId: setSelectedMailId, onSelectAccountId: setSelectedAccountId,
     onSetFilter: setFilter, onSetShowArchived: setShowArchived, onSetSearchQuery: setSearchQuery,
-    onSetMobilePane: setMobilePane, onToggleRead,
+    onSetMobilePane: setMobilePane, onToggleRead: handleToggleRead,
+    onOpenImport: () => setImportOpen(true), onOpenComposeDraft: openComposeDraft,
   });
 
   const handleSelectMessage = useCallback((msg: MailMessage) => {
     setSelectedMailId(msg.id);
     setMobilePane("reader");
-    if (msg.isUnread) onToggleRead(msg.id, false);
-  }, [onToggleRead]);
+    if (msg.isUnread) workspaceActions.toggleMailRead(msg.id, false);
+  }, []);
 
   const selectNeighbor = useCallback((removedId: string) => {
     const idx = filteredMessages.findIndex((m) => m.id === removedId);
@@ -102,47 +112,72 @@ export const MailView = memo(function MailView({
   }, [filteredMessages]);
 
   const handleArchiveToggle = useCallback((msg: MailMessage) => {
+    const snapshot = captureWorkspaceSnapshot(getState());
+    const ok = msg.isArchived ? workspaceActions.unarchiveMail(msg.id) : workspaceActions.archiveMail(msg.id);
+    if (!ok) return;
     selectNeighbor(msg.id);
-    if (msg.isArchived) {
-      onUnarchiveMail(msg.id);
-      onNotify("Moved back to inbox");
-    } else {
-      onArchiveMail(msg.id);
-    }
-  }, [onArchiveMail, onUnarchiveMail, onNotify, selectNeighbor]);
+    onNotify(msg.isArchived ? "Moved back to inbox" : "Message archived", "neutral", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
+  }, [onNotify, selectNeighbor]);
 
   const handleDeleteMessage = useCallback((msg: MailMessage) => {
+    const snapshot = captureWorkspaceSnapshot(getState());
+    if (!workspaceActions.deleteMail(msg.id)) return;
     if (msg.id === selectedMailId) selectNeighbor(msg.id);
-    onDeleteMail(msg);
-  }, [onDeleteMail, selectedMailId, selectNeighbor]);
+    onNotify("Message deleted", "neutral", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
+  }, [selectedMailId, selectNeighbor, onNotify]);
 
-  const handleOpenAddToCalendar = useCallback((mail: MailMessage) => {
-    setEventDraft(onBuildEventDraft(mail));
+  const handleOpenAddToCalendar = useCallback((mail: MailMessage, suggested?: MailSuggestedEvent) => {
+    setEventDraft(workspaceActions.buildEventDraftFromMail(mail, suggested));
     setEventEditorOpen(true);
-  }, [onBuildEventDraft]);
+  }, []);
+
+  const handleAddSelectedToCalendar = useCallback((mail: MailMessage) => {
+    const suggestedList = resolveMailSuggestedEvents(mail);
+    const firstUnscheduled = suggestedList.find((se) => !findMatchingCalendarEvent(mail.id, se, events));
+    handleOpenAddToCalendar(mail, firstUnscheduled ?? suggestedList[0]);
+  }, [events, handleOpenAddToCalendar]);
 
   const handleSaveCalendarEvent = useCallback((ev: CalendarEvent) => {
-    onUpsertEvent(ev);
+    const snapshot = captureWorkspaceSnapshot(getState());
+    if (!workspaceActions.upsertEvent(ev)) return;
     setEventEditorOpen(false);
-    onNotify(`Added "${ev.title}" to Calendar`, "accent");
-  }, [onUpsertEvent, onNotify]);
+    onNotify(`Added "${ev.title}" to Calendar`, "accent", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
+  }, [onNotify]);
 
   const handleSaveAttachment = useCallback((att: MailAttachment) => {
     if (!selectedMail) return;
-    const saved = onSaveAttachmentToResources(selectedMail, att);
-    onNotify(`Saved "${saved.title}" to Resources`, "accent");
-  }, [selectedMail, onSaveAttachmentToResources, onNotify]);
+    const saved = workspaceActions.saveAttachmentToResources(selectedMail, att);
+    if (!saved) return;
+    onNotify(`Saved "${saved.title}" to Resources`, "accent", { label: "Open", onClick: () => onOpenResource(saved.id) });
+  }, [selectedMail, onOpenResource, onNotify]);
 
-  const handleOpenReply = useCallback(() => {
-    setMobilePane("reader");
-    setReplyTriggerRev((n) => n + 1);
-  }, []);
+  const handleOpenReply = useCallback(() => { setMobilePane("reader"); setReplyTriggerRev((n) => n + 1); }, []);
+  const handleFocusSearch = useCallback(() => {
+    if (isMobileViewport) setMobilePane("list");
+    window.requestAnimationFrame(() => searchInputRef.current?.focus({ preventScroll: true }));
+  }, [isMobileViewport]);
 
   useMailKeyboardShortcuts({
-    isActive, filteredMessages, selectedMailId, selectedMail,
-    onSelectMailId: setSelectedMailId, onToggleRead,
-    onOpenReply: handleOpenReply, onArchiveToggle: handleArchiveToggle,
+    isActive, isMobileViewport, mobilePane, filteredMessages, selectedMailId, selectedMail,
+    onSelectMailId: setSelectedMailId, onToggleRead: handleToggleRead, onToggleStar: handleToggleStar,
+    onOpenReply: handleOpenReply, onOpenCompose: openComposeEmpty, onAddToCalendar: handleAddSelectedToCalendar,
+    onArchiveToggle: handleArchiveToggle, onFocusSearch: handleFocusSearch, onBackToList: () => setMobilePane("list"),
   });
+
+  const handleImported = useCallback((imported: MailMessage) => {
+    setShowArchived(false);
+    setFilter("all");
+    setSearchQuery("");
+    if (selectedAccountId && imported.accountId !== selectedAccountId) setSelectedAccountId(null);
+    setSelectedMailId(imported.id);
+    setMobilePane("reader");
+    const evCount = imported.suggestedEvents?.length ?? 0;
+    const attCount = imported.attachments.length;
+    const parts: string[] = [];
+    if (evCount > 0) parts.push(`${evCount} event${evCount === 1 ? "" : "s"}`);
+    if (attCount > 0) parts.push(`${attCount} attachment${attCount === 1 ? "" : "s"}`);
+    onNotify(parts.length > 0 ? `Imported email · ${parts.join(", ")}` : "Imported email", "accent");
+  }, [selectedAccountId, onNotify]);
 
   const previewSavedId = selectedMail && previewAtt
     ? (findSavedResourceForAttachment(resources, selectedMail.id, previewAtt)?.id ?? null)
@@ -151,19 +186,15 @@ export const MailView = memo(function MailView({
   return (
     <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[var(--bg)]">
       <MailHeader
-        accounts={accounts}
-        selectedAccountId={selectedAccountId}
-        showArchived={showArchived}
-        archivedCount={counts.archivedCount}
-        unreadCount={counts.unreadInInbox}
+        accounts={accounts} selectedAccountId={selectedAccountId} showArchived={showArchived}
+        archivedCount={counts.archivedCount} unreadCount={counts.unreadInInbox}
         onSelectAccount={setSelectedAccountId}
-        onToggleArchived={() => {
-          setShowArchived((prev) => { if (!prev) setFilter("all"); return !prev; });
-          setMobilePane("list");
-        }}
+        onToggleArchived={() => { setShowArchived((prev) => { if (!prev) setFilter("all"); return !prev; }); setMobilePane("list"); }}
+        onOpenImport={() => setImportOpen(true)}
         onMarkAllRead={() => {
-          onMarkAllRead(selectedAccountId ?? undefined);
-          onNotify("All messages marked as read");
+          const snapshot = captureWorkspaceSnapshot(getState());
+          if (!workspaceActions.markAllRead(selectedAccountId ?? undefined)) return;
+          onNotify("All messages marked as read", "neutral", { label: "Undo", onClick: () => workspaceActions.restoreWorkspaceSnapshot(snapshot) });
         }}
       />
 
@@ -178,20 +209,12 @@ export const MailView = memo(function MailView({
           }`}
         >
           <MailMessageList
-            messages={filteredMessages}
-            accountsById={accountsById}
-            showAccountBadge={selectedAccountId === null}
-            showArchived={showArchived}
-            selectedMessageId={selectedMail?.id ?? null}
-            isMobileList={mobilePane === "list"}
-            filter={filter}
-            unreadCount={counts.unreadInBucket}
-            starredCount={counts.starredInBucket}
-            searchQuery={searchQuery}
-            onFilterChange={setFilter}
-            onSearchChange={setSearchQuery}
-            onSelectMessage={handleSelectMessage}
-            onDeleteMessage={handleDeleteMessage}
+            messages={filteredMessages} accountsById={accountsById} showAccountBadge={selectedAccountId === null}
+            showArchived={showArchived} selectedMessageId={selectedMail?.id ?? null} isMobileList={mobilePane === "list"}
+            filter={filter} unreadCount={counts.unreadInBucket} starredCount={counts.starredInBucket} sentCount={counts.sentInBucket}
+            searchQuery={searchQuery} searchInputRef={searchInputRef} onFilterChange={setFilter} onSearchChange={setSearchQuery}
+            onSelectMessage={handleSelectMessage} onArchiveMessage={handleArchiveToggle} onDeleteMessage={handleDeleteMessage}
+            onOpenImport={() => setImportOpen(true)} onOpenCompose={openComposeEmpty}
             onResetFilters={() => { setFilter("all"); setSearchQuery(""); }}
           />
         </div>
@@ -206,64 +229,54 @@ export const MailView = memo(function MailView({
           }`}
         >
           <MailReaderPane
-            message={selectedMail}
-            account={selectedMail ? (accountsById.get(selectedMail.accountId) ?? null) : null}
-            resources={resources}
-            events={events}
-            hasVisibleMessages={filteredMessages.length > 0}
-            replyTriggerRev={replyTriggerRev}
-            onBack={() => setMobilePane("list")}
-            onToggleRead={() => { if (selectedMail) onToggleRead(selectedMail.id); }}
-            onToggleStar={() => { if (selectedMail) onToggleStar(selectedMail.id); }}
+            message={selectedMail} account={selectedMail ? (accountsById.get(selectedMail.accountId) ?? null) : null}
+            resources={resources} events={events} hasVisibleMessages={filteredMessages.length > 0}
+            replyTriggerRev={replyTriggerRev} onBack={() => setMobilePane("list")}
+            onToggleRead={() => { if (selectedMail) handleToggleRead(selectedMail.id); }}
+            onToggleStar={() => { if (selectedMail) handleToggleStar(selectedMail.id); }}
             onToggleArchive={() => { if (selectedMail) handleArchiveToggle(selectedMail); }}
             onDelete={() => { if (selectedMail) handleDeleteMessage(selectedMail); }}
             onSendReply={(body) => {
-              if (!selectedMail) return;
-              onSendReply(selectedMail.id, body);
+              if (!selectedMail || !workspaceActions.sendReply(selectedMail.id, body)) return false;
               onNotify("Reply sent", "accent");
+              return true;
             }}
-            onAddToCalendar={handleOpenAddToCalendar}
-            onJumpToCalendar={onJumpToCalendar}
-            onPreviewAttachment={setPreviewAtt}
-            onSaveAttachmentToResources={handleSaveAttachment}
-            onOpenResource={onOpenResource}
+            onAddToCalendar={handleOpenAddToCalendar} onJumpToCalendar={onJumpToCalendar}
+            onPreviewAttachment={setPreviewAtt} onSaveAttachmentToResources={handleSaveAttachment}
+            onOpenResource={onOpenResource} onNotify={onNotify}
           />
         </div>
       </div>
 
       <MailAttachmentPreviewModal
-        attachment={previewAtt}
-        savedResourceId={previewSavedId}
-        onClose={() => setPreviewAtt(null)}
-        onSaveToResources={handleSaveAttachment}
-        onOpenResource={onOpenResource}
+        attachment={previewAtt} savedResourceId={previewSavedId}
+        onClose={() => setPreviewAtt(null)} onSaveToResources={handleSaveAttachment} onOpenResource={onOpenResource}
       />
-
+      <MailImportModal
+        open={importOpen} accounts={accounts} defaultAccountId={selectedAccountId ?? accounts[0]?.id ?? ""}
+        onClose={() => setImportOpen(false)} onImported={handleImported}
+      />
       <MailComposeModal
-        open={composeModalOpen}
-        accounts={accounts}
-        defaultAccountId={selectedAccountId ?? accounts[0]?.id ?? ""}
-        onClose={onCloseComposeModal}
+        open={isComposeOpen} accounts={accounts} resources={resources}
+        defaultAccountId={selectedAccountId ?? accounts[0]?.id ?? ""} draftRequest={composeDraft}
+        onClose={closeCompose} onRestoreDraft={() => setLocalComposeOpen(true)} onNotify={onNotify}
         onSend={(input) => {
-          const sent = onSendNewMail(input);
-          onCloseComposeModal();
+          const sent = workspaceActions.sendNewMail(input);
+          if (!sent) return false;
+          closeCompose();
           setShowArchived(false);
           setFilter("all");
           setSearchQuery("");
           setSelectedMailId(sent.id);
           setMobilePane("reader");
           onNotify("Message sent", "accent");
+          return true;
         }}
       />
-
       <EventEditorModal
-        open={eventEditorOpen}
-        mode="create"
-        initialEvent={eventDraft}
-        defaultDate={eventDraft?.date ?? todayIsoDate()}
-        resources={resources}
-        weekStartsOn={calendarPrefs.weekStartsOn}
-        onSave={handleSaveCalendarEvent}
+        open={eventEditorOpen} mode="create" initialEvent={eventDraft}
+        defaultDate={eventDraft?.date ?? todayIsoDate()} resources={resources}
+        weekStartsOn={calendarPrefs.weekStartsOn} onSave={handleSaveCalendarEvent}
         onClose={() => setEventEditorOpen(false)}
       />
     </div>

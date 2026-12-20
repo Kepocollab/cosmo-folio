@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { hasFloatingOverlay } from "../components/shared/ModalShell";
+import { hasFloatingOverlay } from "../lib/overlayState";
 import type { MainTab } from "../types";
 
 export interface UseGlobalShortcutsOptions {

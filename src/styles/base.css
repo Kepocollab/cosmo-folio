@@ -97,23 +97,10 @@
   font-family: var(--font-mono);
 }
 
-.js-kicker {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  color: var(--fg);
-}
-
 .js-reading-measure {
   max-width: 68ch;
   font-size: 16.5px;
   line-height: 1.72;
-}
-
-.js-rule-ink {
-  border-color: var(--rule-ink);
 }
 
 @layer components {
@@ -166,9 +153,11 @@
   contain-intrinsic-size: auto 64px;
 }
 
-.js-cv-panel {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 320px;
+@media (hover: none), (pointer: coarse) {
+  .js-touch-visible {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
 }
 
 @media print {

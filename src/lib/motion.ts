@@ -3,52 +3,40 @@ import type { Transition, Variants } from "motion/react";
 /** Unified calm, damped, 100% interruptible Apple Editorial deceleration curve. */
 export const EASE_OUT = [0.22, 0.61, 0.36, 1] as const;
 
-/** Smooth S-curve suited for conversational bubbles and calm inline reveals. */
-export const CHAT_EASE = [0.25, 0.1, 0.25, 1] as const;
-
-export const TWEEN_SHEET: Transition = {
-  duration: 0.38,
-  ease: EASE_OUT,
-};
-
-export const TWEEN_MODAL: Transition = {
+const TWEEN_MODAL: Transition = {
   duration: 0.28,
   ease: EASE_OUT,
 };
 
-export const TWEEN_SCRIM: Transition = {
+const TWEEN_SCRIM: Transition = {
   duration: 0.24,
   ease: EASE_OUT,
 };
 
-export const TWEEN_POPOVER: Transition = {
+const TWEEN_POPOVER: Transition = {
   duration: 0.22,
   ease: EASE_OUT,
 };
 
-export const TWEEN_DRAWER_EXIT: Transition = {
+const TWEEN_PILL: Transition = {
   duration: 0.22,
   ease: EASE_OUT,
 };
 
-export const TWEEN_PILL: Transition = {
-  duration: 0.22,
-  ease: EASE_OUT,
-};
-
-const TWEEN_TAP: Transition = {
+const REDUCED_TRANSITION: Transition = {
   duration: 0.15,
-  ease: EASE_OUT,
+  ease: "easeOut",
 };
 
-/** Damped tactile press target for interactive motion buttons (150ms, zero bounce). */
-export const TAP_SPRING: {
-  readonly scale: number;
-  readonly transition: Transition;
-} = {
-  scale: 0.96,
-  transition: TWEEN_TAP,
+/** Opacity-only reduced-motion variants (150ms ease). */
+export const REDUCED_FADE: Variants = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1, transition: REDUCED_TRANSITION },
+  exit: { opacity: 0, transition: REDUCED_TRANSITION },
 };
+
+export const REDUCED_POPOVER: Variants = REDUCED_FADE;
+export const REDUCED_BANNER: Variants = REDUCED_FADE;
 
 export const POPOVER_VARIANTS: Variants = {
   initial: { opacity: 0, scale: 0.96, y: -4 },
@@ -117,76 +105,6 @@ export const PILL_VARIANTS: Variants = {
     transition: { duration: 0.14, ease: EASE_OUT },
   },
 };
-
-export const CARD_VARIANTS: Variants = {
-  initial: { opacity: 0, y: 8, scale: 0.988 },
-  animate: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { duration: 0.3, ease: EASE_OUT },
-  },
-  exit: {
-    opacity: 0,
-    y: -4,
-    scale: 0.988,
-    transition: { duration: 0.18, ease: EASE_OUT },
-  },
-};
-
-export const PANEL_VARIANTS: Variants = {
-  initial: { opacity: 0, x: 18 },
-  animate: {
-    opacity: 1,
-    x: 0,
-    transition: TWEEN_SHEET,
-  },
-  exit: {
-    opacity: 0,
-    x: 14,
-    transition: TWEEN_DRAWER_EXIT,
-  },
-};
-
-export const STAGGER_CONTAINER: Variants = {
-  initial: { opacity: 1 },
-  animate: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.036,
-      delayChildren: 0.02,
-    },
-  },
-  exit: {
-    opacity: 0,
-    transition: { duration: 0.16, ease: EASE_OUT },
-  },
-};
-
-export const STAGGER_ITEM: Variants = {
-  initial: { opacity: 0, y: 8 },
-  animate: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.28, ease: EASE_OUT },
-  },
-  exit: {
-    opacity: 0,
-    y: -4,
-    transition: { duration: 0.16, ease: EASE_OUT },
-  },
-};
-
-/** Capped stagger delay in seconds (max 0.045s per step, capped at maxItems). */
-export function staggerDelay(
-  index: number,
-  stepSec = 0.036,
-  maxItems = 7,
-): number {
-  const safeIndex = Math.min(Math.max(0, Math.floor(index)), maxItems);
-  const clampedStep = Math.min(Math.max(0, stepSec), 0.045);
-  return Number((safeIndex * clampedStep).toFixed(4));
-}
 
 export function prefersReducedMotion(): boolean {
   return (

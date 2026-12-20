@@ -1,5 +1,6 @@
 import type { HTMLAttributes, ReactNode } from "react";
-export { useCollapsibleMounted } from "./useCollapsibleMounted";
+import { useCollapsibleMounted } from "./useCollapsibleMounted";
+export { useCollapsibleMounted };
 
 export interface CollapsibleRegionProps
   extends Omit<HTMLAttributes<HTMLDivElement>, "children" | "aria-hidden" | "inert"> {
@@ -11,9 +12,9 @@ export interface CollapsibleRegionProps
 }
 
 /**
- * Accessible CSS Grid collapsible disclosure (`0fr <-> 1fr` via `.js-grid-expand`).
- * Pairs `data-open` with `aria-hidden` and `inert` when collapsed so hidden
- * controls never receive focus or leak into assistive trees.
+ * Accessible compositor-only collapsible disclosure (`.js-grid-expand`).
+ * Uses `opacity` + `translate3d` while mounted and `display: none` when fully
+ * closed, pairing `data-open` with `aria-hidden` and `inert`.
  */
 export function CollapsibleRegion({
   open,
@@ -22,11 +23,14 @@ export function CollapsibleRegion({
   children,
   ...rest
 }: CollapsibleRegionProps) {
+  const mounted = useCollapsibleMounted(open, 180);
+
   return (
     <div
       {...rest}
       className={`js-grid-expand${className ? ` ${className}` : ""}`}
       data-open={open ? "true" : "false"}
+      data-mounted={mounted ? "true" : "false"}
       aria-hidden={!open || undefined}
       inert={!open || undefined}
     >

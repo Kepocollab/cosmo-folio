@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import type { CalendarEvent } from "../../types";
 import { ROW_HEIGHT, formatMinutesHm, parseMinutes, snapQuarterMinutes } from "./calendarWeekHelpers";
 
@@ -40,6 +40,18 @@ export function useWeekEventDrag({
   const justDraggedTimerRef = useRef<number | null>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
 
+  const effectiveStartHour = dragState
+    ? Math.min(startHour, Math.max(0, Math.floor(dragState.startMin / 60)))
+    : startHour;
+  const effectiveEndHour = dragState
+    ? Math.max(endHour, Math.min(24, Math.ceil((dragState.startMin + dragState.durMin) / 60) + 1))
+    : endHour;
+
+  const renderedStartHourRef = useRef(effectiveStartHour);
+  useLayoutEffect(() => {
+    renderedStartHourRef.current = effectiveStartHour;
+  }, [effectiveStartHour]);
+
   useEffect(
     () => () => {
       dragCleanupRef.current?.();
@@ -64,14 +76,15 @@ export function useWeekEventDrag({
 
     const startX = e.clientX;
     const startY = e.clientY;
-    const oldStart = parseMinutes(ev.startTime) ?? startHour * 60;
+    const baseStartHour = renderedStartHourRef.current;
+    const oldStart = parseMinutes(ev.startTime) ?? baseStartHour * 60;
     const oldEndRaw = parseMinutes(ev.endTime);
     const oldEnd = oldEndRaw === 23 * 60 + 59 ? 24 * 60 : oldEndRaw;
     const rawDur = oldEnd && oldEnd > oldStart ? oldEnd - oldStart : 60;
     const baseDur = Math.max(15, Math.min(rawDur, 24 * 60 - oldStart));
     const origColEl = gridBodyRef.current?.querySelector<HTMLElement>(`[data-week-day-col="${ev.date}"]`);
     const initialCursorMin = origColEl
-      ? startHour * 60 + ((startY - origColEl.getBoundingClientRect().top) / ROW_HEIGHT) * 60
+      ? baseStartHour * 60 + ((startY - origColEl.getBoundingClientRect().top) / ROW_HEIGHT) * 60
       : oldStart;
     const grabOffsetMin =
       mode === "move"
@@ -100,18 +113,19 @@ export function useWeekEventDrag({
       const iso = mode === "resize" ? ev.date : colEl.dataset.weekDayCol;
       if (!iso) return;
 
+      const curStartHour = renderedStartHourRef.current;
       const maxEndHour = 24;
       const colTop = colEl.getBoundingClientRect().top;
       let next: WeekDragState;
       if (mode === "resize") {
-        const rawMin = snapQuarterMinutes(me.clientY, colTop, startHour, maxEndHour, true);
+        const rawMin = snapQuarterMinutes(me.clientY, colTop, curStartHour, maxEndHour, true);
         const nextEnd = Math.max(oldStart + 15, Math.min(maxEndHour * 60, rawMin));
         next = { mode, ev, iso, startMin: oldStart, durMin: nextEnd - oldStart };
       } else {
-        const pointerMin = startHour * 60 + ((me.clientY - colTop) / ROW_HEIGHT) * 60 - grabOffsetMin;
+        const pointerMin = curStartHour * 60 + ((me.clientY - colTop) / ROW_HEIGHT) * 60 - grabOffsetMin;
         const snappedStart = Math.round(pointerMin / 15) * 15;
-        const maxStart = Math.max(startHour * 60, Math.floor((maxEndHour * 60 - baseDur) / 15) * 15);
-        const startMin = Math.min(Math.max(startHour * 60, snappedStart), maxStart);
+        const maxStart = Math.max(0, Math.floor((maxEndHour * 60 - baseDur) / 15) * 15);
+        const startMin = Math.min(Math.max(0, snappedStart), maxStart);
         next = { mode, ev, iso, startMin, durMin: baseDur };
       }
       if (
@@ -200,9 +214,5 @@ export function useWeekEventDrag({
     window.addEventListener("keydown", onKey, true);
   };
 
-  const effectiveEndHour = dragState
-    ? Math.max(endHour, Math.min(24, Math.ceil((dragState.startMin + dragState.durMin) / 60) + 1))
-    : endHour;
-
-  return { dragState, justDraggedRef, beginPointer, effectiveEndHour };
+  return { dragState, justDraggedRef, beginPointer, effectiveStartHour, effectiveEndHour };
 }

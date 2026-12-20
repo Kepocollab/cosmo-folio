@@ -206,15 +206,21 @@ describe("resourceHelpers", () => {
 
     it("parses valid SVGs and rejects malformed SVG data URIs or unsupported/oversized raster images", async () => {
       const rawSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>';
+      const expectedSanitized = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>';
       const encoded = parseOrThrow("flow-chart.svg", "", `  ${rawSvg}  `);
       expect(encoded.kind).toBe("image");
       expect(encoded.title).toBe("flow chart");
       expect(encoded.tags).toEqual(["imported", "svg"]);
       expect(encoded.mimeType).toBe("image/svg+xml");
       expect(encoded.excerpt).toBe("Imported SVG diagram.");
-      expect(encoded.imageDataUrl).toBe(`data:image/svg+xml;utf8,${encodeURIComponent(rawSvg)}`);
+      expect(encoded.imageDataUrl).toBe(`data:image/svg+xml;utf8,${encodeURIComponent(expectedSanitized)}`);
 
-      const alreadyDataUri = `data:image/svg+xml;utf8,${encodeURIComponent(rawSvg)}`;
+      const dirtySvg = '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(2)</script><rect width="10" height="10"/></svg>';
+      const cleaned = parseOrThrow("dirty.svg", "image/svg+xml", dirtySvg);
+      expect(cleaned.content).not.toMatch(/script|onload/i);
+      expect(cleaned.imageDataUrl).not.toMatch(/script|onload/i);
+
+      const alreadyDataUri = `data:image/svg+xml;utf8,${encodeURIComponent(expectedSanitized)}`;
       expect(parseOrThrow("icon.svg", "image/svg+xml", alreadyDataUri).imageDataUrl).toBe(alreadyDataUri);
       expect(parseDroppedFileText("bad.svg", "image/svg+xml", "data:image/svg+xml,<svg/>")).toBeNull();
       expect(parseDroppedFileText("bad2.svg", "image/svg+xml", "data:text/html;base64,abc")).toBeNull();

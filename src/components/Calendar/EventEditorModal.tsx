@@ -1,15 +1,18 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Trash2, X } from "lucide-react";
+import { CATEGORY_COLOR_MAP } from "../../lib/categoryColors";
 import { EASE_OUT } from "../../lib/motion";
+import { getEventResourceIds, withEventResourceIds } from "../../store/workspaceLinks";
 import type { CalendarCategory, CalendarColor, CalendarEvent, CalendarEventStatus } from "../../types/calendar";
 import type { ResourceItem } from "../../types/resources";
 import { AnimatedBanner } from "../shared/AnimatedBanner";
-import { AppSelect, type AppSelectOption } from "../shared/AppSelect";
+import { AppSelect } from "../shared/AppSelect";
 import { CollapsibleRegion } from "../shared/CollapsibleRegion";
 import { DatePickerPopover } from "../shared/DatePickerPopover";
 import { ModalShell } from "../shared/ModalShell";
 import { EventColorSwatches } from "./EventColorSwatches";
+import { EventResourcePicker } from "./EventResourcePicker";
 import {
   CATEGORY_OPTIONS, STATUS_OPTIONS, buildTimeOptions, bumpEndTimeByOneHour,
   makeEventId, useEscapeCancel, validateEventForm,
@@ -40,6 +43,7 @@ export function EventEditorModal({
   const reduced = useReducedMotion();
   const titleRef = useRef<HTMLInputElement | null>(null);
   const initKeyRef = useRef<string | null>(null);
+  const colorTouchedRef = useRef(false);
   const isExisting = mode ? mode === "edit" : Boolean(initialEvent?.id);
 
   const [title, setTitle] = useState("");
@@ -49,10 +53,10 @@ export function EventEditorModal({
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("10:00");
   const [category, setCategory] = useState<CalendarCategory>("deadline");
-  const [color, setColor] = useState<CalendarColor>("blue");
+  const [color, setColor] = useState<CalendarColor>(CATEGORY_COLOR_MAP.deadline);
   const [status, setStatus] = useState<CalendarEventStatus>("confirmed");
   const [location, setLocation] = useState("");
-  const [linkedResourceId, setLinkedResourceId] = useState("");
+  const [linkedResourceIds, setLinkedResourceIds] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -62,22 +66,24 @@ export function EventEditorModal({
 
   useLayoutEffect(() => {
     if (!open) { initKeyRef.current = null; setConfirmDelete(false); return; }
-    const key = `${mode ?? ""}:${initialEvent?.id ?? "new"}:${defaultDate}:${defaultStartTime ?? ""}:${defaultEndTime ?? ""}`;
+    const key = `${mode ?? ""}:${initialEvent?.id ?? "new"}:${initialEvent?.title ?? ""}:${defaultDate}:${defaultStartTime ?? ""}:${defaultEndTime ?? ""}`;
     if (initKeyRef.current === key) return;
     initKeyRef.current = key;
+    const initCategory: CalendarCategory = initialEvent?.category ?? "deadline";
     const initStart = initialEvent?.startTime ?? defaultStartTime ?? "";
     const initEnd = initialEvent?.endTime ?? defaultEndTime ?? "";
+    colorTouchedRef.current = Boolean(initialEvent?.color);
     setTitle(initialEvent?.title ?? "");
     setDate(initialEvent?.date ?? defaultDate);
     setEndDate(initialEvent?.endDate ?? "");
     setAllDay(!(initStart || initEnd));
     setStartTime(initStart || "09:00");
     setEndTime(initEnd || "10:00");
-    setCategory(initialEvent?.category ?? "deadline");
-    setColor(initialEvent?.color ?? "blue");
+    setCategory(initCategory);
+    setColor(initialEvent?.color ?? CATEGORY_COLOR_MAP[initCategory]);
     setStatus(initialEvent?.status ?? "confirmed");
     setLocation(initialEvent?.location ?? "");
-    setLinkedResourceId(initialEvent?.linkedResourceId ?? "");
+    setLinkedResourceIds(initialEvent ? getEventResourceIds(initialEvent) : []);
     setNotes(initialEvent?.notes ?? "");
     setFormError(null);
     setConfirmDelete(false);
@@ -87,12 +93,13 @@ export function EventEditorModal({
     () => buildTimeOptions([initialEvent?.startTime, initialEvent?.endTime, defaultStartTime, defaultEndTime, startTime, endTime]),
     [initialEvent?.startTime, initialEvent?.endTime, defaultStartTime, defaultEndTime, startTime, endTime],
   );
-  const resourceOptions = useMemo<ReadonlyArray<AppSelectOption<string>>>(
-    () => [{ value: "", label: "None" }, ...resources.map((r) => ({ value: r.id, label: r.title }))],
-    [resources],
-  );
 
   const clearError = () => { if (formError) setFormError(null); };
+  const handleCategoryChange = (next: CalendarCategory) => {
+    setCategory(next);
+    if (!colorTouchedRef.current) setColor(CATEGORY_COLOR_MAP[next]);
+    clearError();
+  };
   const handleStartTimeChange = (nextStart: string) => {
     setStartTime(nextStart);
     if (endTime <= nextStart) setEndTime(bumpEndTimeByOneHour(nextStart));
@@ -104,19 +111,22 @@ export function EventEditorModal({
     const err = validateEventForm({ title, date, endDate, allDay, startTime, endTime });
     if (err) { setFormError(err); return; }
     setFormError(null);
-    onSave({
-      id: initialEvent?.id || makeEventId(),
-      title: title.trim(),
-      date,
-      endDate: endDate || undefined,
-      startTime: allDay ? undefined : startTime,
-      endTime: allDay ? undefined : endTime,
-      location: location.trim() || undefined,
-      category, color, status,
-      notes: notes.trim() || undefined,
-      linkedResourceId: linkedResourceId || undefined,
-      sourceMailId: initialEvent?.sourceMailId,
-    });
+    const saved = withEventResourceIds(
+      {
+        id: initialEvent?.id || makeEventId(),
+        title: title.trim(),
+        date,
+        endDate: endDate || undefined,
+        startTime: allDay ? undefined : startTime,
+        endTime: allDay ? undefined : endTime,
+        location: location.trim() || undefined,
+        category, color, status,
+        notes: notes.trim() || undefined,
+        sourceMailId: initialEvent?.sourceMailId,
+      },
+      linkedResourceIds,
+    );
+    onSave(saved);
     onClose();
   };
 
@@ -178,6 +188,10 @@ export function EventEditorModal({
   return (
     <ModalShell open={open} title={isExisting ? "Edit event" : "New event"} onClose={onClose} footer={footer} initialFocusRef={titleRef} maxWidthClassName="max-w-[500px]">
       <form id={formId} onSubmit={handleSubmit} noValidate className="space-y-3.5">
+        <AnimatedBanner show={Boolean(formError)} bannerKey="ev-form-err" role="alert" className="rounded-xl border border-[var(--danger)] bg-[var(--danger-tint)] px-3 py-2 text-[12.5px] font-medium text-[var(--danger)]">
+          {formError ?? ""}
+        </AnimatedBanner>
+
         <div>
           <label htmlFor="folio-ev-title" className={LABEL_CLS}>Title</label>
           <input
@@ -234,12 +248,12 @@ export function EventEditorModal({
           </CollapsibleRegion>
         </div>
 
-        <EventColorSwatches value={color} onChange={(next) => { setColor(next); clearError(); }} />
+        <EventColorSwatches value={color} onChange={(next) => { colorTouchedRef.current = true; setColor(next); clearError(); }} />
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <span className={LABEL_CLS}>Category</span>
-            <AppSelect<CalendarCategory> value={category} onChange={setCategory} options={CATEGORY_OPTIONS} searchable={false} ariaLabel="Category" />
+            <AppSelect<CalendarCategory> value={category} onChange={handleCategoryChange} options={CATEGORY_OPTIONS} searchable={false} ariaLabel="Category" />
           </div>
           <div>
             <span className={LABEL_CLS}>Status</span>
@@ -247,20 +261,16 @@ export function EventEditorModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="folio-ev-location" className={LABEL_CLS}>Location</label>
-            <input
-              id="folio-ev-location" type="text" value={location}
-              onChange={(e) => { setLocation(e.target.value); clearError(); }} placeholder="Room 204, library…"
-              className="js-field min-h-[36px] w-full rounded-xl px-3 py-2 text-[13.5px] text-[var(--fg)] placeholder:text-[var(--muted)] focus:outline-none"
-            />
-          </div>
-          <div>
-            <span className={LABEL_CLS}>Linked resource</span>
-            <AppSelect value={linkedResourceId} onChange={setLinkedResourceId} options={resourceOptions} align="right" ariaLabel="Linked resource" />
-          </div>
+        <div>
+          <label htmlFor="folio-ev-location" className={LABEL_CLS}>Location</label>
+          <input
+            id="folio-ev-location" type="text" value={location}
+            onChange={(e) => { setLocation(e.target.value); clearError(); }} placeholder="Room 204, library…"
+            className="js-field min-h-[36px] w-full rounded-xl px-3 py-2 text-[13.5px] text-[var(--fg)] placeholder:text-[var(--muted)] focus:outline-none"
+          />
         </div>
+
+        <EventResourcePicker resources={resources} selectedIds={linkedResourceIds} onChange={setLinkedResourceIds} />
 
         <div>
           <label htmlFor="folio-ev-notes" className={LABEL_CLS}>Notes</label>
@@ -270,10 +280,6 @@ export function EventEditorModal({
             className="js-field w-full resize-none rounded-xl px-3 py-2 text-[13.5px] text-[var(--fg)] placeholder:text-[var(--muted)] focus:outline-none"
           />
         </div>
-
-        <AnimatedBanner show={Boolean(formError)} bannerKey="ev-form-err" role="alert" className="rounded-xl border border-[var(--danger)] bg-[var(--danger-tint)] px-3 py-2 text-[12.5px] text-[var(--danger)]">
-          {formError ?? ""}
-        </AnimatedBanner>
       </form>
     </ModalShell>
   );

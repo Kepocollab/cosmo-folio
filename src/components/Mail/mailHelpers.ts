@@ -1,4 +1,8 @@
+import { formatTimeClean } from "../../lib/isoDate";
+import { extractMailSuggestedEvents } from "../../store/mailSentenceParser";
+import { attachmentResourceTitle, matchesSavedMailAttachment } from "../../store/workspaceLinks";
 import type {
+  CalendarEvent,
   MailAccount,
   MailAttachment,
   MailFilter,
@@ -6,8 +10,6 @@ import type {
   MailSuggestedEvent,
   ResourceItem,
 } from "../../types";
-import { parseMailEventDraft } from "../../store/mailDraftParser";
-import { attachmentResourceTitle, matchesSavedMailAttachment } from "../../store/workspaceLinks";
 
 export interface FilterMailOptions {
   accountId: string | null;
@@ -34,7 +36,6 @@ const MONTH_DAY_RE =
 
 /**
  * Filter and sort mail messages by archive bucket, account, status tab, and search query.
- * When `showArchived` is true, returns archived messages; otherwise returns active inbox messages.
  */
 export function filterMailMessages(
   messages: MailMessage[],
@@ -48,6 +49,7 @@ export function filterMailMessages(
       if (opts.accountId && msg.accountId !== opts.accountId) return false;
       if (opts.filter === "unread" && !msg.isUnread) return false;
       if (opts.filter === "starred" && !msg.isStarred) return false;
+      if (opts.filter === "sent" && !msg.labels.includes("Sent")) return false;
 
       if (normalizedQuery) {
         const haystack = [
@@ -77,7 +79,7 @@ export function filterMailMessages(
     });
 }
 
-/** Format an ISO timestamp for list rows: time if today (`8:40 AM`), else short date (`Dec 19`). */
+/** Format an ISO timestamp for list rows: clean 24h time if today (`08:40`), else short date (`Dec 19`). */
 export function formatMailShortDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
@@ -88,12 +90,7 @@ export function formatMailShortDate(iso: string): string {
     date.getMonth() === now.getMonth() &&
     date.getDate() === now.getDate();
 
-  if (isToday) {
-    return date.toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  }
+  if (isToday) return formatTimeClean(iso);
 
   return date.toLocaleDateString("en-US", {
     month: "short",
@@ -101,19 +98,18 @@ export function formatMailShortDate(iso: string): string {
   });
 }
 
-/** Format an ISO timestamp for full reader headers in English (`en-US`). */
+/** Format an ISO timestamp for full reader headers with clean 24h time. */
 export function formatMailFullDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-
-  return date.toLocaleString("en-US", {
+  const datePart = date.toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
     year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
   });
+  const timePart = formatTimeClean(iso);
+  return timePart ? `${datePart} · ${timePart}` : datePart;
 }
 
 /** Derive crisp 1–2 character initials from sender display name or email local part. */
@@ -156,9 +152,9 @@ export function getSenderAvatarTone(seed: string): string {
   return AVATAR_TONES[hash % AVATAR_TONES.length];
 }
 
-/** Return true if the message carries a suggested event or explicitly mentions a date/time pattern. */
+/** Return true if the message carries suggested event(s) or explicitly mentions a date/time pattern. */
 export function isMailEventLikely(mail: MailMessage): boolean {
-  if (mail.suggestedEvent) return true;
+  if (mail.suggestedEvent || (mail.suggestedEvents && mail.suggestedEvents.length > 0)) return true;
   const text = `${mail.subject}\n${mail.body}`;
   return (
     CLOCK_TIME_RE.test(text) ||
@@ -168,22 +164,41 @@ export function isMailEventLikely(mail: MailMessage): boolean {
   );
 }
 
-/** Return the mail's explicit suggested event, or derive one live via NLP when dates/times appear. */
+/** Return all explicit or extracted suggested events for a mail message. */
+export function resolveMailSuggestedEvents(mail: MailMessage): MailSuggestedEvent[] {
+  if (mail.suggestedEvents && mail.suggestedEvents.length > 0) {
+    return mail.suggestedEvents;
+  }
+  return extractMailSuggestedEvents(mail);
+}
+
+/** Return the primary suggested event for a mail message, or null when none are detected. */
 export function resolveMailSuggestedEvent(mail: MailMessage): MailSuggestedEvent | null {
-  if (mail.suggestedEvent) return mail.suggestedEvent;
-  if (!isMailEventLikely(mail)) return null;
-  const draft = parseMailEventDraft(mail, [], "mail-suggested-preview");
-  const title = draft.title.trim();
-  if (!title) return null;
-  const location = draft.location?.trim() || undefined;
-  return {
-    title,
-    date: draft.date,
-    startTime: draft.startTime,
-    endTime: draft.endTime,
-    location,
-    category: draft.category,
-  };
+  return resolveMailSuggestedEvents(mail)[0] ?? null;
+}
+
+/** Match a suggested event to an already-scheduled CalendarEvent if present. */
+export function findMatchingCalendarEvent(
+  mailId: string,
+  suggestion: MailSuggestedEvent,
+  events?: ReadonlyArray<CalendarEvent>,
+): CalendarEvent | undefined {
+  if (!events || events.length === 0) return undefined;
+  const key = suggestion.title.trim().toLowerCase();
+  return (
+    events.find(
+      (ev) => ev.sourceMailId === mailId && ev.title.trim().toLowerCase() === key,
+    ) ??
+    events.find(
+      (ev) =>
+        ev.sourceMailId === mailId &&
+        ev.date === suggestion.date &&
+        ev.startTime === suggestion.startTime,
+    ) ??
+    events.find(
+      (ev) => ev.date === suggestion.date && ev.title.trim().toLowerCase() === key,
+    )
+  );
 }
 
 export { attachmentResourceTitle };
@@ -236,6 +251,7 @@ export interface MailBucketCounts {
   unreadInInbox: number;
   unreadInBucket: number;
   starredInBucket: number;
+  sentInBucket: number;
 }
 
 /** Aggregate archive, inbox-unread, and active-bucket counts for header and filter pills. */
@@ -248,6 +264,7 @@ export function computeMailCounts(
   let unreadInInbox = 0;
   let unreadInBucket = 0;
   let starredInBucket = 0;
+  let sentInBucket = 0;
 
   for (const msg of messages) {
     if (accountId && msg.accountId !== accountId) continue;
@@ -257,8 +274,9 @@ export function computeMailCounts(
     if (msg.isArchived === showArchived) {
       if (msg.isUnread) unreadInBucket += 1;
       if (msg.isStarred) starredInBucket += 1;
+      if (msg.labels.includes("Sent")) sentInBucket += 1;
     }
   }
 
-  return { archivedCount, unreadInInbox, unreadInBucket, starredInBucket };
+  return { archivedCount, unreadInInbox, unreadInBucket, starredInBucket, sentInBucket };
 }

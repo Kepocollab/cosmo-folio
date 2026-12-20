@@ -57,6 +57,7 @@ export interface MailMessage {
   attachments: MailAttachment[];
   thread: MailReplyMessage[];
   suggestedEvent?: MailSuggestedEvent;
+  suggestedEvents?: MailSuggestedEvent[];
 }
 
-export type MailFilter = "all" | "unread" | "starred";
+export type MailFilter = "all" | "unread" | "starred" | "sent";

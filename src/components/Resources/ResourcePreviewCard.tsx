@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type MouseEvent } from "react";
-import { Star, Trash2 } from "lucide-react";
+import { Calendar, Mail, Star, Trash2 } from "lucide-react";
 import type { ResourceItem } from "../../types";
 import { ResourceCardMedia } from "./ResourceCardMedia";
 import { formatResourceKindLabel } from "./resourceHelpers";
@@ -7,6 +7,10 @@ import { formatResourceKindLabel } from "./resourceHelpers";
 export interface ResourcePreviewCardProps {
   resource: ResourceItem;
   hideKindLabel?: boolean;
+  linkedEventCount?: number;
+  hasMailLink?: boolean;
+  isFocused?: boolean;
+  onHover?: (id: string | null) => void;
   onSelect: (id: string) => void;
   onToggleFavorite: (id: string) => void;
   onDelete: (resource: ResourceItem) => void;
@@ -15,6 +19,10 @@ export interface ResourcePreviewCardProps {
 export const ResourcePreviewCard = memo(function ResourcePreviewCard({
   resource,
   hideKindLabel = false,
+  linkedEventCount = 0,
+  hasMailLink = false,
+  isFocused = false,
+  onHover,
   onSelect,
   onToggleFavorite,
   onDelete,
@@ -31,10 +39,7 @@ export const ResourcePreviewCard = memo(function ResourcePreviewCard({
     if (!resource.isFavorite) {
       setStarPop(true);
       if (popTimerRef.current !== null) window.clearTimeout(popTimerRef.current);
-      popTimerRef.current = window.setTimeout(() => {
-        popTimerRef.current = null;
-        setStarPop(false);
-      }, 280);
+      popTimerRef.current = window.setTimeout(() => { popTimerRef.current = null; setStarPop(false); }, 280);
     }
     onToggleFavorite(resource.id);
   };
@@ -44,15 +49,20 @@ export const ResourcePreviewCard = memo(function ResourcePreviewCard({
     onDelete(resource);
   };
 
-  const metaLine = [
-    resource.folder,
-    hideKindLabel ? "" : formatResourceKindLabel(resource.kind),
-  ]
+  const metaLine = [resource.folder, hideKindLabel ? "" : formatResourceKindLabel(resource.kind)]
     .filter(Boolean)
     .join(" · ");
+  const hasLinks = linkedEventCount > 0 || hasMailLink;
 
   return (
-    <article className="js-card js-card-lift js-thumb-card group relative flex flex-col overflow-hidden rounded-[14px]">
+    <article
+      data-resource-id={resource.id}
+      onMouseEnter={onHover ? () => onHover(resource.id) : undefined}
+      onMouseLeave={onHover ? () => onHover(null) : undefined}
+      className={`js-card js-card-lift js-thumb-card group relative flex flex-col overflow-hidden rounded-[14px] ${
+        isFocused ? "ring-2 ring-[var(--focus-ring-edge)]" : ""
+      }`}
+    >
       <button
         type="button"
         aria-label={`Open ${resource.title}`}
@@ -69,7 +79,7 @@ export const ResourcePreviewCard = memo(function ResourcePreviewCard({
             onClick={handleDeleteClick}
             title={`Delete ${resource.title}`}
             aria-label={`Delete ${resource.title}`}
-            className="js-press pointer-events-none inline-flex h-7 w-7 scale-95 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)]/95 text-[var(--muted)] opacity-0 transition-[opacity,scale,transform,color,background-color,border-color] duration-150 group-hover:pointer-events-auto group-hover:scale-100 group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:scale-100 focus-visible:opacity-100 hover:border-[var(--danger)]/40 hover:bg-[color-mix(in_srgb,var(--danger)_14%,var(--surface))] hover:text-[var(--danger)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] motion-reduce:scale-100"
+            className="js-press js-touch-visible pointer-events-none inline-flex h-7 w-7 scale-95 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)]/95 text-[var(--muted)] opacity-0 transition-[opacity,scale,transform,color,background-color,border-color] duration-150 group-hover:pointer-events-auto group-hover:scale-100 group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:scale-100 focus-visible:opacity-100 hover:border-[var(--danger)]/40 hover:bg-[color-mix(in_srgb,var(--danger)_14%,var(--surface))] hover:text-[var(--danger)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] motion-reduce:scale-100"
           >
             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
           </button>
@@ -81,36 +91,40 @@ export const ResourcePreviewCard = memo(function ResourcePreviewCard({
           <div className="truncate text-[14px] font-medium leading-[1.35] text-[var(--fg)]">
             {resource.title}
           </div>
-          {metaLine && (
-            <div className="truncate text-[12.5px] leading-[1.35] text-[var(--muted)]">
-              {metaLine}
-            </div>
-          )}
+          <div className="flex items-center gap-1.5">
+            {metaLine && (
+              <span className="min-w-0 truncate text-[12.5px] leading-[1.35] text-[var(--muted)]">
+                {metaLine}
+              </span>
+            )}
+            {hasLinks && (
+              <span className="relative z-[2] inline-flex shrink-0 items-center gap-1 text-[var(--muted)]/85">
+                {linkedEventCount > 0 && (
+                  <span title={`Linked to ${linkedEventCount} event${linkedEventCount === 1 ? "" : "s"}`} className="inline-flex items-center">
+                    <Calendar className="h-3 w-3" strokeWidth={1.8} />
+                  </span>
+                )}
+                {hasMailLink && (
+                  <span title="Saved from email" className="inline-flex items-center">
+                    <Mail className="h-3 w-3" strokeWidth={1.8} />
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
         </div>
 
         <button
           type="button"
           onClick={handleStarClick}
           title={resource.isFavorite ? "Remove from favorites" : "Add to favorites"}
-          aria-label={
-            resource.isFavorite
-              ? `Remove ${resource.title} from favorites`
-              : `Add ${resource.title} to favorites`
-          }
+          aria-label={resource.isFavorite ? `Remove ${resource.title} from favorites` : `Add ${resource.title} to favorites`}
           aria-pressed={resource.isFavorite}
           className={`js-press pointer-events-auto relative z-[2] inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-[opacity,transform,color,background-color] duration-150 hover:bg-[var(--surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)] ${
             starPop ? "js-star-pop" : ""
-          } ${
-            resource.isFavorite
-              ? "text-[var(--warn)]"
-              : "text-[var(--muted)] hover:text-[var(--fg)]"
-          }`}
+          } ${resource.isFavorite ? "text-[var(--warn)]" : "text-[var(--muted)] hover:text-[var(--fg)]"}`}
         >
-          <Star
-            className="h-3.5 w-3.5"
-            strokeWidth={1.75}
-            fill={resource.isFavorite ? "currentColor" : "none"}
-          />
+          <Star className="h-3.5 w-3.5" strokeWidth={1.75} fill={resource.isFavorite ? "currentColor" : "none"} />
         </button>
       </div>
     </article>

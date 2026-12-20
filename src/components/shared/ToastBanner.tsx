@@ -1,6 +1,6 @@
-import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AlertCircle, Check, X } from "lucide-react";
-import { BANNER_VARIANTS } from "../../lib/motion";
+import { BANNER_VARIANTS, REDUCED_BANNER } from "../../lib/motion";
 import type { ToastItem } from "../../types";
 
 export interface ToastBannerProps {
@@ -9,12 +9,6 @@ export interface ToastBannerProps {
   onPause?: () => void;
   onResume?: () => void;
 }
-
-const REDUCED_BANNER: Variants = {
-  initial: { opacity: 0 },
-  animate: { opacity: 1, transition: { duration: 0.12 } },
-  exit: { opacity: 0, transition: { duration: 0.1 } },
-};
 
 const TONE_TEXT_CLASS: Record<NonNullable<ToastItem["tone"]>, string> = {
   neutral: "text-[var(--fg)]",

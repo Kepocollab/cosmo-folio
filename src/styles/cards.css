@@ -51,53 +51,6 @@
   }
 }
 
-.js-range {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--surface-hover);
-  outline: none;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.js-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 9999px;
-  background: var(--surface);
-  border: 2px solid var(--fg);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
-  transition: transform 160ms var(--ease-out);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .js-range:hover::-webkit-slider-thumb {
-    transform: scale(1.1);
-  }
-}
-
-.js-range:active::-webkit-slider-thumb {
-  transform: scale(0.96);
-}
-
-.js-range:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid var(--focus-ring-edge);
-  outline-offset: 2px;
-}
-
-.js-range::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 9999px;
-  background: var(--surface);
-  border: 2px solid var(--fg);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .js-card,
   .js-card-lift,
@@ -106,13 +59,7 @@
   }
 
   .js-card-lift:hover,
-  .js-card-lift:active:not(:disabled),
-  .js-range:hover::-webkit-slider-thumb,
-  .js-range:active::-webkit-slider-thumb {
+  .js-card-lift:active:not(:disabled) {
     transform: none !important;
-  }
-
-  .js-range::-webkit-slider-thumb {
-    transition: none !important;
   }
 }

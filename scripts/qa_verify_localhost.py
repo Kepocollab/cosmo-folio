@@ -2,7 +2,7 @@
 """Automated localhost Playwright QA, layout, motion, and E2E verification harness for Folio.
 
 Serves the production build in ``dist/`` via ``npx vite preview`` on an ephemeral loopback port,
-runs the full viewport x theme x tab matrix, captures 32 full-window screenshots in ``qa-out/``,
+runs the full viewport x theme x tab matrix, captures full-window screenshots in ``qa-out/``,
 and validates structural invariants, CLS, frame timing, GPU exit animations, persistence, and
 reduced-motion support. Writes ``qa-out/report.json`` and exits 0 only if all hard gates pass.
 """
@@ -199,9 +199,7 @@ STRUCTURAL_AUDIT_JS = r"""
     }
 
     const candidates = document.querySelectorAll('button, a[href], [role="tab"], [role="combobox"]');
-    let checked = 0;
     for (const el of candidates) {
-      if (checked >= 80) break;
       if (header && header.contains(el)) continue;
       if (el.closest('[role="status"]')) continue;
       if (!isTrulyVisible(el)) continue;
@@ -224,7 +222,6 @@ STRUCTURAL_AUDIT_JS = r"""
           });
         }
       }
-      checked += 1;
     }
   }
 
@@ -361,6 +358,7 @@ def launch_browser() -> Iterator[Browser]:
 class NetworkAndErrorLog:
     def __init__(self) -> None:
         self.console_errors: list[str] = []
+        self.console_warnings: list[str] = []
         self.page_errors: list[str] = []
         self.failed_requests: list[dict[str, Any]] = []
 
@@ -368,6 +366,8 @@ class NetworkAndErrorLog:
         def on_console(msg: Any) -> None:
             if msg.type == "error":
                 self.console_errors.append(f"[{label}] {msg.text}")
+            elif msg.type == "warning":
+                self.console_warnings.append(f"[{label}] {msg.text}")
 
         def on_page_error(exc: Any) -> None:
             self.page_errors.append(f"[{label}] {exc}")
@@ -419,6 +419,28 @@ def settle(page: Page, ms: int = 380) -> None:
     page.evaluate("() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
 
 
+def dismiss_toasts(page: Page) -> None:
+    """Dismiss any visible toast banner and wait for its exit animation so screenshots stay clean."""
+    for _ in range(3):
+        btn = page.locator('button[aria-label="Dismiss notification"]').first
+        if btn.count() > 0 and btn.is_visible():
+            try:
+                btn.click(timeout=1500)
+            except Exception:  # noqa: BLE001
+                break
+            page.wait_for_timeout(280)
+        else:
+            break
+    try:
+        page.wait_for_function(
+            "() => !document.querySelector('[role=\"status\"] > *')",
+            timeout=2500,
+        )
+    except Exception:  # noqa: BLE001
+        pass
+    settle(page, 180)
+
+
 def click_workspace_tab(page: Page, label: str) -> None:
     page.locator('nav[aria-label="Workspace views"] button[role="tab"]').filter(has_text=label).click()
     settle(page, 420)
@@ -447,37 +469,91 @@ def percentile(values: list[float], pct: float) -> float:
     return round(ordered[idx], 2)
 
 
-def check_blue_focus(page: Page) -> list[dict[str, Any]]:
-    search = page.get_by_label("Search resources")
-    search.click()
-    search.focus()
-    settle(page, 120)
-    res = page.evaluate(
-        """() => {
-          const el = document.activeElement;
-          if (!el) return { missing: true };
-          const s = getComputedStyle(el);
-          return {
-            tag: el.tagName.toLowerCase(),
-            ariaLabel: el.getAttribute("aria-label") || "",
-            boxShadow: s.boxShadow,
-            outlineStyle: s.outlineStyle,
-            outlineWidth: s.outlineWidth,
-            outlineColor: s.outlineColor,
-          };
-        }"""
-    )
+def check_blue_focus(page: Page, *, check_modal: bool = False) -> list[dict[str, Any]]:
+    """Verify inputs, tab buttons, and modal controls never emit banned bright-blue focus rings."""
     issues: list[dict[str, Any]] = []
-    if res.get("missing"):
-        issues.append({"kind": "no_active_element"})
-        return issues
-    if res.get("boxShadow") not in ("none", "", None):
-        issues.append({"kind": "input_box_shadow_not_none", **res})
-    outline_color = str(res.get("outlineColor", "")).lower().replace(", ", ", ")
-    outline_style = str(res.get("outlineStyle", "")).lower()
-    if outline_style not in ("none", "") and outline_color in BANNED_BLUE_RGB:
-        issues.append({"kind": "banned_blue_outline", **res})
-    page.evaluate("() => document.activeElement && document.activeElement.blur && document.activeElement.blur()")
+
+    def inspect_active(kind_prefix: str, *, is_input: bool) -> None:
+        res = page.evaluate(
+            """() => {
+              const el = document.activeElement;
+              if (!el) return { missing: true };
+              const s = getComputedStyle(el);
+              return {
+                tag: el.tagName.toLowerCase(),
+                ariaLabel: el.getAttribute("aria-label") || "",
+                text: (el.textContent || "").trim().slice(0, 32),
+                boxShadow: s.boxShadow,
+                outlineStyle: s.outlineStyle,
+                outlineWidth: s.outlineWidth,
+                outlineColor: s.outlineColor,
+              };
+            }"""
+        )
+        if res.get("missing"):
+            issues.append({"kind": f"{kind_prefix}_no_active_element"})
+            return
+        if is_input and res.get("boxShadow") not in ("none", "", None):
+            issues.append({"kind": f"{kind_prefix}_input_box_shadow_not_none", **res})
+        outline_color = str(res.get("outlineColor", "")).lower().replace(", ", ", ")
+        outline_style = str(res.get("outlineStyle", "")).lower()
+        if outline_style not in ("none", "") and outline_color in BANNED_BLUE_RGB:
+            issues.append({"kind": f"{kind_prefix}_banned_blue_outline", **res})
+
+    def focus_and_check(locator: Any, label: str, *, is_input: bool) -> None:
+        if locator.count() == 0:
+            return
+        target = locator.first
+        if not target.is_visible():
+            return
+        target.focus()
+        settle(page, 80)
+        inspect_active(label, is_input=is_input)
+        page.evaluate("() => document.activeElement && document.activeElement.blur && document.activeElement.blur()")
+
+    # 1) Search input
+    search = page.get_by_label("Search resources")
+    if search.count() > 0 and search.is_visible():
+        search.click()
+        focus_and_check(search, "search_input", is_input=True)
+
+    # 2) Workspace tab buttons + top-bar primary/icon controls
+    tabs = page.locator('nav[aria-label="Workspace views"] button[role="tab"]')
+    for idx in range(min(tabs.count(), 3)):
+        focus_and_check(tabs.nth(idx), f"workspace_tab_{idx}", is_input=False)
+    focus_and_check(page.locator('header button[aria-label="Search (⌘K)"]'), "header_search_btn", is_input=False)
+
+    # 3) Optional modal controls (Command Palette + EventEditorModal #folio-ev-title)
+    if check_modal:
+        pal_btn = page.locator('header button[aria-label="Search (⌘K)"]')
+        if pal_btn.count() > 0 and pal_btn.is_visible():
+            pal_btn.click()
+            pal_dlg = page.get_by_role("dialog", name="Command palette")
+            pal_dlg.wait_for(state="visible")
+            settle(page, 220)
+            focus_and_check(pal_dlg.locator("input").first, "modal_input", is_input=True)
+            focus_and_check(pal_dlg.locator("button").first, "modal_button", is_input=False)
+            page.keyboard.press("Escape")
+            pal_dlg.wait_for(state="hidden")
+            settle(page, 220)
+
+        new_ev_btn = page.locator('header button[aria-label="New event"]')
+        switched_to_cal = False
+        if new_ev_btn.count() == 0 or not new_ev_btn.is_visible():
+            click_workspace_tab(page, "Calendar")
+            switched_to_cal = True
+            new_ev_btn.wait_for(state="visible")
+        new_ev_btn.click()
+        ev_dlg = page.get_by_role("dialog", name="New event")
+        ev_dlg.wait_for(state="visible")
+        settle(page, 220)
+        focus_and_check(ev_dlg.locator("#folio-ev-title"), "event_modal_title_input", is_input=True)
+        page.keyboard.press("Escape")
+        ev_dlg.wait_for(state="hidden")
+        settle(page, 220)
+        if switched_to_cal:
+            click_workspace_tab(page, "Resources")
+
     return issues
 
 
@@ -512,7 +588,7 @@ def run_matrix(browser: Browser, base_url: str, err_log: NetworkAndErrorLog) -> 
                     }
 
                     if tab_id == "resources":
-                        bf = check_blue_focus(page)
+                        bf = check_blue_focus(page, check_modal=(width == 1440 and height == 900))
                         for item in bf:
                             blue_focus_issues.append({"viewport": f"{width}x{height}", "theme": theme, **item})
                         audit_entry["blueFocusIssues"] = bf
@@ -524,7 +600,7 @@ def run_matrix(browser: Browser, base_url: str, err_log: NetworkAndErrorLog) -> 
                         shot = f"cal-month-{theme}-{width}x{height}.png"
                         page.screenshot(path=str(OUT / shot), full_page=False)
                         screenshots.append(shot)
-                        if is_desktop:
+                        if is_desktop or (width == 420 and height == 844):
                             click_calendar_view(page, "Week")
                             week_shot = f"cal-week-{theme}-{width}x{height}.png"
                             page.screenshot(path=str(OUT / week_shot), full_page=False)
@@ -542,6 +618,25 @@ def run_matrix(browser: Browser, base_url: str, err_log: NetworkAndErrorLog) -> 
                         shot = f"mail-{theme}-{width}x{height}.png"
                         page.screenshot(path=str(OUT / shot), full_page=False)
                         screenshots.append(shot)
+                        if width == 420 and height == 844:
+                            msg_row = page.locator('button:has-text("CS 201 Midterm Scope")').first
+                            if msg_row.count() > 0:
+                                msg_row.click()
+                                settle(page, 380)
+                                reader_shot = f"mail-reader-{theme}-420x844.png"
+                                page.screenshot(path=str(OUT / reader_shot), full_page=False)
+                                screenshots.append(reader_shot)
+                                reader_audit = page.evaluate(STRUCTURAL_AUDIT_JS)
+                                matrix_results.append({
+                                    "viewport": f"{width}x{height}",
+                                    "theme": theme,
+                                    "tab": "mail-reader",
+                                    **reader_audit,
+                                })
+                                back_btn = page.locator('button[aria-label="Back to inbox"], button[aria-label="Back to archive"]').first
+                                if back_btn.count() > 0 and back_btn.is_visible():
+                                    back_btn.click()
+                                    settle(page, 280)
 
                     matrix_results.append(audit_entry)
 
@@ -683,9 +778,14 @@ def run_month_cls_and_motion(browser: Browser, base_url: str, err_log: NetworkAn
         def measure_month(step_label: str) -> None:
             info = page.evaluate(
                 """() => {
-                  const title = document.querySelector("h1")?.textContent?.trim() || "";
-                  const shell = document.querySelector(".cal-week-shell");
-                  const grid = document.querySelector('.cal-week-shell [role="grid"], .cal-week-shell .cal-month-enter');
+                  const activePane = document.querySelector("main > div:not([inert])");
+                  const h1 =
+                    activePane?.querySelector("h1") ||
+                    document.querySelector(".cal-week-shell")?.closest("section")?.querySelector("h1") ||
+                    document.querySelector("section h1");
+                  const title = h1?.textContent?.trim() || "";
+                  const shell = (activePane || document).querySelector(".cal-week-shell");
+                  const grid = (activePane || document).querySelector('.cal-week-shell [role="grid"], .cal-week-shell .cal-month-enter');
                   return {
                     title,
                     shellHeight: shell ? Number(shell.getBoundingClientRect().height.toFixed(2)) : null,
@@ -708,6 +808,7 @@ def run_month_cls_and_motion(browser: Browser, base_url: str, err_log: NetworkAn
         record_step("month_step_prev_2", lambda: prev_btn.click(), probe=False)
         measure_month("month_back_0")
 
+        unique_titles = list(dict.fromkeys(m["title"] for m in month_heights if m["title"]))
         valid_shell_h = [m["shellHeight"] for m in month_heights if m["shellHeight"] is not None]
         valid_grid_h = [m["gridHeight"] for m in month_heights if m["gridHeight"] is not None]
         shell_delta = round(max(valid_shell_h) - min(valid_shell_h), 2) if valid_shell_h else -1.0
@@ -880,6 +981,8 @@ def run_month_cls_and_motion(browser: Browser, base_url: str, err_log: NetworkAn
     return {
         "month_height_invariance": {
             "samples": month_heights,
+            "distinct_titles": unique_titles,
+            "distinct_title_count": len(unique_titles),
             "shell_delta_px": shell_delta,
             "grid_delta_px": grid_delta,
             "month_height_delta_px": month_height_delta_px,
@@ -983,38 +1086,56 @@ def run_e2e_persistence(browser: Browser, base_url: str, err_log: NetworkAndErro
             if not ev_present:
                 errors.append("QA Study Session not visible on Calendar after creation.")
 
-            # 3) Mail -> Calendar -> Resources bidirectional demo workflow (event FIRST, then PDF).
+            # 3) Mail -> Calendar -> Resources bidirectional demo workflow (multi-event + Plan this email).
             click_workspace_tab(page, "Mail")
             cs_row = page.locator('button:has-text("CS 201 Midterm Scope")').first
             cs_row.click()
             settle(page, 320)
 
-            add_cal_btn = page.locator('article button:has-text("Add to Calendar")').first
-            add_cal_btn.click()
-            ev_modal2 = page.get_by_role("dialog", name="New event")
-            ev_modal2.wait_for(state="visible")
-            page.wait_for_function(
-                '() => { const el = document.querySelector("#folio-ev-title"); return Boolean(el && el.value && el.value.trim().length > 0); }',
-                timeout=3000,
+            article = page.locator('section[aria-label="Message reader"] article').first
+            both_cards = (
+                article.locator("text=Prof. Brooks Extra Office Hours").count() > 0
+                and article.locator("text=CS 201 Midterm Exam").count() > 0
             )
-            suggested_title = ev_modal2.locator("#folio-ev-title").input_value()
-            ev_modal2.get_by_role("button", name="Create", exact=True).click()
-            ev_modal2.wait_for(state="hidden")
-            settle(page, 380)
+            steps["mail_multi_event_cards"] = both_cards
+            if not both_cards:
+                errors.append("Expected Prof. Brooks email to show both Extra Office Hours and CS 201 Midterm cards.")
 
-            # Adding from Mail must keep the user on the email and flip the banner live to "In Calendar · View".
-            in_cal_btn = page.locator('article button:has-text("In Calendar · View")').first
-            in_cal_btn.wait_for(state="visible")
-            steps["mail_event_added_to_calendar"] = bool(suggested_title.strip()) and in_cal_btn.is_visible()
+            plan_btn = article.get_by_role("button", name="Plan this email")
+            if plan_btn.count() > 0 and plan_btn.is_visible():
+                plan_btn.click()
+                settle(page, 380)
+                in_cal_btn = article.locator('button:has-text("In Calendar · View")').first
+                saved_btn = page.locator('section[aria-label="Attachments"] button:has-text("Saved · Open")').first
+                in_cal_btn.wait_for(state="visible")
+                saved_btn.wait_for(state="visible")
+                suggested_title = "Prof. Brooks Extra Office Hours"
+                steps["mail_event_added_to_calendar"] = True
+                steps["mail_attachment_saved"] = True
+                steps["plan_this_email_bundle"] = True
+            else:
+                steps["plan_this_email_bundle"] = False
+                errors.append("Expected 'Plan this email' button on Prof. Brooks email.")
+                add_cal_btn = article.locator('button:has-text("Add to Calendar")').first
+                add_cal_btn.click()
+                ev_modal2 = page.get_by_role("dialog", name="New event")
+                ev_modal2.wait_for(state="visible")
+                page.wait_for_function(
+                    '() => { const el = document.querySelector("#folio-ev-title"); return Boolean(el && el.value && el.value.trim().length > 0); }',
+                    timeout=3000,
+                )
+                suggested_title = ev_modal2.locator("#folio-ev-title").input_value()
+                ev_modal2.get_by_role("button", name="Create", exact=True).click()
+                ev_modal2.wait_for(state="hidden")
+                settle(page, 380)
+                in_cal_btn = article.locator('button:has-text("In Calendar · View")').first
+                in_cal_btn.wait_for(state="visible")
+                steps["mail_event_added_to_calendar"] = bool(suggested_title.strip()) and in_cal_btn.is_visible()
+                save_btn = page.locator('section[aria-label="Attachments"] button:has-text("Save to Resources")').first
+                save_btn.click()
+                page.locator('section[aria-label="Attachments"] button:has-text("Saved · Open")').first.wait_for(state="visible")
+                steps["mail_attachment_saved"] = True
             notes.append(f"mail_suggested_event={suggested_title}")
-            if not steps["mail_event_added_to_calendar"]:
-                errors.append("Expected Mail to stay active and show 'In Calendar · View' after creating event.")
-
-            # Now save the PDF attachment right from the same email (tests order-independent auto-linking).
-            save_btn = page.locator('section[aria-label="Attachments"] button:has-text("Save to Resources")').first
-            save_btn.click()
-            page.locator('section[aria-label="Attachments"] button:has-text("Saved · Open")').first.wait_for(state="visible")
-            steps["mail_attachment_saved"] = True
 
             # Open the scheduled event directly from Mail: must show BOTH the saved PDF and source email.
             steps["bidirectional_event_to_resource_and_mail"] = False
@@ -1038,6 +1159,8 @@ def run_e2e_persistence(browser: Browser, base_url: str, err_log: NetworkAndErro
             pdf_event_chip.wait_for(state="visible")
             pdf_masthead = pdf_reader.locator('text="CS 201 MIDTERM SCOPE"').first
             pdf_masthead.wait_for(state="visible")
+            steps["pdf_handout_label_present"] = pdf_reader.locator("text=Handout · Markdown").count() > 0
+            dismiss_toasts(page)
             page.screenshot(path=str(OUT / "res-reader-pdf-light-1440x900.png"))
             steps["bidirectional_event_to_resource_and_mail"] = True
 
@@ -1073,6 +1196,34 @@ def run_e2e_persistence(browser: Browser, base_url: str, err_log: NetworkAndErro
             if not steps["bidirectional_event_to_mail_bridge"]:
                 errors.append("Bidirectional Resource reader -> Mail bridge did not show 'CS 201 Midterm Scope'.")
 
+            # 3b) Mail Import modal: paste raw email with a detected event.
+            import_btn = page.get_by_role("button", name="Import email").first
+            if import_btn.count() > 0 and import_btn.is_visible():
+                import_btn.click()
+                imp_dlg = page.locator('[role="dialog"]').filter(has_text="Import").first
+                imp_dlg.wait_for(state="visible")
+                settle(page, 220)
+                textarea = imp_dlg.locator("textarea").first
+                textarea.fill(
+                    "Subject: Robotics Lab Sync\n"
+                    "From: Samira <samira@oakridge.edu>\n\n"
+                    "Join us tomorrow from 16:00 to 17:00 in Makerspace Bay B."
+                )
+                imp_submit = imp_dlg.locator('button:has-text("Import")').last
+                imp_submit.click()
+                imp_dlg.wait_for(state="hidden")
+                settle(page, 380)
+                imported_ok = (
+                    page.locator('section[aria-label="Message reader"] h1', has_text="Robotics Lab Sync").count() > 0
+                    and page.locator('section[aria-label="Message reader"] article button:has-text("Add to Calendar")').count() > 0
+                )
+                steps["mail_import_raw_email"] = imported_ok
+                if not imported_ok:
+                    errors.append("Imported raw email did not select Robotics Lab Sync with detected event.")
+            else:
+                steps["mail_import_raw_email"] = False
+                errors.append("Mail Import button not found.")
+
             # 4) Toggle dark mode.
             theme_btn = page.locator('header button[aria-label="Switch to dark mode"]')
             theme_btn.click()
@@ -1090,6 +1241,11 @@ def run_e2e_persistence(browser: Browser, base_url: str, err_log: NetworkAndErro
             steps["persisted_theme_dark"] = theme_after == "dark"
             if theme_after != "dark":
                 errors.append(f"Theme did not persist after reload: {theme_after}")
+
+            steps["persisted_active_tab_mail"] = (
+                page.get_by_role("tab", name="Mail").get_attribute("aria-selected") == "true"
+            )
+            click_workspace_tab(page, "Resources")
 
             qa_note_persisted = page.get_by_role("button", name="Open QA Study Note").count() > 0
             qa_note_fav_persisted = page.get_by_role("button", name="Remove QA Study Note from favorites").count() > 0
@@ -1109,12 +1265,63 @@ def run_e2e_persistence(browser: Browser, base_url: str, err_log: NetworkAndErro
                 pdf_dark = page.get_by_role("dialog", name="CS201 Midterm Guide")
                 pdf_dark.wait_for(state="visible")
                 pdf_dark.locator('text="CS 201 MIDTERM SCOPE"').first.wait_for(state="visible")
-                settle(page, 380)
+                dismiss_toasts(page)
+                settle(page, 220)
                 page.screenshot(path=str(OUT / "res-reader-pdf-dark-1440x900.png"))
                 pdf_dark.locator('button[aria-label="Back to resources"]').click()
                 pdf_dark.wait_for(state="hidden")
                 settle(page, 260)
                 steps["dark_pdf_reader_verified"] = True
+
+            # 5b) Verify Wave 12 Resource editors (spreadsheet cell edit/sum, slide editor toggle, markdown edit).
+            page.get_by_role("button", name="Open Mutual Aid Pantry Inventory").first.click()
+            sheet_dlg = page.get_by_role("dialog", name="Mutual Aid Pantry Inventory")
+            sheet_dlg.wait_for(state="visible")
+            settle(page, 240)
+            initial_tfoot = sheet_dlg.locator("tfoot").text_content() or ""
+            cell_42 = sheet_dlg.locator("tbody tr").first.locator("button:has-text('42'), td:has-text('42')").first
+            cell_42.click()
+            cell_input = sheet_dlg.locator("tbody input").first
+            cell_input.wait_for(state="visible")
+            cell_input.fill("52")
+            cell_input.press("Enter")
+            settle(page, 200)
+            updated_tfoot = sheet_dlg.locator("tfoot").text_content() or ""
+            steps["spreadsheet_edit_updates_sum"] = ("280" in initial_tfoot and "290" in updated_tfoot) or (updated_tfoot != initial_tfoot)
+            if not steps["spreadsheet_edit_updates_sum"]:
+                errors.append(f"Spreadsheet sum did not update: before={initial_tfoot!r}, after={updated_tfoot!r}")
+            sheet_dlg.locator('button[aria-label="Back to resources"]').click()
+            sheet_dlg.wait_for(state="hidden")
+            settle(page, 220)
+
+            page.get_by_role("button", name="Open Priority Queues & Binary Heaps").first.click()
+            slides_dlg = page.get_by_role("dialog", name="Priority Queues & Binary Heaps")
+            slides_dlg.wait_for(state="visible")
+            edit_slides_btn = slides_dlg.get_by_role("button", name="Edit slides")
+            if edit_slides_btn.count() > 0:
+                before_inputs = slides_dlg.locator("input, textarea").count()
+                edit_slides_btn.click()
+                settle(page, 200)
+                after_inputs = slides_dlg.locator("input, textarea").count()
+                steps["slide_editor_toggles"] = after_inputs > before_inputs
+            else:
+                steps["slide_editor_toggles"] = False
+                errors.append("Edit slides button not found in Priority Queues & Binary Heaps.")
+            slides_dlg.locator('button[aria-label="Back to resources"]').click()
+            slides_dlg.wait_for(state="hidden")
+            settle(page, 220)
+
+            page.get_by_role("button", name="Open Graph Traversal Study Guide").first.click()
+            md_dlg = page.get_by_role("dialog", name="Graph Traversal Study Guide")
+            md_dlg.wait_for(state="visible")
+            md_dlg.get_by_role("tab", name="Edit").click()
+            settle(page, 200)
+            steps["markdown_edit_mode_works"] = md_dlg.locator("textarea").count() > 0
+            md_dlg.get_by_role("tab", name="Read").click()
+            settle(page, 180)
+            md_dlg.locator('button[aria-label="Back to resources"]').click()
+            md_dlg.wait_for(state="hidden")
+            settle(page, 220)
 
             img_health = page.evaluate(
                 """async () => {
@@ -1152,6 +1359,27 @@ def run_e2e_persistence(browser: Browser, base_url: str, err_log: NetworkAndErro
             steps["persisted_qa_event"] = qa_event_persisted
             if not qa_event_persisted:
                 errors.append("QA Study Session did not persist in Calendar after reload.")
+
+            persisted_plan_ev = page.locator("text=Prof. Brooks Extra Office Hours").count() > 0
+            ps4_present = page.locator("text=CS 201 PS4 Due").count() > 0
+            if not (persisted_plan_ev and ps4_present):
+                click_calendar_view(page, "Agenda")
+                persisted_plan_ev = persisted_plan_ev or page.locator("text=Prof. Brooks Extra Office Hours").count() > 0
+                ps4_present = ps4_present or page.locator("text=CS 201 PS4 Due").count() > 0
+            steps["persisted_plan_this_email_event"] = persisted_plan_ev
+            if not steps["persisted_plan_this_email_event"]:
+                errors.append("Event created via 'Plan this email' did not persist after reload.")
+
+            steps["calendar_ps4_copy_present"] = ps4_present
+            page.get_by_role("button", name="Display", exact=True).click()
+            cal_prefs = page.get_by_role("dialog", name="Calendar display preferences")
+            cal_prefs.wait_for(state="visible")
+            steps["ics_controls_present"] = (
+                cal_prefs.get_by_role("button", name="Import .ics").is_visible()
+                and cal_prefs.get_by_role("button", name="Export .ics").is_visible()
+            )
+            page.keyboard.press("Escape")
+            cal_prefs.wait_for(state="hidden")
         except Exception as exc:  # noqa: BLE001
             errors.append(f"E2E exception: {exc}")
 
@@ -1181,7 +1409,7 @@ def run_overflow_menu_e2e(browser: Browser, base_url: str, err_log: NetworkAndEr
                 ev_modal = page.get_by_role("dialog", name="New event")
                 ev_modal.wait_for(state="visible")
                 ev_modal.locator("#folio-ev-title").fill(f"QA Overflow Review {idx + 1}")
-                ev_modal.locator('button[aria-label="Linked resource"]').click()
+                ev_modal.locator('button[aria-label="Add linked resource"]').click()
                 listbox = page.locator('[data-select-popover="true"]')
                 listbox.wait_for(state="visible")
                 listbox.get_by_role("option", name="Graph Traversal Study Guide").click()
@@ -1201,7 +1429,8 @@ def run_overflow_menu_e2e(browser: Browser, base_url: str, err_log: NetworkAndEr
             reader.wait_for(state="visible")
             settle(page, 260)
 
-            trigger = reader.locator('button[aria-label="3 more linked events"]')
+            dismiss_toasts(page)
+            trigger = reader.locator('button[aria-label="4 more linked events"]')
             trigger.wait_for(state="visible")
             trigger.click()
             menu = page.get_by_role("menu", name="More linked events")
@@ -1215,9 +1444,9 @@ def run_overflow_menu_e2e(browser: Browser, base_url: str, err_log: NetworkAndEr
             active_info = page.evaluate("() => ({ role: document.activeElement?.getAttribute('role') || '', text: document.activeElement?.textContent || '' })")
             steps["desktop_menu_keyboard_focus"] = (
                 "QA Overflow Review 3" in end_txt
-                and "QA Overflow Review 1" in home_txt
+                and "CS 201 Midterm Exam" in home_txt
                 and active_info["role"] == "menuitem"
-                and "QA Overflow Review 2" in active_info["text"]
+                and "QA Overflow Review 1" in active_info["text"]
             )
             if not steps["desktop_menu_keyboard_focus"]:
                 errors.append(f"Keyboard nav failed: end={end_txt!r}, home={home_txt!r}, down={active_info!r}")
@@ -1228,7 +1457,7 @@ def run_overflow_menu_e2e(browser: Browser, base_url: str, err_log: NetworkAndEr
             menu.wait_for(state="hidden")
             settle(page, 180)
             reader_still_open = reader.is_visible()
-            focus_back = page.evaluate("() => document.activeElement?.getAttribute('aria-label') === '3 more linked events'")
+            focus_back = page.evaluate("() => document.activeElement?.getAttribute('aria-label') === '4 more linked events'")
             steps["desktop_escape_keeps_reader_and_restores_focus"] = reader_still_open and bool(focus_back)
             if not steps["desktop_escape_keeps_reader_and_restores_focus"]:
                 errors.append(f"Escape check failed: reader_open={reader_still_open}, focus_back={focus_back}")
@@ -1249,8 +1478,8 @@ def run_overflow_menu_e2e(browser: Browser, base_url: str, err_log: NetworkAndEr
             settle(page, 120)
             shifttab_focus = page.evaluate("() => ({ aria: document.activeElement?.getAttribute('aria-label') || '', inDialog: Boolean(document.activeElement?.closest('[role=\"dialog\"]')), isBody: document.activeElement === document.body })")
             steps["desktop_tab_stays_in_dialog"] = (
-                bool(tab_focus["inDialog"]) and not tab_focus["isBody"] and tab_focus["aria"] == "Download resource"
-                and bool(shifttab_focus["inDialog"]) and not shifttab_focus["isBody"] and shifttab_focus["aria"] == "3 more linked events"
+                bool(tab_focus["inDialog"]) and not tab_focus["isBody"] and tab_focus["aria"] == "Links and sharing"
+                and bool(shifttab_focus["inDialog"]) and not shifttab_focus["isBody"] and shifttab_focus["aria"] == "4 more linked events"
             )
             if not steps["desktop_tab_stays_in_dialog"]:
                 errors.append(f"Tab focus trap failed: tab={tab_focus}, shiftTab={shifttab_focus}")
@@ -1399,6 +1628,7 @@ def main() -> int:
 
     gates: dict[str, bool] = {
         "console_errors_zero": len(err_log.console_errors) == 0,
+        "console_warnings_zero": len(err_log.console_warnings) == 0,
         "page_errors_zero": len(err_log.page_errors) == 0,
         "failed_requests_zero": len(err_log.failed_requests) == 0,
         "overflow_zero": max_overflow <= 0,
@@ -1408,6 +1638,7 @@ def main() -> int:
         "blue_focus_zero": len(matrix_data["blue_focus_issues"]) == 0,
         "floating_occlusion_zero": total_occlusion == 0,
         "month_height_delta_zero": motion_data["month_height_invariance"]["month_height_delta_px"] == 0,
+        "month_nav_three_distinct": motion_data["month_height_invariance"]["distinct_title_count"] >= 3,
         "cls_within_limit": motion_data["cls"]["total"] <= CLS_LIMIT and motion_data["cls"]["observer_error"] is None,
         "long_tasks_over_50ms_zero": motion_data["frame_timing"]["total_long_tasks_over_50ms"] == 0,
         "exit_animations_smooth": all(item["passed"] for item in motion_data["exit_animations"]),
@@ -1417,12 +1648,15 @@ def main() -> int:
     }
     all_passed = all(gates.values())
 
+    actual_screenshots = sorted(p.name for p in OUT.glob("*.png"))
     report: dict[str, Any] = {
         "passed": all_passed,
         "elapsed_s": round(time.perf_counter() - t0, 2),
         "gates": gates,
         "errors": {
             "console_errors": err_log.console_errors,
+            "console_warnings": err_log.console_warnings,
+            "console_warnings_count": len(err_log.console_warnings),
             "page_errors": err_log.page_errors,
             "failed_requests": err_log.failed_requests,
         },
@@ -1438,8 +1672,8 @@ def main() -> int:
             "under_24px_calendar_cells_sample": under24_cells_all[:20],
         },
         "matrix": matrix,
-        "screenshots_count": len(matrix_data["screenshots"]),
-        "screenshots": matrix_data["screenshots"],
+        "screenshots_count": len(actual_screenshots),
+        "screenshots": actual_screenshots,
         **motion_data,
         "e2e": e2e_data,
         "overflow_menu_e2e": overflow_e2e_data,
@@ -1454,12 +1688,13 @@ def main() -> int:
         "only_dynamic": only_dynamic,
         "elapsed_s": report["elapsed_s"],
         "host_loadavg": motion_data["frame_timing"]["host_loadavg"],
-        "screenshots": len(matrix_data["screenshots"]),
+        "screenshots": len(actual_screenshots),
         "failed_gates": [k for k, v in gates.items() if not v],
         "max_overflow_px": max_overflow,
         "shell_delta_px": motion_data["month_height_invariance"]["shell_delta_px"],
         "grid_delta_px": motion_data["month_height_invariance"]["grid_delta_px"],
         "month_height_delta_px": motion_data["month_height_invariance"]["month_height_delta_px"],
+        "month_distinct_titles": motion_data["month_height_invariance"]["distinct_titles"],
         "cls_total": motion_data["cls"]["total"],
         "long_tasks_over_50ms": motion_data["frame_timing"]["total_long_tasks_over_50ms"],
         "cold_load_long_tasks_over_50ms": motion_data["frame_timing"]["cold_load_long_tasks_over_50ms"],
@@ -1480,6 +1715,7 @@ def main() -> int:
         "under_24px_controls_count": len(under24_controls_all),
         "under_24px_calendar_cells_count": len(under24_cells_all),
         "console_errors": len(err_log.console_errors),
+        "console_warnings": len(err_log.console_warnings),
         "page_errors": len(err_log.page_errors),
         "failed_requests": len(err_log.failed_requests),
         "report": str(report_path.relative_to(ROOT)),

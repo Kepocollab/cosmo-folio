@@ -1,16 +1,10 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, type Variants } from "motion/react";
-import { Paperclip, Star, Trash2, X } from "lucide-react";
-import { EASE_OUT, POPOVER_VARIANTS } from "../../lib/motion";
+import { Archive, ArchiveRestore, Paperclip, Star, Trash2, X } from "lucide-react";
+import { EASE_OUT, POPOVER_VARIANTS, REDUCED_FADE } from "../../lib/motion";
 import type { MailMessage } from "../../types";
 import { formatMailShortDate } from "./mailHelpers";
 import { MailSenderAvatar } from "./MailSenderAvatar";
-
-const REDUCED_FADE: Variants = {
-  initial: { opacity: 0 },
-  animate: { opacity: 1, transition: { duration: 0.1 } },
-  exit: { opacity: 0, transition: { duration: 0.08 } },
-};
 
 const TRASH_VARIANTS: Variants = {
   initial: { opacity: 0, x: 4 },
@@ -26,6 +20,7 @@ export interface MailMessageRowProps {
   isMobileList: boolean;
   reduced: boolean;
   onSelect: (message: MailMessage) => void;
+  onArchive?: (message: MailMessage) => void;
   onDelete: (message: MailMessage) => void;
 }
 
@@ -37,6 +32,7 @@ export const MailMessageRow = memo(function MailMessageRow({
   isMobileList,
   reduced,
   onSelect,
+  onArchive,
   onDelete,
 }: MailMessageRowProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -205,7 +201,6 @@ export const MailMessageRow = memo(function MailMessageRow({
         {confirmDelete ? (
           <motion.div
             key="mail-confirm-del"
-            data-floating-overlay="true"
             variants={reduced ? REDUCED_FADE : POPOVER_VARIANTS}
             initial="initial"
             animate="animate"
@@ -216,10 +211,7 @@ export const MailMessageRow = memo(function MailMessageRow({
             <button
               type="button"
               data-confirm-mail-del="true"
-              onClick={() => {
-                setConfirmDelete(false);
-                onDelete(message);
-              }}
+              onClick={() => { setConfirmDelete(false); onDelete(message); }}
               className="js-btn-danger inline-flex h-6 items-center rounded-md px-2 text-[11.5px] font-medium"
             >
               Delete
@@ -229,9 +221,7 @@ export const MailMessageRow = memo(function MailMessageRow({
               onClick={() => {
                 setConfirmDelete(false);
                 window.requestAnimationFrame(() => {
-                  rowRef.current
-                    ?.querySelector<HTMLElement>('[data-mail-trash-btn="true"]')
-                    ?.focus({ preventScroll: true });
+                  rowRef.current?.querySelector<HTMLElement>('[data-mail-trash-btn="true"]')?.focus({ preventScroll: true });
                 });
               }}
               aria-label="Cancel delete"
@@ -247,8 +237,23 @@ export const MailMessageRow = memo(function MailMessageRow({
           initial="initial"
           animate="animate"
           exit="exit"
-          className="pointer-events-none absolute right-2 top-2.5 z-10"
+          className="pointer-events-none absolute right-2 top-2.5 z-10 flex items-center gap-0.5"
         >
+          {onArchive && (
+            <button
+              type="button"
+              onFocus={() => setDeleteFocused(true)}
+              onBlur={() => setDeleteFocused(false)}
+              onClick={(e) => { e.stopPropagation(); onArchive(message); }}
+              title={message.isArchived ? "Move to inbox" : "Archive message"}
+              aria-label={message.isArchived ? `Unarchive ${message.subject}` : `Archive ${message.subject}`}
+              className={`js-touch-visible js-press flex h-7 w-7 items-center justify-center rounded-md bg-[var(--surface)]/85 text-[var(--muted)] opacity-0 ${
+                reduced ? "" : "translate-x-1 transition-[transform,opacity,color,background-color] duration-150 ease-[var(--ease-out)] "
+              }group-hover:pointer-events-auto group-hover:translate-x-0 group-hover:opacity-100 hover:bg-[var(--surface-hover)] hover:text-[var(--fg)] focus-visible:pointer-events-auto focus-visible:translate-x-0 focus-visible:opacity-100`}
+            >
+              {message.isArchived ? <ArchiveRestore className="h-3.5 w-3.5" strokeWidth={1.85} /> : <Archive className="h-3.5 w-3.5" strokeWidth={1.85} />}
+            </button>
+          )}
           <button
             type="button"
             data-mail-trash-btn="true"
@@ -259,17 +264,13 @@ export const MailMessageRow = memo(function MailMessageRow({
               setDeleteFocused(false);
               setConfirmDelete(true);
               window.requestAnimationFrame(() => {
-                rowRef.current
-                  ?.querySelector<HTMLElement>('[data-confirm-mail-del="true"]')
-                  ?.focus({ preventScroll: true });
+                rowRef.current?.querySelector<HTMLElement>('[data-confirm-mail-del="true"]')?.focus({ preventScroll: true });
               });
             }}
             title="Delete message"
             aria-label={`Delete message ${message.subject}`}
-            className={`js-press flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted)] opacity-0 ${
-              reduced
-                ? ""
-                : "translate-x-1 transition-[transform,opacity,color,background-color] duration-150 ease-[var(--ease-out)] "
+            className={`js-touch-visible js-press flex h-7 w-7 items-center justify-center rounded-md bg-[var(--surface)]/85 text-[var(--muted)] opacity-0 ${
+              reduced ? "" : "translate-x-1 transition-[transform,opacity,color,background-color] duration-150 ease-[var(--ease-out)] "
             }group-hover:pointer-events-auto group-hover:translate-x-0 group-hover:opacity-100 hover:bg-[var(--danger-tint)] hover:text-[var(--danger)] focus-visible:pointer-events-auto focus-visible:translate-x-0 focus-visible:opacity-100`}
           >
             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.85} />

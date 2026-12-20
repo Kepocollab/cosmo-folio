@@ -4,70 +4,46 @@
 }
 
 .js-view-enter { animation: js-view-fade var(--dur-ui) var(--ease-out) both; }
-.js-tab-enter { animation: js-view-fade 280ms var(--ease-out) both; }
 
-/* CSS Grid height reveal for CollapsibleRegion (asymmetric close <= 200ms, zero layout thrash) */
+/* Compositor-only reveal for CollapsibleRegion (opacity + translate3d, display: none when unmounted) */
 .js-grid-expand {
-  display: grid;
-  grid-template-rows: 0fr;
+  display: none;
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
+  transform: translate3d(0, -4px, 0);
   transition:
-    grid-template-rows 200ms var(--ease-out),
-    opacity 140ms var(--ease-out),
-    visibility 0ms linear 200ms;
+    opacity 160ms var(--ease-out),
+    transform 160ms var(--ease-out),
+    visibility 0ms linear 160ms;
+}
+
+.js-grid-expand[data-mounted="true"] {
+  display: block;
 }
 
 .js-grid-expand[data-open="true"] {
-  grid-template-rows: 1fr;
+  display: block;
   opacity: 1;
   pointer-events: auto;
   visibility: visible;
+  transform: none;
   transition:
-    grid-template-rows 300ms var(--ease-out),
-    opacity 220ms var(--ease-out) 40ms,
+    opacity 200ms var(--ease-out),
+    transform 220ms var(--ease-out),
     visibility 0ms linear 0ms;
+}
+
+@starting-style {
+  .js-grid-expand[data-open="true"] {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0);
+  }
 }
 
 .js-grid-expand > .js-grid-expand-inner,
 .js-grid-expand > :first-child {
   min-height: 0;
-  overflow: hidden;
-  transform: translate3d(0, -4px, 0);
-  transition: transform 200ms var(--ease-out);
-}
-
-.js-grid-expand[data-open="true"] > .js-grid-expand-inner,
-.js-grid-expand[data-open="true"] > :first-child {
-  transform: none;
-  transition: transform 280ms var(--ease-out);
-}
-
-/* Sidebar folder tree accordion & micro-interactions (asymmetric close <= 200ms) */
-.js-tree-accordion {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition: grid-template-rows 200ms var(--ease-out), opacity 140ms var(--ease-out);
-}
-
-.js-tree-accordion[data-open="true"] {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  transition: grid-template-rows 300ms var(--ease-out), opacity 220ms var(--ease-out) 40ms;
-}
-
-.js-tree-accordion-inner {
-  min-height: 0;
-  overflow: hidden;
-  transform: translate3d(0, -4px, 0);
-  transition: transform 200ms var(--ease-out);
-}
-
-.js-tree-accordion[data-open="true"] > .js-tree-accordion-inner {
-  transform: none;
-  transition: transform 280ms var(--ease-out);
 }
 
 .js-chevron { transition: transform 220ms var(--ease-out); }
@@ -119,16 +95,7 @@
 
 .js-star-pop { animation: js-star-pop 260ms var(--ease-out) both; }
 
-/* Editorial cards & mail reader entrance */
-@keyframes js-card-rise {
-  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.988); }
-  to { opacity: 1; transform: none; }
-}
-
-.js-card-enter {
-  animation: js-card-rise 360ms var(--ease-out) var(--stagger-delay, 0ms) both;
-}
-
+/* Mail reader entrance */
 .js-mail-row {
   content-visibility: auto;
   contain-intrinsic-size: 0 84px;
@@ -144,28 +111,19 @@
 
 /* Accessibility: Reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  .js-view-enter, .js-tab-enter, .js-copy-pop, .js-star-pop,
-  .js-card-enter, .js-mail-sheet-enter {
+  .js-view-enter, .js-copy-pop, .js-star-pop,
+  .js-mail-sheet-enter {
     animation: none !important;
   }
 
-  .js-glass-bar, .js-drawer-right, .js-toast, .js-tree-accordion {
-    transition: opacity 150ms ease !important;
-  }
-
   .js-grid-expand {
+    transform: none !important;
     transition: opacity 150ms ease, visibility 0ms linear 150ms !important;
   }
 
   .js-grid-expand[data-open="true"] {
-    transition: opacity 150ms ease, visibility 0ms linear 0ms !important;
-  }
-
-  .js-grid-expand > .js-grid-expand-inner,
-  .js-grid-expand > :first-child,
-  .js-tree-accordion-inner {
     transform: none !important;
-    transition: none !important;
+    transition: opacity 150ms ease, visibility 0ms linear 0ms !important;
   }
 
   .js-chevron, .js-bar-fill, .js-strikethrough-line::after {
@@ -175,8 +133,8 @@
 
 /* Accessibility: Reduced transparency */
 @media (prefers-reduced-transparency: reduce) {
-  .js-glass-chrome, .js-glass-capsule, .js-glass-frosted,
-  .js-glass-sheet, .js-glass-popover, .js-modal-card, .js-palette-card {
+  .js-glass-frosted,
+  .js-glass-popover, .js-modal-card, .js-palette-card {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     background: var(--surface) !important;

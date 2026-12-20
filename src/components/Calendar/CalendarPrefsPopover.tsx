@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Download, SlidersHorizontal, Upload } from "lucide-react";
-import { POPOVER_VARIANTS } from "../../lib/motion";
+import { POPOVER_VARIANTS, REDUCED_POPOVER } from "../../lib/motion";
 import type { CalendarPrefs } from "../../types/calendar";
 import { AppSelect } from "../shared/AppSelect";
 import { isSelectDropdownOpen } from "../shared/ModalShell";
@@ -28,12 +28,6 @@ const WEEK_START_OPTIONS: ReadonlyArray<{ value: WeekStartOption; label: string 
   { value: "monday", label: "Monday" },
   { value: "sunday", label: "Sunday" },
 ];
-
-const REDUCED_POPOVER: Variants = {
-  initial: { opacity: 0 },
-  animate: { opacity: 1, transition: { duration: 0.1 } },
-  exit: { opacity: 0, transition: { duration: 0.08 } },
-};
 
 function isInsideSelectPopover(target: EventTarget | null): boolean {
   return target instanceof Element && Boolean(target.closest('[data-select-popover="true"]'));
@@ -252,6 +246,16 @@ export function CalendarPrefsPopover({
                     <Download className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.8} />
                     <span>Export .ics</span>
                   </button>
+                </div>
+
+                <div className="my-1.5 border-t border-[var(--line)]" />
+
+                <div className="flex items-center gap-2 px-2.5 py-1 text-[11.5px] text-[var(--muted)]">
+                  <span
+                    aria-hidden="true"
+                    className="h-3 w-4 shrink-0 rounded-[4px] border border-dashed border-[var(--line-strong)] bg-[var(--surface-alt)]"
+                  />
+                  <span>Dashed outline = provisional event</span>
                 </div>
               </motion.div>
             )}

@@ -13,19 +13,22 @@ export default defineConfig({
   build: {
     target: "es2022",
     sourcemap: false,
-    reportCompressedSize: false,
+    reportCompressedSize: true,
     chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
-        manualChunks: {
-          motion: ["motion", "motion/react"],
-          lucide: ["lucide-react"],
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (/[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return "react";
+          if (/[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/.test(id)) return "motion";
+          if (/[\\/]lucide-react[\\/]/.test(id)) return "lucide";
+          return undefined;
         },
       },
     },
   },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}"],
   },
 });

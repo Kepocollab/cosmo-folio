@@ -36,8 +36,13 @@ DATE_INPUT_RE = re.compile(
 )
 SELECT_TAG_RE = re.compile(r"<select(?:\s|>|/)")
 TS_DIRECTIVE_RE = re.compile(r"@ts-(?:ignore|nocheck)\b")
-ANY_TYPE_RE = re.compile(r":\s*any\b|\bas\s+any\b|<any>")
+ANY_TYPE_RE = re.compile(
+    r":\s*any\b|\bas\s+any\b|<any>|,\s*any\s*>|<\s*any\s*,|\bany\s*\[\s*\]|(?<!\|)\|\s*any\b|(?<!&)\&\s*any\b"
+)
 OUTLINE_AUTO_RE = re.compile(r"outline\s*:\s*auto\b", re.I)
+TRANSITION_DECL_RE = re.compile(r"\btransition(?:-property)?\s*:\s*([^;{}]+)", re.I)
+TRANSITION_ALL_RE = re.compile(r"\btransition\s*:\s*all\b", re.I)
+GRID_ROWS_PROP_RE = re.compile(r"\bgrid-template-rows\b", re.I)
 LAYOUT_ID_RE = re.compile(r"\blayoutId\s*(?:=|:)")
 ANIMATE_PRESENCE_OPEN_RE = re.compile(r"<AnimatePresence\b")
 MODE_WAIT_RE = re.compile(
@@ -46,9 +51,15 @@ MODE_WAIT_RE = re.compile(
 HEIGHT_AUTO_RE = re.compile(r"\bheight\s*:\s*(?:\"auto\"|'auto')")
 DANGEROUS_HTML_RE = re.compile(r"\bdangerouslySetInnerHTML\b")
 INNER_HTML_RE = re.compile(r"\.innerHTML\s*(?:\+=|=)(?!=)")
+OUTER_HTML_RE = re.compile(r"\.outerHTML\s*(?:\+=|=)(?!=)")
+INSERT_ADJACENT_HTML_RE = re.compile(r"\.insertAdjacentHTML\s*\(")
 EVAL_CALL_RE = re.compile(r"(?<![.$\w])eval\s*\(")
 NEW_FUNCTION_RE = re.compile(r"\bnew\s+Function\b")
+DOCUMENT_WRITE_RE = re.compile(r"\bdocument\.write(?:ln)?\s*\(")
+WINDOW_OPEN_RE = re.compile(r"\bwindow\.open\s*\(")
 JS_PROTO_RE = re.compile(r"[\"'`]\s*javascript\s*:", re.I)
+VBSCRIPT_PROTO_RE = re.compile(r"[\"'`]\s*vbscript\s*:", re.I)
+DATA_HTML_RE = re.compile(r"[\"'`]\s*data\s*:\s*text\/html", re.I)
 
 
 def rel(path: pathlib.Path) -> str:
@@ -75,6 +86,17 @@ def files_under(base: str, exts: set[str]) -> list[pathlib.Path]:
         p
         for p in root.rglob("*")
         if p.is_file() and p.suffix in exts and not is_test_file(p)
+    )
+
+
+def test_files_under(base: str, exts: set[str]) -> list[pathlib.Path]:
+    root = ROOT / base
+    if not root.is_dir():
+        return []
+    return sorted(
+        p
+        for p in root.rglob("*")
+        if p.is_file() and p.suffix in exts and is_test_file(p)
     )
 
 
@@ -261,8 +283,29 @@ def check_outline_auto() -> None:
             )
 
 
+def check_css_transitions() -> None:
+    for path in files_under("src", {".css"}):
+        clean = strip_css(path.read_text(encoding="utf-8", errors="replace"))
+        for m in TRANSITION_ALL_RE.finditer(clean):
+            add_error(
+                "NO_CSS_TRANSITION_ALL",
+                path,
+                line_of(clean, m.start()),
+                "transition: all forbidden; list explicit compositor properties",
+            )
+        for m in TRANSITION_DECL_RE.finditer(clean):
+            gm = GRID_ROWS_PROP_RE.search(m.group(1))
+            if gm:
+                add_error(
+                    "NO_GRID_ROW_TRANSITION",
+                    path,
+                    line_of(clean, m.start(1) + gm.start()),
+                    "grid-template-rows inside transition forbidden; use compositor-only reveal",
+                )
+
+
 def check_layout_id() -> None:
-    for path in files_under("src", {".tsx"}):
+    for path in files_under("src", {".ts", ".tsx"}):
         _, _, code = js_texts(path)
         for m in LAYOUT_ID_RE.finditer(code):
             add_error(
@@ -301,23 +344,58 @@ def check_height_auto_motion() -> None:
                     "NO_HEIGHT_AUTO_MOTION",
                     path,
                     line_of(cf, m.start()),
-                    'height: "auto" forbidden in TS/TSX motion props; use CSS Grid 0fr <-> 1fr',
+                    'height: "auto" forbidden in TS/TSX motion props; use compositor-only opacity + translate3d reveal (zero grid-template-rows)',
                 )
 
 
 def check_security_sinks() -> None:
+    code_sinks = (
+        (DANGEROUS_HTML_RE, "dangerouslySetInnerHTML forbidden"),
+        (INNER_HTML_RE, ".innerHTML assignment forbidden"),
+        (OUTER_HTML_RE, ".outerHTML assignment forbidden"),
+        (INSERT_ADJACENT_HTML_RE, ".insertAdjacentHTML() forbidden"),
+        (EVAL_CALL_RE, "eval() forbidden"),
+        (NEW_FUNCTION_RE, "new Function forbidden"),
+        (DOCUMENT_WRITE_RE, "document.write() forbidden"),
+        (WINDOW_OPEN_RE, "window.open() forbidden"),
+    )
+    proto_sinks = (
+        (JS_PROTO_RE, "javascript: URL forbidden"),
+        (VBSCRIPT_PROTO_RE, "vbscript: URL forbidden"),
+        (DATA_HTML_RE, "data:text/html URL forbidden"),
+    )
     for path in files_under("src", {".ts", ".tsx"}):
         _, cf, code = js_texts(path)
-        for regex, msg in (
-            (DANGEROUS_HTML_RE, "dangerouslySetInnerHTML forbidden"),
-            (INNER_HTML_RE, ".innerHTML assignment forbidden"),
-            (EVAL_CALL_RE, "eval() forbidden"),
-            (NEW_FUNCTION_RE, "new Function forbidden"),
-        ):
+        for regex, msg in code_sinks:
             for m in regex.finditer(code):
                 add_error("NO_SECURITY_SINK", path, line_of(code, m.start()), msg)
-        for m in JS_PROTO_RE.finditer(cf):
-            add_error("NO_SECURITY_SINK", path, line_of(cf, m.start()), "javascript: URL forbidden")
+        for regex, msg in proto_sinks:
+            for m in regex.finditer(cf):
+                add_error("NO_SECURITY_SINK", path, line_of(cf, m.start()), msg)
+
+
+def check_test_files() -> None:
+    test_sinks = (
+        (DANGEROUS_HTML_RE, "dangerouslySetInnerHTML forbidden"),
+        (INNER_HTML_RE, ".innerHTML assignment forbidden"),
+        (OUTER_HTML_RE, ".outerHTML assignment forbidden"),
+        (INSERT_ADJACENT_HTML_RE, ".insertAdjacentHTML() forbidden"),
+        (EVAL_CALL_RE, "eval() forbidden"),
+        (NEW_FUNCTION_RE, "new Function forbidden"),
+        (DOCUMENT_WRITE_RE, "document.write() forbidden"),
+    )
+    for path in test_files_under("src", {".ts", ".tsx"}):
+        raw, _, code = js_texts(path)
+        for m in TS_DIRECTIVE_RE.finditer(raw):
+            add_error(
+                "NO_TS_IGNORE_OR_ANY",
+                path,
+                line_of(raw, m.start()),
+                f"{m.group(0)} forbidden",
+            )
+        for regex, msg in test_sinks:
+            for m in regex.finditer(code):
+                add_error("NO_SECURITY_SINK", path, line_of(code, m.start()), msg)
 
 
 def main() -> int:
@@ -326,10 +404,12 @@ def main() -> int:
         check_native_date_input,
         check_ts_ignore_or_any,
         check_outline_auto,
+        check_css_transitions,
         check_layout_id,
         check_animate_presence_wait,
         check_height_auto_motion,
         check_security_sinks,
+        check_test_files,
     ):
         check()
 
@@ -340,7 +420,8 @@ def main() -> int:
         return 1
 
     checked = len(files_under("src", {".ts", ".tsx", ".css"}))
-    print(f"PERIMETERS_PASS: {checked} non-test src file(s) checked, 0 error(s).")
+    test_checked = len(test_files_under("src", {".ts", ".tsx"}))
+    print(f"PERIMETERS_PASS: {checked} non-test src file(s) and {test_checked} test file(s) checked, 0 error(s).")
     return 0
 
 

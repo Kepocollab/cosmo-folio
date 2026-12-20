@@ -1,19 +1,41 @@
-import type { MailAccount, MailMessage } from "../types";
+import type { MailAccount, MailMessage, MailSuggestedEvent } from "../types";
 import {
   SEED_BIKE_CLINIC_DATE,
   SEED_CS201_MIDTERM_DATE,
+  SEED_DAY_2_DATE,
+  SEED_DAY_3_DATE,
   SEED_MATH210_QUIZ_DATE,
   SEED_PANTRY_SHIFT_DATE,
   SEED_ROBOTICS_DEMO_DATE,
   formatSeedDate,
   offsetDateIso,
+  seedBusinessDate,
 } from "./seedCalendar";
 
 export { offsetDateIso };
 
-const OFFICE_HOURS_DATE_LABEL = formatSeedDate(offsetDateIso(1));
-const MIDTERM_DATE_LABEL = formatSeedDate(SEED_CS201_MIDTERM_DATE);
-const BIKE_CLINIC_DATE_LABEL = formatSeedDate(SEED_BIKE_CLINIC_DATE);
+const OFFICE_HOURS_DATE = seedBusinessDate(1);
+const OFFICE_HOURS_LABEL = formatSeedDate(OFFICE_HOURS_DATE);
+const HW4_DUE_LABEL = formatSeedDate(SEED_DAY_3_DATE);
+const MIDTERM_LABEL = formatSeedDate(SEED_CS201_MIDTERM_DATE);
+const PANTRY_LABEL = formatSeedDate(SEED_PANTRY_SHIFT_DATE);
+const BIKE_CLINIC_LABEL = formatSeedDate(SEED_BIKE_CLINIC_DATE);
+const MATH210_QUIZ_LABEL = formatSeedDate(SEED_MATH210_QUIZ_DATE);
+const ROBOTICS_DEMO_LABEL = formatSeedDate(SEED_ROBOTICS_DEMO_DATE);
+const ROBOTICS_BUILD_LABEL = formatSeedDate(SEED_DAY_2_DATE);
+const LIBRARY_DUE_DATE = SEED_DAY_3_DATE;
+const LIBRARY_DUE_LABEL = formatSeedDate(LIBRARY_DUE_DATE);
+const STUDY_GROUP_DATE = SEED_DAY_3_DATE;
+const STUDY_GROUP_LABEL = formatSeedDate(STUDY_GROUP_DATE);
+
+const OFFICE_HOURS_SUGGESTION: MailSuggestedEvent = {
+  title: "Prof. Brooks Extra Office Hours", date: OFFICE_HOURS_DATE,
+  startTime: "13:00", endTime: "14:00", location: "North Hall 318", category: "course",
+};
+const MIDTERM_SUGGESTION: MailSuggestedEvent = {
+  title: "CS 201 Midterm Exam", date: SEED_CS201_MIDTERM_DATE,
+  startTime: "09:00", endTime: "11:00", location: "Grand Lecture Hall A", category: "exam",
+};
 
 function mailTimestamp(daysOffset: number, hour: number, minute = 0): string {
   const d = new Date();
@@ -41,18 +63,16 @@ export const SEED_MESSAGES: MailMessage[] = [
     toEmail: "alex.chen@oakridge.edu",
     subject: "CS 201 Midterm Scope & Extra Office Hours",
     dateIso: mailTimestamp(0, 8, 40),
-    preview: "Added extra office hours tomorrow in North Hall 318 before Problem Set 4 wraps up.",
-    body: `Hi everyone,\n\nI added an extra office hours slot tomorrow from 13:00 to 14:00 in North Hall 318 for anyone working through Problem Set 4 or heap runtime proofs.\n\nThe CS 201 Midterm Exam is on ${MIDTERM_DATE_LABEL} (09:00–11:00, Grand Lecture Hall A). The attached PDF covers every midterm topic through Dijkstra and binary heaps — one double-sided handwritten sheet is allowed.\n\nBest,\nProf. Brooks`,
+    preview: `Extra office hours on ${OFFICE_HOURS_LABEL} in North Hall 318 before PS4 is due (${HW4_DUE_LABEL}).`,
+    body: `Hi everyone,\n\nI added an extra office hours slot on ${OFFICE_HOURS_LABEL} from 13:00 to 14:00 in North Hall 318 for anyone working through Problem Set 4 (due ${HW4_DUE_LABEL}) or heap runtime proofs.\n\nThe CS 201 Midterm Exam is on ${MIDTERM_LABEL} (09:00–11:00, Grand Lecture Hall A). The attached PDF covers every midterm topic through Dijkstra and binary heaps — one double-sided handwritten sheet is allowed.\n\nBest,\nProf. Brooks`,
     isUnread: true, isStarred: true, isArchived: false, labels: ["CS 201 Algorithms", "Exam"],
     attachments: [{
       id: "att-cs201-midterm-pdf", filename: "CS201-Midterm-Guide.pdf", mimeType: "application/pdf", sizeLabel: "310 KB", resourceKind: "pdf",
-      previewText: `CS 201 MIDTERM SCOPE\n\nExam: ${MIDTERM_DATE_LABEL} · 09:00–11:00 · Grand Lecture Hall A\nExtra office hours: ${OFFICE_HOURS_DATE_LABEL} · 13:00–14:00 · North Hall 318\n\nIncluded:\n- Asymptotics & recurrences (Master Theorem)\n- BFS, DFS, topological sort, Dijkstra\n- Binary min/max heaps and O(n) build-heap\n\nExcluded:\n- Red-black trees and amortized splay analysis`,
+      previewText: `CS 201 MIDTERM SCOPE\n\nExam: ${MIDTERM_LABEL} · 09:00–11:00 · Grand Lecture Hall A\nExtra office hours: ${OFFICE_HOURS_LABEL} · 13:00–14:00 · North Hall 318\n\nIncluded:\n- Asymptotics & recurrences (Master Theorem)\n- BFS, DFS, topological sort, Dijkstra\n- Binary min/max heaps and O(n) build-heap\n\nExcluded:\n- Red-black trees and amortized splay analysis`,
     }],
-    thread: [{
-      id: "rep-cs201-1", fromName: "Alex Chen", fromEmail: "alex.chen@oakridge.edu", dateIso: mailTimestamp(0, 9, 5), isSelf: true,
-      body: "Thanks Prof. Brooks — I will stop by around 13:15 to double-check our invariant proof.",
-    }],
-    suggestedEvent: { title: "Prof. Brooks Extra Office Hours", date: offsetDateIso(1), startTime: "13:00", endTime: "14:00", location: "North Hall 318", category: "course" },
+    thread: [],
+    suggestedEvent: OFFICE_HOURS_SUGGESTION,
+    suggestedEvents: [OFFICE_HOURS_SUGGESTION, MIDTERM_SUGGESTION],
   },
   {
     id: "mail-aid-briefing",
@@ -62,8 +82,8 @@ export const SEED_MESSAGES: MailMessage[] = [
     toEmail: "volunteers@oakridge-aid.org",
     subject: "Saturday Pantry Briefing & Volunteer Shifts",
     dateIso: mailTimestamp(0, 7, 50),
-    preview: "Quick shift roster for Oakridge Community Hub — doors open 08:45 for packing.",
-    body: "Hello crew,\n\nWe have 68 households registered for this weekend's pantry pickup at Oakridge Community Hub. Shift runs 09:00 to 12:30; setup leads arrive at 08:45.\n\nPlease skim the attached briefing sheet before Saturday if you are helping with cooler logs or dry-goods sorting.\n\nWarmly,\nMaya",
+    preview: `Quick shift roster for ${PANTRY_LABEL} at Oakridge Community Hub — doors open 08:45.`,
+    body: `Hello crew,\n\nWe have 68 households registered for our pantry pickup on ${PANTRY_LABEL} at Oakridge Community Hub. Shift runs 09:00 to 12:30; setup leads arrive at 08:45.\n\nPlease skim the attached briefing sheet before ${PANTRY_LABEL} if you are helping with cooler logs or dry-goods sorting.\n\nWarmly,\nMaya`,
     isUnread: true, isStarred: true, isArchived: false, labels: ["Mutual Aid"],
     attachments: [{
       id: "att-aid-briefing-pdf", filename: "Volunteer-Briefing.pdf", mimeType: "application/pdf", sizeLabel: "245 KB", resourceKind: "pdf",
@@ -83,8 +103,8 @@ export const SEED_MESSAGES: MailMessage[] = [
     toEmail: "alex.chen@oakridge.edu",
     subject: "Rover Demo Night — Slide Deck Draft",
     dateIso: mailTimestamp(-1, 18, 20),
-    preview: "Attached the 4-slide draft for Engineering Atrium demo night. Check metric numbers!",
-    body: "Hey Alex,\n\nI put together a clean 4-slide deck for Rover Demo Night (18:00–19:30 in Engineering Atrium). Let me know if the odometry drift numbers match your latest bench run.\n\nWe can rehearse once during Tuesday's build shift.\n\n— Samira",
+    preview: `Attached the 4-slide draft for ${ROBOTICS_DEMO_LABEL} in Engineering Atrium.`,
+    body: `Hey Alex,\n\nI put together a clean 4-slide deck for Rover Demo Night on ${ROBOTICS_DEMO_LABEL} (18:00–19:30 in Engineering Atrium). Let me know if the odometry drift numbers match your latest bench run.\n\nWe can rehearse once during our ${ROBOTICS_BUILD_LABEL} build shift.\n\n— Samira`,
     isUnread: true, isStarred: false, isArchived: false, labels: ["Robotics Club"],
     attachments: [{
       id: "att-rover-slides", filename: "Rover-Demo-Draft.slides", mimeType: "application/vnd.folio.slides", sizeLabel: "1.9 MB", resourceKind: "slides",
@@ -107,8 +127,8 @@ export const SEED_MESSAGES: MailMessage[] = [
     toEmail: "volunteers@oakridge-aid.org",
     subject: "Updated Pantry Stock Sheet (Weekly Batch)",
     dateIso: mailTimestamp(-1, 14, 10),
-    preview: "Oat milk and rice are below target par — attached the latest CSV before ordering.",
-    body: "Hi team,\n\nFinished Tuesday's shelf count. We are short on shelf-stable oat milk (16 vs. 32 target) and long-grain rice (28 vs. 45). Everything else looks solid.\n\nAttached the CSV snapshot for our bulk order.\n\nBest,\nDavid",
+    preview: "Oat milk, rice, pasta sauce, and lentils are below par — attached the latest CSV.",
+    body: "Hi team,\n\nFinished this week's shelf count. We are short on shelf-stable oat milk (16 vs. 32 target), long-grain rice (28 vs. 45), pasta sauce (14 jars below the 36 target), and lentils (8 bags below the 30 target). Everything else looks solid.\n\nAttached the CSV snapshot for our bulk order.\n\nBest,\nDavid",
     isUnread: true, isStarred: false, isArchived: false, labels: ["Mutual Aid", "Budget"],
     attachments: [{
       id: "att-pantry-csv", filename: "Pantry-Order-Weekly.csv", mimeType: "text/csv", sizeLabel: "14 KB", resourceKind: "spreadsheet",
@@ -133,8 +153,8 @@ export const SEED_MESSAGES: MailMessage[] = [
     toEmail: "alex.chen@oakridge.edu",
     subject: "MATH 210 Quiz 3 Format & Practice Set",
     dateIso: mailTimestamp(-2, 16, 45),
-    preview: "Four problems, 50 minutes, North Hall 102. No calculators needed.",
-    body: "Dear class,\n\nQuiz 3 runs 11:00–11:50 in North Hall 102. Expect four concise questions covering determinants, eigenvalues, and orthogonal projections.\n\nAttached is a quick topic checklist for review.\n\nRegards,\nDr. Lindqvist",
+    preview: `Four problems, 50 minutes on ${MATH210_QUIZ_LABEL} in North Hall 102.`,
+    body: `Dear class,\n\nQuiz 3 runs on ${MATH210_QUIZ_LABEL} from 11:00–11:50 in North Hall 102. Expect four concise questions covering determinants, eigenvalues, and orthogonal projections.\n\nAttached is a quick topic checklist for review.\n\nRegards,\nDr. Lindqvist`,
     isUnread: false, isStarred: false, isArchived: false, labels: ["MATH 210 Linear Algebra"],
     attachments: [{
       id: "att-quiz3-md", filename: "Quiz3-Topics.md", mimeType: "text/markdown", sizeLabel: "6 KB", resourceKind: "note",
@@ -152,7 +172,7 @@ export const SEED_MESSAGES: MailMessage[] = [
     subject: "Weekend Bike Repair Pop-Up Flyer",
     dateIso: mailTimestamp(-2, 11, 20),
     preview: "Shareable flyer for the free courtyard tune-up clinic — feel free to print or post.",
-    body: `Hi volunteers,\n\nWe finalized the flyer for our free Bike Repair Clinic on ${BIKE_CLINIC_DATE_LABEL} from 10:00 to 14:00 at Community Hub West Courtyard. Spare tubes and patch kits are stocked.\n\nLet us know if you can spare an hour welcoming riders.\n\nCheers,\nCommons Team`,
+    body: `Hi volunteers,\n\nWe finalized the flyer for our free Bike Repair Clinic on ${BIKE_CLINIC_LABEL} from 10:00 to 14:00 at Community Hub West Courtyard. Spare tubes and patch kits are stocked.\n\nLet us know if you can spare an hour welcoming riders.\n\nCheers,\nCommons Team`,
     isUnread: true, isStarred: false, isArchived: false, labels: ["Mutual Aid"],
     attachments: [{
       id: "att-bike-flyer", filename: "Bike-Repair-Flyer.svg", mimeType: "image/svg+xml", sizeLabel: "8 KB", resourceKind: "image",
@@ -185,10 +205,10 @@ export const SEED_MESSAGES: MailMessage[] = [
     toEmail: "alex.chen@oakridge.edu",
     subject: "Courtesy Notice: Reserve Book Due Soon",
     dateIso: mailTimestamp(-3, 9, 0),
-    preview: "One course reserve item ('Introduction to Graph Algorithms') is due in three days.",
-    body: "Hello Alex,\n\nThis is a reminder that your borrowed item 'Introduction to Graph Algorithms' is due back at the Main Library Desk in 3 days.\n\nYou may renew online once if no hold request is active.\n\nThank you,\nOakridge Library Circulation",
+    preview: `One course reserve item ('Introduction to Graph Algorithms') is due ${LIBRARY_DUE_LABEL}.`,
+    body: `Hello Alex,\n\nThis is a reminder that your borrowed item 'Introduction to Graph Algorithms' is due back at the Main Library Desk on ${LIBRARY_DUE_LABEL}.\n\nYou may renew online once if no hold request is active.\n\nThank you,\nOakridge Library Circulation`,
     isUnread: false, isStarred: false, isArchived: false, labels: ["Campus"], attachments: [], thread: [],
-    suggestedEvent: { title: "Return Reserve Book to Library", date: offsetDateIso(3), location: "Main Library Desk", category: "deadline" },
+    suggestedEvent: { title: "Return Reserve Book to Library", date: LIBRARY_DUE_DATE, location: "Main Library Desk", category: "deadline" },
   },
   {
     id: "mail-study-group",
@@ -196,12 +216,12 @@ export const SEED_MESSAGES: MailMessage[] = [
     fromName: "Ben Carter",
     fromEmail: "ben.carter@example.org",
     toEmail: "alex@example.org",
-    subject: "Library study session before Algorithms quiz?",
+    subject: "Library study session before CS 201 Midterm?",
     dateIso: mailTimestamp(-4, 19, 30),
-    preview: "Booked Room 3B in Main Library — want to run through Dijkstra practice problems together?",
-    body: "Hey Alex,\n\nI grabbed Room 3B on the third floor from 15:00 to 16:30 two days from now. Want to compare notes on Problem Set 4 and quiz each other on heap deletions?\n\nI'll bring extra whiteboard markers.\n\n— Ben",
+    preview: `Booked Room 3B in Main Library on ${STUDY_GROUP_LABEL} — want to review Dijkstra problems?`,
+    body: `Hey Alex,\n\nI grabbed Room 3B on the third floor from 15:00 to 16:30 on ${STUDY_GROUP_LABEL}. Want to compare notes on Problem Set 4 and quiz each other on heap deletions before the CS 201 Midterm (${MIDTERM_LABEL})?\n\nI'll bring extra whiteboard markers.\n\n— Ben`,
     isUnread: true, isStarred: false, isArchived: false, labels: ["Study Group"], attachments: [], thread: [],
-    suggestedEvent: { title: "Algorithms Study Group with Ben", date: offsetDateIso(2), startTime: "15:00", endTime: "16:30", location: "Main Library Room 3B", category: "personal" },
+    suggestedEvent: { title: "Algorithms Study Group with Ben", date: STUDY_GROUP_DATE, startTime: "15:00", endTime: "16:30", location: "Main Library Room 3B", category: "personal" },
   },
   {
     id: "mail-coop-newsletter",
@@ -237,9 +257,9 @@ export const SEED_MESSAGES: MailMessage[] = [
     subject: "Aluminum extrusion order arrived in Makerspace",
     dateIso: mailTimestamp(-6, 13, 50),
     preview: "All six 2020 rails and corner gussets are stacked under Bench 2 in Bay B.",
-    body: "Quick heads-up — the aluminum rails landed safely and are labeled 'Rover MK-II' under Bench 2. I cut two side spacers already; the rest are ready for tomorrow's build session.\n\n— Noah",
+    body: `Quick heads-up — the aluminum rails landed safely and are labeled 'Rover MK-II' under Bench 2. I cut two side spacers already; the rest are ready for our ${ROBOTICS_BUILD_LABEL} build session.\n\n— Noah`,
     isUnread: false, isStarred: false, isArchived: false, labels: ["Robotics Club"], attachments: [],
-    thread: [{ id: "rep-rob-1", fromName: "Alex Chen", fromEmail: "alex.chen@oakridge.edu", dateIso: mailTimestamp(-6, 14, 15), body: "Awesome, bringing the digital calipers tomorrow at 17:30.", isSelf: true }],
+    thread: [{ id: "rep-rob-1", fromName: "Alex Chen", fromEmail: "alex.chen@oakridge.edu", dateIso: mailTimestamp(-6, 14, 15), body: `Awesome, bringing the digital calipers on ${ROBOTICS_BUILD_LABEL} at 17:30.`, isSelf: true }],
   },
   {
     id: "mail-advisor-check",

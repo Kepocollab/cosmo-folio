@@ -1,13 +1,35 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Inbox } from "lucide-react";
-import type { CalendarEvent, MailAccount, MailAttachment, MailMessage, ResourceItem } from "../../types";
-import { formatMailFullDate, resolveMailSuggestedEvent } from "./mailHelpers";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CalendarCheck2, Inbox } from "lucide-react";
+import { scrollBehavior } from "../../lib/motion";
+import { workspaceActions } from "../../store/workspaceStore";
+import type {
+  CalendarEvent, MailAccount, MailAttachment, MailMessage, MailSuggestedEvent, ResourceItem, ToastAction,
+} from "../../types";
 import { MailAttachmentGallery } from "./MailAttachmentGallery";
+import { MailBodyParagraphs } from "./MailBodyParagraphs";
+import {
+  findMatchingCalendarEvent, findSavedResourceForAttachment, formatEventDateLabel, formatMailFullDate, resolveMailSuggestedEvents,
+} from "./mailHelpers";
 import { MailReaderToolbar } from "./MailReaderToolbar";
 import { MailReplyBox } from "./MailReplyBox";
 import { MailSenderAvatar } from "./MailSenderAvatar";
 import { MailSuggestedEventCard } from "./MailSuggestedEventCard";
 import { MailThreadReplies } from "./MailThreadReplies";
+
+const REPLY_KEY_PREFIX = "cosmo-folio.reply.";
+
+function readReplyDraft(mailId: string): string {
+  try { return typeof window !== "undefined" ? window.sessionStorage?.getItem(`${REPLY_KEY_PREFIX}${mailId}`) ?? "" : ""; }
+  catch { return ""; }
+}
+
+function writeReplyDraft(mailId: string, text: string): void {
+  try {
+    if (typeof window === "undefined") return;
+    if (text.trim()) window.sessionStorage?.setItem(`${REPLY_KEY_PREFIX}${mailId}`, text);
+    else window.sessionStorage?.removeItem(`${REPLY_KEY_PREFIX}${mailId}`);
+  } catch { /* ignore storage quota errors */ }
+}
 
 export interface MailReaderPaneProps {
   message: MailMessage | null;
@@ -21,43 +43,35 @@ export interface MailReaderPaneProps {
   onToggleStar: () => void;
   onToggleArchive: () => void;
   onDelete: () => void;
-  onSendReply: (body: string) => void;
-  onAddToCalendar: (mail: MailMessage) => void;
+  onSendReply: (body: string) => boolean | void;
+  onAddToCalendar: (mail: MailMessage, suggested?: MailSuggestedEvent) => void;
   onJumpToCalendar?: (dateIso: string, eventId?: string) => void;
   onPreviewAttachment: (att: MailAttachment) => void;
   onSaveAttachmentToResources: (att: MailAttachment) => void;
   onOpenResource: (resourceId: string) => void;
+  onNotify?: (msg: string, tone?: "neutral" | "accent" | "danger", action?: ToastAction) => void;
 }
 
 export const MailReaderPane = memo(function MailReaderPane({
   message, account, resources, events, hasVisibleMessages, replyTriggerRev, onBack,
   onToggleRead, onToggleStar, onToggleArchive, onDelete, onSendReply,
-  onAddToCalendar, onJumpToCalendar, onPreviewAttachment, onSaveAttachmentToResources, onOpenResource,
+  onAddToCalendar, onJumpToCalendar, onPreviewAttachment, onSaveAttachmentToResources,
+  onOpenResource, onNotify,
 }: MailReaderPaneProps) {
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyText, setReplyText] = useState("");
-  const draftsRef = useRef<Map<string, string>>(new Map());
-  const prevMailIdRef = useRef<string | null>(null);
   const lastReplyTriggerRef = useRef(replyTriggerRev);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const eventsSectionRef = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = 0;
-    }
+    if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
   }, [message?.id]);
 
   useEffect(() => {
-    const prevId = prevMailIdRef.current;
-    if (prevId && prevId !== message?.id) {
-      if (replyText.trim()) draftsRef.current.set(prevId, replyText);
-      else draftsRef.current.delete(prevId);
-    }
-    prevMailIdRef.current = message?.id ?? null;
-    const saved = message?.id ? draftsRef.current.get(message.id) : undefined;
+    const saved = message?.id ? readReplyDraft(message.id) : "";
     setReplyOpen(Boolean(saved));
-    setReplyText(saved ?? "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setReplyText(saved);
   }, [message?.id]);
 
   useEffect(() => {
@@ -66,17 +80,56 @@ export const MailReaderPane = memo(function MailReaderPane({
     if (replyTriggerRev > 0 && message) setReplyOpen(true);
   }, [replyTriggerRev, message]);
 
-  const suggested = useMemo(
-    () => (message ? resolveMailSuggestedEvent(message) : null),
-    [message],
+  const handleReplyChange = useCallback((next: string) => {
+    setReplyText(next);
+    if (message?.id) writeReplyDraft(message.id, next);
+  }, [message?.id]);
+
+  const suggestedEvents = useMemo(() => (message ? resolveMailSuggestedEvents(message) : []), [message]);
+  const eventEntries = useMemo(
+    () => (message ? suggestedEvents.map((se) => ({ suggested: se, scheduled: findMatchingCalendarEvent(message.id, se, events) })) : []),
+    [message, suggestedEvents, events],
   );
+  const unscheduled = useMemo(() => eventEntries.filter((entry) => !entry.scheduled).map((entry) => entry.suggested), [eventEntries]);
+  const unsavedAttCount = useMemo(
+    () => (message ? message.attachments.filter((att) => !findSavedResourceForAttachment(resources, message.id, att)).length : 0),
+    [message, resources],
+  );
+
+  const handleInlineMatchClick = useCallback((matchText: string) => {
+    if (!message) return;
+    if (eventEntries.length > 0 && eventsSectionRef.current) {
+      const q = matchText.trim().toLowerCase();
+      const cards = eventsSectionRef.current.querySelectorAll<HTMLElement>("[data-suggestion-date]");
+      const hitIdx = eventEntries.findIndex(({ suggested, scheduled }) => {
+        const item = scheduled ?? suggested;
+        const fields = [item.date, formatEventDateLabel(item.date), item.startTime, item.endTime, item.location, item.title].filter(Boolean).map((s) => String(s).toLowerCase());
+        return fields.some((f) => f.includes(q) || q.includes(f));
+      });
+      const target = (hitIdx >= 0 ? cards[hitIdx] : null) ?? cards[0] ?? eventsSectionRef.current;
+      target.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
+      return;
+    }
+    onAddToCalendar(message);
+  }, [message, eventEntries, onAddToCalendar]);
+
+  const handlePlanEmail = useCallback(() => {
+    if (!message) return;
+    const canPlan = unscheduled.length > 0 || unsavedAttCount > 0;
+    const result = workspaceActions.planMailBundle(message, unscheduled);
+    if (!result) { if (!canPlan) onNotify?.("Everything in this email is already planned", "neutral"); return; }
+    const parts: string[] = [];
+    if (result.createdEvents.length > 0) parts.push(`${result.createdEvents.length} event${result.createdEvents.length === 1 ? "" : "s"}`);
+    if (result.savedResources.length > 0) parts.push(`${result.savedResources.length} attachment${result.savedResources.length === 1 ? "" : "s"}`);
+    onNotify?.(`Planned ${parts.join(" · ")} — check Calendar & Resources`, "accent", {
+      label: "Undo",
+      onClick: () => { workspaceActions.restoreWorkspaceSnapshot(result.snapshot); onNotify?.("Undid planned email bundle", "neutral"); },
+    });
+  }, [message, unscheduled, unsavedAttCount, onNotify]);
 
   if (!message) {
     return (
-      <section
-        aria-label="Message reader"
-        className="flex h-full min-h-0 min-w-0 flex-1 flex-col items-center justify-center bg-[var(--surface)] px-6 text-center"
-      >
+      <section aria-label="Message reader" className="flex h-full min-h-0 min-w-0 flex-1 flex-col items-center justify-center bg-[var(--surface)] px-6 text-center">
         <span className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-alt)] text-[var(--muted)]">
           <Inbox className="h-5 w-5" strokeWidth={1.65} />
         </span>
@@ -89,141 +142,105 @@ export const MailReaderPane = memo(function MailReaderPane({
 
   const handleSendReply = () => {
     const clean = replyText.trim();
-    if (!clean) return;
-    onSendReply(clean);
-    draftsRef.current.delete(message.id);
+    if (!clean || onSendReply(clean) === false) return;
+    writeReplyDraft(message.id, "");
     setReplyText("");
     setReplyOpen(false);
   };
 
   const handleCancelReply = () => {
-    draftsRef.current.delete(message.id);
+    writeReplyDraft(message.id, "");
     setReplyText("");
     setReplyOpen(false);
   };
 
-  const paragraphs = message.body.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
-  const suggestedTitleKey = suggested?.title.trim().toLowerCase();
-  const scheduledEvent =
-    (suggestedTitleKey
-      ? events?.find(
-          (ev) =>
-            ev.sourceMailId === message.id &&
-            ev.title.trim().toLowerCase() === suggestedTitleKey,
-        )
-      : undefined) ??
-    events?.find((ev) => ev.sourceMailId === message.id) ??
-    (suggested && suggestedTitleKey
-      ? events?.find(
-          (ev) =>
-            ev.date === suggested.date &&
-            ev.title.trim().toLowerCase() === suggestedTitleKey,
-        )
-      : undefined);
+  const canPlanBundle = unscheduled.length > 0 || unsavedAttCount > 0;
+  const planParts: string[] = [];
+  if (unscheduled.length > 0) planParts.push(`${unscheduled.length} event${unscheduled.length === 1 ? "" : "s"}`);
+  if (unsavedAttCount > 0) planParts.push(`${unsavedAttCount} attachment${unsavedAttCount === 1 ? "" : "s"}`);
+
   const metaLineItems = [
     ...(account ? [account.label] : []),
-    ...message.labels.filter(
-      (label) => !account || label.toLowerCase() !== account.label.toLowerCase(),
-    ),
+    ...message.labels.filter((label) => !account || label.toLowerCase() !== account.label.toLowerCase()),
   ];
 
   return (
-    <section
-      aria-label="Message reader"
-      className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-[var(--surface)]"
-    >
+    <section aria-label="Message reader" className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-[var(--surface)]">
       <MailReaderToolbar
-        message={message}
-        replyOpen={replyOpen}
-        hideAddToCalendar={Boolean(suggested || scheduledEvent)}
-        onBack={onBack}
-        onToggleRead={onToggleRead}
-        onToggleStar={onToggleStar}
+        message={message} replyOpen={replyOpen} onBack={onBack}
+        onToggleRead={onToggleRead} onToggleStar={onToggleStar}
         onToggleReply={() => setReplyOpen((open) => !open)}
-        onAddToCalendar={() => onAddToCalendar(message)}
-        onToggleArchive={onToggleArchive}
-        onDelete={onDelete}
+        onAddToCalendar={() => onAddToCalendar(message, unscheduled[0] ?? suggestedEvents[0])}
+        onToggleArchive={onToggleArchive} onDelete={onDelete}
       />
 
-      <div
-        ref={scrollContainerRef}
-        className="js-scroll-contain min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-8 sm:py-7"
-      >
-        <article
-          key={message.id}
-          className="js-mail-sheet-enter mx-auto w-full max-w-[740px]"
-        >
-          <header className="border-b border-[var(--line)] pb-5">
-            <h1 className="font-display text-[20px] font-semibold leading-snug tracking-[-0.02em] text-[var(--fg)] sm:text-[23px]">
+      <div ref={scrollContainerRef} className="js-scroll-contain min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-7 sm:py-3">
+        <article key={message.id} className="js-mail-sheet-enter mx-auto w-full max-w-[740px]">
+          <header className="border-b border-[var(--line)] pb-2.5">
+            <h1 className="font-display text-[19px] font-semibold leading-snug tracking-[-0.02em] text-[var(--fg)] sm:text-[21px]">
               {message.subject}
             </h1>
-
             {metaLineItems.length > 0 && (
-              <p className="mt-1.5 text-[12.5px] font-medium text-[var(--muted)]">
-                {metaLineItems.join(" · ")}
-              </p>
+              <p className="mt-0.5 text-[12px] font-medium text-[var(--muted)]">{metaLineItems.join(" · ")}</p>
             )}
-
-            <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
+            <div className="mt-2 flex flex-wrap items-start justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <MailSenderAvatar name={message.fromName} email={message.fromEmail} size="md" />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                    <span className="truncate text-[14.5px] font-semibold text-[var(--fg)]">
-                      {message.fromName || message.fromEmail}
-                    </span>
-                    <span className="truncate text-[12.5px] text-[var(--muted)]">
-                      {message.fromEmail}
-                    </span>
+                    <span className="truncate text-[14px] font-semibold text-[var(--fg)]">{message.fromName || message.fromEmail}</span>
+                    <span className="truncate text-[12px] text-[var(--muted)]">{message.fromEmail}</span>
                   </div>
-                  <p className="mt-0.5 truncate text-[12px] text-[var(--muted)]">
-                    To {message.toEmail}
-                  </p>
+                  <p className="truncate text-[12px] text-[var(--muted)]">To {message.toEmail}</p>
                 </div>
               </div>
-
-              <time
-                dateTime={message.dateIso}
-                className="shrink-0 tabular-nums text-[12px] text-[var(--muted)]"
-              >
+              <time dateTime={message.dateIso} className="shrink-0 tabular-nums text-[12px] text-[var(--muted)]">
                 {formatMailFullDate(message.dateIso)}
               </time>
             </div>
           </header>
 
-          <MailSuggestedEventCard
-            message={message}
-            suggestedEvent={suggested}
-            scheduledEvent={scheduledEvent}
-            onAddToCalendar={onAddToCalendar}
-            onJumpToCalendar={onJumpToCalendar}
-          />
+          {(eventEntries.length > 0 || canPlanBundle) && (
+            <div ref={eventsSectionRef} id="mail-suggested-events" className="mt-2.5 space-y-1.5">
+              {canPlanBundle && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2">
+                  <span className="text-[12px] font-medium text-[var(--muted)] tabular-nums">
+                    Ready to plan: {planParts.join(" · ")}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handlePlanEmail}
+                    className="js-btn-ink inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium"
+                  >
+                    <CalendarCheck2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} />
+                    <span>Plan this email</span>
+                  </button>
+                </div>
+              )}
+              {eventEntries.map(({ suggested, scheduled }, idx) => (
+                <MailSuggestedEventCard
+                  key={`${message.id}-ev-${idx}-${suggested.date}-${suggested.title}`}
+                  message={message}
+                  suggestedEvent={suggested}
+                  scheduledEvent={scheduled}
+                  allEvents={events}
+                  onAddToCalendar={onAddToCalendar}
+                  onJumpToCalendar={onJumpToCalendar}
+                />
+              ))}
+            </div>
+          )}
 
-          <div className="js-reading-measure mt-5 space-y-4 break-words select-text text-[15.5px] leading-[1.7] text-[var(--fg)] sm:text-[16.5px]">
-            {paragraphs.map((para, idx) => (
-              <p key={idx} className="whitespace-pre-line">
-                {para}
-              </p>
-            ))}
-          </div>
+          <MailBodyParagraphs body={message.body} onMatchClick={handleInlineMatchClick} />
 
           <MailAttachmentGallery
-            mail={message}
-            resources={resources}
-            onPreview={onPreviewAttachment}
-            onSaveToResources={onSaveAttachmentToResources}
-            onOpenResource={onOpenResource}
+            mail={message} resources={resources} onPreview={onPreviewAttachment}
+            onSaveToResources={onSaveAttachmentToResources} onOpenResource={onOpenResource}
           />
-
           <MailThreadReplies mailId={message.id} thread={message.thread} />
-
           <MailReplyBox
-            open={replyOpen}
-            recipientLabel={message.fromName || message.fromEmail}
-            value={replyText}
-            onChange={setReplyText}
-            onSend={handleSendReply}
-            onCancel={handleCancelReply}
+            open={replyOpen} recipientLabel={message.fromName || message.fromEmail}
+            value={replyText} onChange={handleReplyChange} onSend={handleSendReply} onCancel={handleCancelReply}
           />
         </article>
       </div>

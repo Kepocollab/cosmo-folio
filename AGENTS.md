@@ -14,7 +14,7 @@ Compact engineering contract for **Folio**, a local-first Apple Editorial studen
 - **Line cap:** Every `.ts`, `.tsx`, and `.css` file under `src/` must stay `<= 300` lines (target `<= 250`).
 - **Strict TypeScript:** `0` `any`, `0` `@ts-ignore` / `@ts-nocheck`, `noUnusedLocals`, `noUnusedParameters`, `noImplicitAny`.
 - **Zero private leaks:** Never commit API keys (`sk-*`, `AIza*`, `ghp_*`, `github_pat_*`), real emails, personal names, private workspace names, or hardcoded local macOS paths.
-- **Custom controls & motion:** Never use native `<select>`, native `<input type="date">`, `outline: auto`, `layoutId`, `AnimatePresence mode="wait"`, or `height: "auto"` in TS/TSX motion props. Use `AppSelect`, the fixed 6-row 42-cell `DatePickerPopover`, and CSS Grid `0fr <-> 1fr` (`.js-grid-expand`).
+- **Custom controls & motion:** Never use native `<select>`, native `<input type="date">`, `outline: auto`, `layoutId`, `AnimatePresence mode="wait"`, or `height: "auto"` in TS/TSX motion props. Use `AppSelect`, the fixed 6-row 42-cell `DatePickerPopover`, and compositor-only `opacity` + `translate3d` reveal (`.js-grid-expand`, zero `grid-template-rows` animation).
 - **Single-contour craft:** Flat `.js-field` input focus (`box-shadow: none`), neutral `:focus-visible` ring, zero colored status dots, zero filler subtitles, smooth GPU exit on every dismiss, `CLS = 0`, `<= 8.33 ms/frame` target.
 
 ## Verification Commands (Run Serially on 8 GB Mac)
@@ -37,6 +37,7 @@ python3 scripts/qa_verify_localhost.py
 Read before planning or editing UI, motion, or cross-cutting code:
 
 - [DESIGN.md](DESIGN.md) — Public design system, Light/Dark tokens, typography, spacing, and accessibility.
+- [.agents/rules/design-laws-and-heuristics.md](.agents/rules/design-laws-and-heuristics.md) — Canonical HCI, Gestalt, accessibility, and 120Hz motion rulebook.
 - [.agents/rules/craft-and-vetoes.md](.agents/rules/craft-and-vetoes.md) — Hard design vetoes and interaction craft rules (any veto = automatic fail).
 - [.agents/skills/apple-editorial-da/SKILL.md](.agents/skills/apple-editorial-da/SKILL.md) — Detailed Apple Editorial layout, token, and motion specifications.
 - [.agents/skills/autonomous-level3-workflow/SKILL.md](.agents/skills/autonomous-level3-workflow/SKILL.md) — Triage Gate (Modes 1/2/3), disjoint wave fan-out, QA, adversarial judge, and 2-attempt circuit breaker.

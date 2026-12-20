@@ -1,266 +1,279 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Folio — Resources, Calendar, and Mail">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Folio — Turn a campus email into a plan. Mail links directly to Calendar and Resources.">
   <defs>
-    <!-- Exact monochrome two-sheet FolioMark silhouette -->
     <g id="folio-mark" fill="none">
       <path d="M7.5 6V4.75A2.25 2.25 0 0 1 9.75 2.5h8.5A2.25 2.25 0 0 1 20.5 4.75V15.5a2.25 2.25 0 0 1-2.25 2.25H17" stroke="#1D1D1F" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
       <path d="M5.75 6H6.75V21.25H5.75A2.25 2.25 0 0 1 3.5 19V8.25A2.25 2.25 0 0 1 5.75 6Z" fill="#1D1D1F" />
       <rect x="3.5" y="6" width="13.5" height="15.25" rx="2.25" stroke="#1D1D1F" stroke-width="1.75" />
       <path d="M9.25 11.25H14M9.25 15H12.75" stroke="#1D1D1F" stroke-width="1.75" stroke-linecap="round" />
     </g>
+    <clipPath id="og-clip">
+      <rect width="1200" height="630" />
+    </clipPath>
   </defs>
 
+  <g clip-path="url(#og-clip)">
   <!-- Canvas (#F5F5F7) -->
   <rect width="1200" height="630" fill="#F5F5F7" />
 
-  <!-- Outer Paper Sheet (#FFFFFF, 1px #D2D2D7 hairline, concentric 20px radius) -->
+  <!-- Outer Editorial Sheet (#FFFFFF, 1px hairline, concentric 20px radius) -->
   <rect x="48" y="48" width="1104" height="534" rx="20" fill="#FFFFFF" stroke="#D2D2D7" stroke-width="1" />
 
   <!-- Left Editorial Column -->
-  <!-- Bespoke monochrome two-sheet FolioMark (64x64) -->
-  <use href="#folio-mark" transform="translate(96, 108) scale(2.6667)" />
+  <use href="#folio-mark" transform="translate(96, 98) scale(2.6667)" />
 
   <text
     x="96"
-    y="258"
+    y="206"
+    fill="#5E5E63"
+    font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
+    font-size="22"
+    font-weight="600"
+    letter-spacing="-0.2"
+  >Cosmo Hacks 2026</text>
+
+  <text
+    x="96"
+    y="286"
     fill="#1D1D1F"
     font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', system-ui, sans-serif"
-    font-size="72"
+    font-size="78"
     font-weight="700"
-    letter-spacing="-2.6"
+    letter-spacing="-3"
   >Folio</text>
 
+  <line x1="96" y1="316" x2="168" y2="316" stroke="#1D1D1F" stroke-width="1.75" />
+
   <text
     x="96"
-    y="304"
+    y="366"
+    fill="#1D1D1F"
+    font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', system-ui, sans-serif"
+    font-size="29"
+    font-weight="600"
+    letter-spacing="-0.5"
+  >Turn a campus email</text>
+  <text
+    x="96"
+    y="404"
     fill="#5E5E63"
-    font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
-    font-size="24"
+    font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', system-ui, sans-serif"
+    font-size="29"
     font-weight="500"
-    letter-spacing="-0.3"
-  >Resources · Calendar · Mail</text>
-
-  <line x1="96" y1="340" x2="168" y2="340" stroke="#1D1D1F" stroke-width="1.5" />
+    letter-spacing="-0.5"
+  >into a plan.</text>
 
   <text
     x="96"
-    y="380"
+    y="524"
     fill="#5E5E63"
     font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
-    font-size="18"
-    font-weight="400"
-  >A calm, local-first workspace for</text>
-  <text
-    x="96"
-    y="408"
-    fill="#5E5E63"
-    font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
-    font-size="18"
-    font-weight="400"
-  >student and community life.</text>
-
-  <text
-    x="96"
-    y="518"
-    fill="#5E5E63"
-    font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
-    font-size="14"
+    font-size="22"
     font-weight="500"
+    letter-spacing="-0.2"
   >No login · Local-first · Light &amp; Dark</text>
 
-  <!-- Right Quiet 3-Pane Editorial Workspace Miniature -->
-  <g transform="translate(544, 96)">
-    <!-- Miniature App Shell -->
-    <rect width="560" height="438" rx="14" fill="#F5F5F7" stroke="#D2D2D7" stroke-width="1" />
+  <!-- Right Authentic Single-Tab Flow: Mail -> Calendar + Resources -->
+  <g transform="translate(536, 92)">
+    <!-- Single-Tab Mail App Frame -->
+    <rect width="568" height="278" rx="16" fill="#F5F5F7" stroke="#D2D2D7" stroke-width="1" />
 
-    <!-- Miniature Top Bar -->
-    <path d="M14 0.5H546A13.5 13.5 0 0 1 559.5 14V44H0.5V14A13.5 13.5 0 0 1 14 0.5Z" fill="#FFFFFF" />
-    <line x1="0.5" y1="44" x2="559.5" y2="44" stroke="#D2D2D7" stroke-width="1" />
+    <!-- Top Navigation Bar (Single active tab: Mail) -->
+    <path d="M16 0.5H552A15.5 15.5 0 0 1 567.5 16V48H0.5V16A15.5 15.5 0 0 1 16 0.5Z" fill="#FFFFFF" />
+    <line x1="0.5" y1="48" x2="567.5" y2="48" stroke="#D2D2D7" stroke-width="1" />
+    <use href="#folio-mark" transform="translate(18, 13) scale(0.9167)" />
 
-    <!-- Mini Mark in Top Bar (20x20) -->
-    <use href="#folio-mark" transform="translate(16, 12) scale(0.8333)" />
-
-    <!-- Segmented Tab Control (Resources · Calendar · Mail) -->
-    <rect x="160" y="9" width="240" height="26" rx="13" fill="#F5F5F7" />
-    <rect x="163" y="12" width="80" height="20" rx="10" fill="#1D1D1F" />
+    <!-- Segmented Tab Control: Resources | Calendar | [Mail] -->
+    <rect x="148" y="10" width="272" height="28" rx="14" fill="#F5F5F7" />
+    <rect x="330" y="13" width="87" height="22" rx="11" fill="#1D1D1F" />
     <text
-      x="203"
-      y="26"
-      text-anchor="middle"
-      fill="#FFFFFF"
-      font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
-      font-size="11"
-      font-weight="600"
-    >Resources</text>
-    <text
-      x="282"
-      y="26"
+      x="194"
+      y="29"
       text-anchor="middle"
       fill="#5E5E63"
       font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
-      font-size="11"
+      font-size="13"
+      font-weight="500"
+    >Resources</text>
+    <text
+      x="284"
+      y="29"
+      text-anchor="middle"
+      fill="#5E5E63"
+      font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
+      font-size="13"
       font-weight="500"
     >Calendar</text>
     <text
-      x="360"
-      y="26"
-      text-anchor="middle"
-      fill="#5E5E63"
-      font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
-      font-size="11"
-      font-weight="500"
-    >Mail</text>
-
-    <!-- Single Action Blue CTA (+ New) -->
-    <rect x="488" y="10" width="56" height="24" rx="7" fill="#0066CC" />
-    <text
-      x="516"
-      y="26"
+      x="373.5"
+      y="29"
       text-anchor="middle"
       fill="#FFFFFF"
       font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
-      font-size="11"
+      font-size="13"
+      font-weight="600"
+    >Mail</text>
+
+    <!-- Single Action Blue CTA -->
+    <rect x="480" y="11" width="72" height="26" rx="8" fill="#0066CC" />
+    <text
+      x="516"
+      y="29"
+      text-anchor="middle"
+      fill="#FFFFFF"
+      font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
+      font-size="12.5"
       font-weight="600"
     >+ New</text>
 
-    <!-- Pane 1: Resources -->
-    <g transform="translate(16, 60)">
-      <rect width="168" height="362" rx="10" fill="#FFFFFF" stroke="#D2D2D7" stroke-width="1" />
+    <!-- Single Opened Email Sheet inside Mail -->
+    <rect x="18" y="66" width="532" height="194" rx="12" fill="#FFFFFF" stroke="#D2D2D7" stroke-width="1" />
+
+    <!-- Subject & Plan Button Row -->
+    <text
+      x="38"
+      y="102"
+      fill="#1D1D1F"
+      font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', system-ui, sans-serif"
+      font-size="19"
+      font-weight="600"
+      letter-spacing="-0.3"
+    >CS 201 Midterm &amp; Extra Office Hours</text>
+
+    <rect x="406" y="80" width="124" height="30" rx="15" fill="#1D1D1F" />
+    <text
+      x="468"
+      y="100"
+      text-anchor="middle"
+      fill="#FFFFFF"
+      font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
+      font-size="12.5"
+      font-weight="600"
+    >Plan this email</text>
+
+    <!-- Quiet Message Lines -->
+    <text
+      x="38"
+      y="128"
+      fill="#5E5E63"
+      font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
+      font-size="13.5"
+      font-weight="500"
+    >Prof. Brooks · Extra slot tomorrow, 13:00–14:00 in North Hall 318</text>
+
+    <line x1="38" y1="146" x2="530" y2="146" stroke="#E8E8ED" stroke-width="1" />
+
+    <!-- Detected Event Bridge Row -->
+    <rect x="38" y="162" width="240" height="44" rx="9" fill="#F5F5F7" />
+    <rect x="50" y="172" width="4" height="24" rx="2" fill="#0066CC" />
+    <text
+      x="64"
+      y="182"
+      fill="#1D1D1F"
+      font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
+      font-size="13"
+      font-weight="600"
+    >Office Hours · 13:00–14:00</text>
+    <text
+      x="64"
+      y="198"
+      fill="#5E5E63"
+      font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
+      font-size="12"
+      font-weight="500"
+    >Detected event · North Hall</text>
+
+    <!-- Attached Guide Bridge Row -->
+    <rect x="290" y="162" width="240" height="44" rx="9" fill="#F5F5F7" />
+    <rect x="302" y="172" width="4" height="24" rx="2" fill="#0B6E4B" />
+    <text
+      x="316"
+      y="182"
+      fill="#1D1D1F"
+      font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
+      font-size="13"
+      font-weight="600"
+    >CS201-Midterm-Guide.pdf</text>
+    <text
+      x="316"
+      y="198"
+      fill="#5E5E63"
+      font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
+      font-size="12"
+      font-weight="500"
+    >Attachment · 310 KB</text>
+
+    <!-- Subtle Linked Footer Lines -->
+    <rect x="38" y="224" width="160" height="5" rx="2.5" fill="#D2D2D7" />
+    <rect x="210" y="224" width="108" height="5" rx="2.5" fill="#E8E8ED" />
+    <rect x="38" y="238" width="224" height="5" rx="2.5" fill="#E8E8ED" />
+
+    <!-- Branching Connector Arrows: Mail -> Calendar + Resources -->
+    <path d="M284 278V300H136V322" fill="none" stroke="#0066CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M129 316L136 324L143 316" fill="none" stroke="#0066CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M284 300H432V322" fill="none" stroke="#1D1D1F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M425 316L432 324L439 316" fill="none" stroke="#1D1D1F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Output Card 1: Calendar -->
+    <g transform="translate(0, 330)">
+      <rect width="272" height="116" rx="14" fill="#F5F5F7" stroke="#D2D2D7" stroke-width="1" />
+      <!-- Mini Calendar Grid Geometry -->
+      <rect x="18" y="22" width="72" height="72" rx="10" fill="#FFFFFF" stroke="#D2D2D7" stroke-width="1" />
+      <rect x="18" y="22" width="72" height="16" rx="10" fill="#1D1D1F" />
+      <rect x="18" y="32" width="72" height="6" fill="#1D1D1F" />
+      <line x1="42" y1="38" x2="42" y2="94" stroke="#E8E8ED" stroke-width="1" />
+      <line x1="66" y1="38" x2="66" y2="94" stroke="#E8E8ED" stroke-width="1" />
+      <line x1="18" y1="57" x2="90" y2="57" stroke="#E8E8ED" stroke-width="1" />
+      <line x1="18" y1="75" x2="90" y2="75" stroke="#E8E8ED" stroke-width="1" />
+      <rect x="45" y="60" width="18" height="12" rx="3" fill="#0066CC" />
+
       <text
-        x="14"
-        y="26"
+        x="108"
+        y="50"
         fill="#1D1D1F"
-        font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
-        font-size="12"
+        font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', system-ui, sans-serif"
+        font-size="22"
         font-weight="600"
-      >Resources</text>
-      <line x1="14" y1="38" x2="154" y2="38" stroke="#E8E8ED" stroke-width="1" />
-
-      <!-- Study Guide Tonal Preview Card -->
-      <rect x="14" y="50" width="140" height="92" rx="6" fill="#F5F5F7" />
-      <rect x="24" y="62" width="28" height="4" rx="2" fill="#0066CC" />
-      <rect x="24" y="74" width="108" height="6" rx="3" fill="#1D1D1F" />
-      <rect x="24" y="88" width="118" height="4" rx="2" fill="#B0B0B8" />
-      <rect x="24" y="98" width="96" height="4" rx="2" fill="#B0B0B8" />
-      <rect x="24" y="108" width="108" height="4" rx="2" fill="#D2D2D7" />
-      <rect x="24" y="122" width="64" height="4" rx="2" fill="#D2D2D7" />
-
-      <!-- Spreadsheet Tonal Preview Card -->
-      <rect x="14" y="154" width="140" height="92" rx="6" fill="#F5F5F7" />
-      <rect x="24" y="166" width="76" height="6" rx="3" fill="#1D1D1F" />
-      <line x1="24" y1="184" x2="144" y2="184" stroke="#D2D2D7" stroke-width="1" />
-      <line x1="24" y1="202" x2="144" y2="202" stroke="#E8E8ED" stroke-width="1" />
-      <line x1="24" y1="220" x2="144" y2="220" stroke="#E8E8ED" stroke-width="1" />
-      <line x1="78" y1="184" x2="78" y2="234" stroke="#E8E8ED" stroke-width="1" />
-      <line x1="112" y1="184" x2="112" y2="234" stroke="#E8E8ED" stroke-width="1" />
-      <rect x="24" y="191" width="40" height="4" rx="2" fill="#5E5E63" />
-      <rect x="84" y="191" width="20" height="4" rx="2" fill="#B0B0B8" />
-      <rect x="24" y="209" width="46" height="4" rx="2" fill="#5E5E63" />
-      <rect x="84" y="209" width="22" height="4" rx="2" fill="#B0B0B8" />
-      <rect x="24" y="227" width="34" height="4" rx="2" fill="#5E5E63" />
-      <rect x="118" y="227" width="22" height="4" rx="2" fill="#0066CC" />
-
-      <!-- Deck / Diagram Tonal Preview Card -->
-      <rect x="14" y="258" width="140" height="90" rx="6" fill="#F5F5F7" />
-      <rect x="24" y="270" width="84" height="6" rx="3" fill="#1D1D1F" />
-      <rect x="24" y="288" width="46" height="44" rx="4" fill="#FFFFFF" stroke="#D2D2D7" stroke-width="1" />
-      <rect x="78" y="288" width="66" height="19" rx="4" fill="#FFFFFF" stroke="#D2D2D7" stroke-width="1" />
-      <rect x="78" y="313" width="66" height="19" rx="4" fill="#FFFFFF" stroke="#D2D2D7" stroke-width="1" />
-    </g>
-
-    <!-- Pane 2: Calendar (Fixed 6-row x 7-col grid + agenda rows) -->
-    <g transform="translate(196, 60)">
-      <rect width="168" height="362" rx="10" fill="#FFFFFF" stroke="#D2D2D7" stroke-width="1" />
-      <text
-        x="14"
-        y="26"
-        fill="#1D1D1F"
-        font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
-        font-size="12"
-        font-weight="600"
+        letter-spacing="-0.4"
       >Calendar</text>
-      <line x1="14" y1="38" x2="154" y2="38" stroke="#E8E8ED" stroke-width="1" />
-
-      <!-- 6-row x 7-col 42-cell hairline mini-grid -->
-      <rect x="14" y="50" width="140" height="132" rx="6" fill="#F5F5F7" />
-      <!-- Horizontal 6-row hairlines -->
-      <line x1="14" y1="72" x2="154" y2="72" stroke="#E8E8ED" stroke-width="1" />
-      <line x1="14" y1="94" x2="154" y2="94" stroke="#E8E8ED" stroke-width="1" />
-      <line x1="14" y1="116" x2="154" y2="116" stroke="#E8E8ED" stroke-width="1" />
-      <line x1="14" y1="138" x2="154" y2="138" stroke="#E8E8ED" stroke-width="1" />
-      <line x1="14" y1="160" x2="154" y2="160" stroke="#E8E8ED" stroke-width="1" />
-      <!-- Vertical 7-column hairlines -->
-      <line x1="34" y1="50" x2="34" y2="182" stroke="#E8E8ED" stroke-width="1" />
-      <line x1="54" y1="50" x2="54" y2="182" stroke="#E8E8ED" stroke-width="1" />
-      <line x1="74" y1="50" x2="74" y2="182" stroke="#E8E8ED" stroke-width="1" />
-      <line x1="94" y1="50" x2="94" y2="182" stroke="#E8E8ED" stroke-width="1" />
-      <line x1="114" y1="50" x2="114" y2="182" stroke="#E8E8ED" stroke-width="1" />
-      <line x1="134" y1="50" x2="134" y2="182" stroke="#E8E8ED" stroke-width="1" />
-
-      <!-- Active Today Cell (#0066CC) & Event Bars -->
-      <rect x="76" y="96" width="16" height="18" rx="4" fill="#0066CC" />
-      <rect x="36" y="77" width="34" height="10" rx="3" fill="#D2D2D7" />
-      <rect x="96" y="121" width="36" height="10" rx="3" fill="#0066CC" fill-opacity="0.18" />
-      <rect x="56" y="143" width="54" height="10" rx="3" fill="#D2D2D7" />
-
-      <!-- Quiet Agenda Rows -->
-      <rect x="14" y="198" width="140" height="44" rx="6" fill="#F5F5F7" />
-      <rect x="22" y="208" width="3" height="24" rx="1.5" fill="#0066CC" />
-      <rect x="33" y="210" width="84" height="6" rx="3" fill="#1D1D1F" />
-      <rect x="33" y="224" width="56" height="4" rx="2" fill="#5E5E63" />
-
-      <rect x="14" y="250" width="140" height="44" rx="6" fill="#F5F5F7" />
-      <rect x="22" y="260" width="3" height="24" rx="1.5" fill="#1D1D1F" />
-      <rect x="33" y="262" width="96" height="6" rx="3" fill="#1D1D1F" />
-      <rect x="33" y="276" width="66" height="4" rx="2" fill="#5E5E63" />
-
-      <rect x="14" y="302" width="140" height="44" rx="6" fill="#F5F5F7" />
-      <rect x="22" y="312" width="3" height="24" rx="1.5" fill="#5E5E63" />
-      <rect x="33" y="314" width="76" height="6" rx="3" fill="#1D1D1F" />
-      <rect x="33" y="328" width="48" height="4" rx="2" fill="#5E5E63" />
-    </g>
-
-    <!-- Pane 3: Mail -->
-    <g transform="translate(376, 60)">
-      <rect width="168" height="362" rx="10" fill="#FFFFFF" stroke="#D2D2D7" stroke-width="1" />
       <text
-        x="14"
-        y="26"
-        fill="#1D1D1F"
+        x="108"
+        y="74"
+        fill="#5E5E63"
         font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
         font-size="12"
-        font-weight="600"
-      >Mail</text>
-      <line x1="14" y1="38" x2="154" y2="38" stroke="#E8E8ED" stroke-width="1" />
-
-      <!-- Active Message Row (Tonal Fill + Left Accent Rule, zero status dots) -->
-      <rect x="14" y="50" width="140" height="54" rx="6" fill="#F5F5F7" />
-      <rect x="14" y="58" width="3" height="38" rx="1.5" fill="#0066CC" />
-      <rect x="26" y="61" width="74" height="6" rx="3" fill="#1D1D1F" />
-      <rect x="26" y="75" width="114" height="4" rx="2" fill="#5E5E63" />
-      <rect x="26" y="86" width="90" height="4" rx="2" fill="#B0B0B8" />
-
-      <!-- Second Message Row -->
-      <rect x="26" y="118" width="66" height="5" rx="2.5" fill="#1D1D1F" />
-      <rect x="26" y="131" width="112" height="4" rx="2" fill="#B0B0B8" />
-      <line x1="14" y1="150" x2="154" y2="150" stroke="#E8E8ED" stroke-width="1" />
-
-      <!-- Third Message Row -->
-      <rect x="26" y="164" width="80" height="5" rx="2.5" fill="#1D1D1F" />
-      <rect x="26" y="177" width="102" height="4" rx="2" fill="#B0B0B8" />
-      <line x1="14" y1="196" x2="154" y2="196" stroke="#E8E8ED" stroke-width="1" />
-
-      <!-- Thread Reader & Cross-Tab Bridge Preview -->
-      <rect x="14" y="210" width="140" height="138" rx="6" fill="#F5F5F7" />
-      <rect x="24" y="224" width="92" height="6" rx="3" fill="#1D1D1F" />
-      <rect x="24" y="239" width="116" height="4" rx="2" fill="#5E5E63" />
-      <rect x="24" y="250" width="108" height="4" rx="2" fill="#5E5E63" />
-      <rect x="24" y="261" width="82" height="4" rx="2" fill="#B0B0B8" />
-
-      <!-- Cross-Tab Action Chips (Add to Calendar / Save Attachment) -->
-      <rect x="24" y="282" width="118" height="24" rx="6" fill="#FFFFFF" stroke="#D2D2D7" stroke-width="1" />
-      <rect x="33" y="292" width="58" height="4" rx="2" fill="#0066CC" />
-      <rect x="24" y="314" width="118" height="24" rx="6" fill="#FFFFFF" stroke="#D2D2D7" stroke-width="1" />
-      <rect x="33" y="324" width="68" height="4" rx="2" fill="#1D1D1F" />
+        font-weight="500"
+      >Events &amp; .ics import/export</text>
     </g>
+
+    <!-- Output Card 2: Resources -->
+    <g transform="translate(296, 330)">
+      <rect width="272" height="116" rx="14" fill="#F5F5F7" stroke="#D2D2D7" stroke-width="1" />
+      <!-- Mini Study Guide Geometry -->
+      <rect x="18" y="22" width="72" height="72" rx="10" fill="#FFFFFF" stroke="#D2D2D7" stroke-width="1" />
+      <rect x="29" y="34" width="24" height="5" rx="2.5" fill="#0B6E4B" />
+      <rect x="29" y="47" width="50" height="6" rx="3" fill="#1D1D1F" />
+      <rect x="29" y="60" width="44" height="4" rx="2" fill="#B0B0B8" />
+      <rect x="29" y="70" width="50" height="4" rx="2" fill="#D2D2D7" />
+      <rect x="29" y="80" width="32" height="4" rx="2" fill="#D2D2D7" />
+
+      <text
+        x="108"
+        y="50"
+        fill="#1D1D1F"
+        font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', system-ui, sans-serif"
+        font-size="22"
+        font-weight="600"
+        letter-spacing="-0.4"
+      >Resources</text>
+      <text
+        x="108"
+        y="74"
+        fill="#5E5E63"
+        font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif"
+        font-size="12"
+        font-weight="500"
+      >Saved &amp; linked docs</text>
+    </g>
+  </g>
   </g>
 </svg>

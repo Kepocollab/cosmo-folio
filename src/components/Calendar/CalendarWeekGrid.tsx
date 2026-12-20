@@ -1,12 +1,12 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { computeConflictIdsByDate } from "../../lib/scheduleConflicts";
 import type { CalendarEvent, CalendarPrefs } from "../../types";
+import { CalendarWeekAllDayRow } from "./CalendarWeekAllDayRow";
 import { CalendarWeekEventChip } from "./CalendarWeekEventChip";
+import { buildWeekDays, formatAriaDate, indexEventsByDate, todayIso } from "./calendarUtils";
 import {
-  buildWeekDays, compactEventTitle, formatAriaDate, indexEventsByDate, resolveEventSwatch, todayIso,
-} from "./calendarUtils";
-import {
-  ROW_HEIGHT, computeWeekHourBounds, formatMinutesHm, hourFromColumnClick, layoutWeekDayEvents, pad2,
-  resolveDayTimedSlices,
+  ROW_HEIGHT, computeWeekHourBounds, formatMinutesHm, hourFromColumnClick,
+  layoutWeekDayEvents, pad2, parseMinutes, resolveDayTimedSlices,
 } from "./calendarWeekHelpers";
 import { useWeekEventDrag } from "./useWeekEventDrag";
 import "./calendar-week.css";
@@ -24,12 +24,13 @@ export interface CalendarWeekGridProps {
   onSelectDate: (iso: string) => void;
   onQuickAdd: (iso: string, startTime?: string, endTime?: string) => void;
   onSelectEvent: (ev: CalendarEvent) => void;
+  onMoveEvent?: (ev: CalendarEvent, fromIso: string, targetIso: string) => void;
   onMoveTimedEvent?: (ev: CalendarEvent, targetIso: string, startTime: string, endTime: string) => void;
 }
 
 export const CalendarWeekGrid = memo(function CalendarWeekGrid({
   anchorDate, selectedDate, weekDir, lastDropped, events, eventsByDate, prefs,
-  onSelectDate, onQuickAdd, onSelectEvent, onMoveTimedEvent,
+  onSelectDate, onQuickAdd, onSelectEvent, onMoveEvent, onMoveTimedEvent,
 }: CalendarWeekGridProps) {
   const today = todayIso();
   const [nowMinutes, setNowMinutes] = useState(() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); });
@@ -50,16 +51,31 @@ export const CalendarWeekGrid = memo(function CalendarWeekGrid({
 
   const days = useMemo(() => buildWeekDays(anchorDate, prefs.weekStartsOn, prefs.showWeekends), [anchorDate, prefs.weekStartsOn, prefs.showWeekends]);
   const resolvedByDate = useMemo(() => eventsByDate ?? indexEventsByDate(events), [eventsByDate, events]);
-  const { startHour, endHour: baseEndHour } = useMemo(() => {
+  const conflictIdsByDate = useMemo(() => computeConflictIdsByDate(events), [events]);
+
+  const { startHour: baseStartHour, endHour: baseEndHour } = useMemo(() => {
     const weekTimed: CalendarEvent[] = [];
     for (const day of days) {
       for (const item of resolveDayTimedSlices(day.iso, resolvedByDate.get(day.iso) ?? EMPTY_DAY_EVENTS)) weekTimed.push(item.slice);
     }
     return computeWeekHourBounds(weekTimed);
   }, [days, resolvedByDate]);
-  const { dragState, justDraggedRef, beginPointer, effectiveEndHour: endHour } = useWeekEventDrag({
-    gridBodyRef, startHour, endHour: baseEndHour, onMoveTimedEvent,
+
+  const { dragState, justDraggedRef, beginPointer, effectiveStartHour: startHour, effectiveEndHour: endHour } = useWeekEventDrag({
+    gridBodyRef, startHour: baseStartHour, endHour: baseEndHour, onMoveTimedEvent,
   });
+
+  const handleResizeByMinutes = useCallback((ev: CalendarEvent, deltaMinutes: number) => {
+    if (!onMoveTimedEvent) return;
+    const startMin = parseMinutes(ev.startTime);
+    if (startMin === null) return;
+    const rawEnd = parseMinutes(ev.endTime);
+    const curEnd = rawEnd && rawEnd > startMin ? rawEnd : Math.min(23 * 60 + 59, startMin + 60);
+    const nextEnd = Math.max(startMin + 15, Math.min(23 * 60 + 59, curEnd + deltaMinutes));
+    if (nextEnd === curEnd) return;
+    onMoveTimedEvent(ev, ev.date, formatMinutesHm(startMin), formatMinutesHm(nextEnd));
+  }, [onMoveTimedEvent]);
+
   const hours = useMemo(() => Array.from({ length: Math.max(1, endHour - startHour) }, (_, i) => startHour + i), [startHour, endHour]);
   const hasTodayInWeek = days.some((d) => d.iso === today);
   const showNowLine = nowMinutes >= startHour * 60 && nowMinutes <= endHour * 60;
@@ -107,54 +123,11 @@ export const CalendarWeekGrid = memo(function CalendarWeekGrid({
           </div>
         </div>
 
-        <div style={{ gridTemplateColumns: rowTemplate }} className="grid border-b border-[var(--hairline)] bg-[var(--surface)]">
-          <div className="sticky left-0 z-20 flex items-center justify-end border-r border-[var(--hairline)] bg-[var(--surface)] px-1.5 py-2 text-[11.5px] font-medium text-[var(--muted)]">
-            All day
-          </div>
-          <div className="min-w-0 overflow-x-clip">
-            <div key={weekKey} style={glideStyle} className="cal-week-enter relative z-0 grid">
-              {days.map((day) => {
-                const isSelected = day.iso === selectedDate;
-                const allDay = (resolvedByDate.get(day.iso) ?? EMPTY_DAY_EVENTS).filter((ev) => !ev.startTime);
-                return (
-                  <div
-                    key={day.iso}
-                    onClick={() => onSelectDate(day.iso)}
-                    onDoubleClick={() => onQuickAdd(day.iso)}
-                    className={`flex min-h-[38px] flex-col gap-1 border-r border-[var(--hairline)] p-1.5 transition-colors duration-150 last:border-r-0 ${
-                      isSelected ? "bg-[var(--accent-tint)]/10" : ""
-                    }`}
-                  >
-                    {allDay.map((ev) => {
-                      const sw = resolveEventSwatch(ev.color);
-                      const isDone = ev.status === "done";
-                      return (
-                        <button
-                          key={ev.id}
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); onSelectEvent(ev); }}
-                          onDoubleClick={(e) => e.stopPropagation()}
-                          title={ev.title}
-                          aria-label={ev.title}
-                          className={`flex min-h-[24px] w-full items-center gap-1.5 rounded-[7px] px-2 py-1 text-left text-[11.5px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring-edge)] ${sw.pill} ${
-                            ev.status === "provisional" ? `border border-dashed ${sw.border}` : ""
-                          }`}
-                        >
-                          <span className={`h-2.5 w-[3px] shrink-0 rounded-full ${sw.dot}`} />
-                          <span className="flex min-w-0 flex-1 items-center overflow-hidden">
-                            <span data-done={isDone ? "true" : "false"} className={`js-strikethrough-line max-w-full truncate ${isDone ? "text-[var(--muted)]" : "text-[var(--fg)]"}`}>
-                              {compactEventTitle(ev.title)}
-                            </span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        <CalendarWeekAllDayRow
+          days={days} selectedDate={selectedDate} weekKey={weekKey}
+          rowTemplate={rowTemplate} glideStyle={glideStyle} eventsByDate={resolvedByDate}
+          onSelectDate={onSelectDate} onQuickAdd={onQuickAdd} onSelectEvent={onSelectEvent} onMoveEvent={onMoveEvent}
+        />
 
         <div ref={gridBodyRef} style={{ gridTemplateColumns: rowTemplate }} className="relative grid bg-[var(--surface)]">
           <div className="sticky left-0 z-20 border-r border-[var(--hairline)] bg-[var(--surface)]">
@@ -185,6 +158,7 @@ export const CalendarWeekGrid = memo(function CalendarWeekGrid({
               {days.map((day) => {
                 const isToday = day.iso === today;
                 const isSelected = day.iso === selectedDate;
+                const dayConflicts = conflictIdsByDate.get(day.iso);
                 const slices = resolveDayTimedSlices(day.iso, resolvedByDate.get(day.iso) ?? EMPTY_DAY_EVENTS);
                 const sliceMetaById = new Map(slices.map((s) => [s.slice.id, s]));
                 const laidOut = layoutWeekDayEvents(slices.map((s) => s.slice), startHour, endHour);
@@ -243,11 +217,13 @@ export const CalendarWeekGrid = memo(function CalendarWeekGrid({
                           col={col}
                           cols={cols}
                           canDrag={Boolean(onMoveTimedEvent && !meta?.isOvernight)}
+                          hasConflict={Boolean(dayConflicts?.has(sourceEv.id) || cols >= 2)}
                           isBeingDragged={dragState?.ev.id === sourceEv.id}
                           isJustDropped={Boolean(lastDropped && lastDropped.eventId === sourceEv.id && lastDropped.targetIso === day.iso)}
                           justDraggedRef={justDraggedRef}
                           onSelectEvent={onSelectEvent}
                           onBeginPointer={beginPointer}
+                          onResizeByMinutes={onMoveTimedEvent ? handleResizeByMinutes : undefined}
                         />
                       );
                     })}

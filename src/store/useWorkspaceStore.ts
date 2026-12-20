@@ -1,13 +1,9 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
+import type { WorkspaceState } from "../types";
 import { getState, subscribe, workspaceActions } from "./workspaceStore";
 
-export function useWorkspaceStore() {
-  const state = useSyncExternalStore(subscribe, getState, getState);
-  return useMemo(
-    () => ({
-      state,
-      ...workspaceActions,
-    }),
-    [state],
-  );
+export { workspaceActions };
+
+export function useWorkspaceState(): WorkspaceState {
+  return useSyncExternalStore(subscribe, getState, getState);
 }

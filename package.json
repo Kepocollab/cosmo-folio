@@ -9,7 +9,9 @@
     "preview": "vite preview --host 127.0.0.1 --port 4178 --strictPort",
     "test": "vitest run --maxWorkers=1",
     "typecheck": "tsc --noEmit",
-    "guard": "python3 scripts/check-hygiene.py && python3 scripts/check-perimeters.py"
+    "typecheck:tests": "tsc -p tsconfig.test.json --noEmit",
+    "guard": "python3 scripts/check-hygiene.py && python3 scripts/check-perimeters.py",
+    "verify": "npm run guard && npm run typecheck && npm run typecheck:tests && npm test && npm run build"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
@@ -22,6 +24,7 @@
     "@types/react": "^19.1.4",
     "@types/react-dom": "^19.1.5",
     "@vitejs/plugin-react": "^4.5.0",
+    "happy-dom": "^21.0.4",
     "tailwindcss": "^4.1.8",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",

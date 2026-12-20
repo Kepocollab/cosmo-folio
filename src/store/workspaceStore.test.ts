@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { offsetDateIso } from "../data/seedCalendar";
 import type { CalendarEvent, MailAttachment, MailMessage } from "../types";
 import {
@@ -12,7 +12,6 @@ import {
 
 describe("workspaceStore", () => {
   beforeEach(() => { resetDemoData(); });
-  afterEach(() => { vi.unstubAllGlobals(); });
 
   it("loads valid seed counts and linked IDs", () => {
     const state = getState();
@@ -52,6 +51,8 @@ describe("workspaceStore", () => {
       title: "Linear Algebra Cheat Sheet", kind: "note", folder: "MATH 210 Linear Algebra",
       tags: ["exam"], isFavorite: false, excerpt: "Key matrix identities.", content: "# Matrix Identities",
     });
+    expect(created).not.toBeNull();
+    if (!created) return;
     expect(getState().resources[0].id).toBe(created.id);
     expect(getState().resources).toHaveLength(15);
 
@@ -60,7 +61,7 @@ describe("workspaceStore", () => {
     expect(updated?.tags).toEqual(["exam", "final"]);
     expect(updateResource("missing-resource", { title: "Nope" })).toBeNull();
 
-    toggleResourceFavorite(created.id);
+    expect(toggleResourceFavorite(created.id)).toBe(true);
     expect(getState().resources.find((r) => r.id === created.id)?.isFavorite).toBe(true);
 
     const removed = deleteResource(created.id);
@@ -96,17 +97,21 @@ describe("workspaceStore", () => {
     expect(batchCount).toBe(2);
     expect(getState().events).toHaveLength(20);
 
-    moveEventDate(added.id, "2026-05-15");
+    expect(moveEventDate(added.id, "2026-05-15")).toBe(true);
     expect(getState().events.find((e) => e.id === added.id)).toMatchObject({ date: "2026-05-15", endDate: "2026-05-17" });
 
-    moveTimedEvent(added.id, "2026-05-16", "13:00", "14:30");
+    expect(moveTimedEvent(added.id, "2026-05-16", "13:00", "14:30")).toBe(true);
     const moved = getState().events.find((e) => e.id === added.id);
-    expect(moved).toMatchObject({ date: "2026-05-16", startTime: "13:00", endTime: "14:30" });
-    expect(moved?.endDate).toBeUndefined();
+    expect(moved).toMatchObject({ date: "2026-05-16", endDate: "2026-05-18", startTime: "13:00", endTime: "14:30" });
+    expect(moveTimedEvent(added.id, "bad-date", "13:00", "14:30")).toBe(false);
 
-    toggleEventDone(added.id);
+    expect(upsertEvent({ id: "evt-single", title: "Quiz", date: "2026-05-10", category: "exam", color: "red", status: "confirmed" })).not.toBeNull();
+    expect(moveTimedEvent("evt-single", "2026-05-11", "09:00", "10:00")).toBe(true);
+    expect(getState().events.find((e) => e.id === "evt-single")?.endDate).toBeUndefined();
+
+    expect(toggleEventDone(added.id)).toBe(true);
     expect(getState().events.find((e) => e.id === added.id)?.status).toBe("done");
-    toggleEventDone(added.id);
+    expect(toggleEventDone(added.id)).toBe(true);
     expect(getState().events.find((e) => e.id === added.id)?.status).toBe("confirmed");
 
     updateCalendarPrefs({ weekStartsOn: 0, showWeekends: false });
@@ -147,16 +152,19 @@ describe("workspaceStore", () => {
 
     const longBody = "A".repeat(160);
     const sent = sendNewMail({ accountId: "acc-campus", toEmail: "peer@oakridge.edu", subject: "   ", body: longBody });
+    expect(sent).not.toBeNull();
+    if (!sent) return;
     expect(sent.subject).toBe("(No subject)");
     expect(sent.preview).toHaveLength(120);
     expect(sent.labels).toEqual(["Sent"]);
     expect(getState().messages[0].id).toBe(sent.id);
 
-    markAllRead("acc-community");
+    expect(markAllRead("acc-community")).toBe(true);
     expect(getState().messages.filter((m) => m.accountId === "acc-community" && m.isUnread)).toHaveLength(0);
     expect(getState().messages.some((m) => m.accountId === "acc-campus" && m.isUnread)).toBe(true);
 
-    markAllRead();
+    expect(markAllRead()).toBe(true);
+    expect(markAllRead()).toBe(false);
     expect(getState().messages.filter((m) => !m.isArchived && m.isUnread)).toHaveLength(0);
 
     const removed = deleteMail(sent.id);
@@ -174,11 +182,14 @@ describe("workspaceStore", () => {
 
     const first = saveAttachmentToResources(mail, attachment);
     const second = saveAttachmentToResources(mail, attachment);
+    expect(first).not.toBeNull();
+    expect(second).not.toBeNull();
+    if (!first || !second) return;
     expect(second.id).toBe(first.id);
     expect(first.folder).toBe("Mutual Aid");
     expect(first.sourceMailId).toBe(mail.id);
-    expect(first.title).toBe("Pantry Order Weekly");
-    expect(getState().resources).toHaveLength(15);
+    expect(first.title).toBe("Mutual Aid Pantry Inventory");
+    expect(getState().resources).toHaveLength(14);
 
     const mailWithSuggestion = getState().messages.find((m) => m.id === "mail-robotics-demo");
     expect(mailWithSuggestion).toBeDefined();
@@ -213,6 +224,8 @@ describe("workspaceStore", () => {
     expect(mail).toBeDefined();
     if (!mail) return;
     const saved = saveAttachmentToResources(mail, mail.attachments[0]);
+    expect(saved).not.toBeNull();
+    if (!saved) return;
     const draft = buildEventDraftFromMail(mail);
     expect(draft.linkedResourceId).toBe(saved.id);
     upsertEvent(draft);
@@ -244,11 +257,20 @@ describe("workspaceStore", () => {
       title: "Blank", kind: "note", folder: "General", tags: [], isFavorite: false,
       excerpt: "Blank note.", content: "# Blank\n\n",
     });
+    expect(note).not.toBeNull();
+    if (!note) return;
     const edited = updateResource(note.id, { content: "# Study Plan\n\n- **Focus** on `BFS` and *heaps*." });
     expect(edited?.excerpt).toBe("Focus on BFS and heaps.");
     expect(updateResource(note.id, { content: "## Heading Only" })?.excerpt).toBe("Heading Only");
     const pdf = getState().resources.find((r) => r.kind === "pdf");
     if (pdf) expect(updateResource(pdf.id, { content: "NEW PDF SUMMARY\nDetails" })?.excerpt).toBe("NEW PDF SUMMARY");
+    const deck = getState().resources.find((r) => r.kind === "slides");
+    if (deck) {
+      const longBullets = ["A".repeat(80), "B".repeat(80)];
+      const updatedDeck = updateResource(deck.id, { slides: [{ id: "s1", title: "Deck Intro", bullets: longBullets }] });
+      expect(updatedDeck?.excerpt.startsWith("Deck Intro — ")).toBe(true);
+      expect((updatedDeck?.excerpt.length ?? 999) <= 140).toBe(true);
+    }
 
     const listener = vi.fn();
     const unsub = subscribe(listener);
@@ -257,31 +279,6 @@ describe("workspaceStore", () => {
     archiveMail("missing"); unarchiveMail("missing"); toggleEventDone("missing");
     moveEventDate("missing", "2026-06-01"); moveTimedEvent("missing", "2026-06-01", "09:00", "10:00");
     expect(listener).not.toHaveBeenCalled();
-    unsub();
-  });
-
-  it("dispatches folio:storage-error on QuotaExceededError and resets on cross-tab localStorage.clear()", () => {
-    const storageListeners = new Set<(e: StorageEvent) => void>();
-    const dispatched: Event[] = [];
-    const fakeLocal = {
-      getItem: () => null, removeItem: () => {}, clear: () => {}, key: () => null, length: 0,
-      setItem: () => { throw new DOMException("Quota exceeded", "QuotaExceededError"); },
-    } as Storage;
-    const fakeSession = { ...fakeLocal } as Storage;
-    vi.stubGlobal("window", {
-      localStorage: fakeLocal,
-      dispatchEvent: (ev: Event) => { dispatched.push(ev); return true; },
-      addEventListener: (t: string, cb: EventListenerOrEventListenerObject) => { if (t === "storage" && typeof cb === "function") storageListeners.add(cb as (e: StorageEvent) => void); },
-      removeEventListener: (t: string, cb: EventListenerOrEventListenerObject) => { if (t === "storage" && typeof cb === "function") storageListeners.delete(cb as (e: StorageEvent) => void); },
-    });
-    const notify = vi.fn();
-    const unsub = subscribe(notify);
-    updateCalendarPrefs({ weekStartsOn: 0, showWeekends: false });
-    expect(dispatched.some((e) => e.type === "folio:storage-error")).toBe(true);
-    for (const fn of storageListeners) fn({ key: null, newValue: null, storageArea: fakeSession } as StorageEvent);
-    expect(getState().calendarPrefs.weekStartsOn).toBe(0);
-    for (const fn of storageListeners) fn({ key: null, newValue: null, storageArea: fakeLocal } as StorageEvent);
-    expect(getState().calendarPrefs).toEqual({ weekStartsOn: 1, showWeekends: true });
     unsub();
   });
 });

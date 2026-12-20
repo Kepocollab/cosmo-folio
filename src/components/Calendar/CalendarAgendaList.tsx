@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from "react";
-import { Check, FileText, Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
+import { getEventResourceIds } from "../../store/workspaceLinks";
 import type { CalendarEvent } from "../../types/calendar";
 import type { ResourceItem } from "../../types/resources";
+import { ResourceKindIcon } from "../Resources/ResourceCardMedia";
 import { AnimatedTabPanel } from "../shared/AnimatedTabPanel";
 import { SlidingUnderlineTabs } from "./SlidingUnderlineTabs";
 import {
@@ -186,7 +188,9 @@ export function CalendarAgendaList({
                     {group.items.map((ev) => {
                       const swatch = resolveEventSwatch(ev.color);
                       const isDone = ev.status === "done";
-                      const linked = ev.linkedResourceId ? resourceMap.get(ev.linkedResourceId) : undefined;
+                      const linkedList = getEventResourceIds(ev)
+                        .map((id) => resourceMap.get(id))
+                        .filter((item): item is ResourceItem => Boolean(item));
                       const dateRange =
                         ev.endDate && ev.endDate > ev.date
                           ? `${formatShortDate(ev.date)} – ${formatShortDate(ev.endDate)}`
@@ -249,17 +253,16 @@ export function CalendarAgendaList({
                             </div>
                           </button>
 
-                          <div className="flex shrink-0 items-center gap-2 pl-10 sm:pl-0">
-                            {linked && (
+                          <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-10 sm:pl-0">
+                            {linkedList.map((res) => (
                               <button
-                                type="button"
-                                onClick={() => onOpenResource(linked.id)}
+                                key={res.id} type="button" onClick={() => onOpenResource(res.id)}
                                 className="js-btn-subtle js-press inline-flex min-h-[26px] max-w-[168px] items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-edge)]"
                               >
-                                <FileText className="h-3 w-3 shrink-0 text-[var(--muted)]" strokeWidth={1.8} />
-                                <span className="truncate">{linked.title}</span>
+                                <ResourceKindIcon kind={res.kind} className="h-3 w-3 shrink-0 text-[var(--muted)]" />
+                                <span className="truncate">{res.title}</span>
                               </button>
-                            )}
+                            ))}
                             <span
                               className={`hidden rounded-full px-2 py-0.5 text-[11.5px] font-medium sm:inline-flex ${swatch.pill} ${swatch.text}`}
                             >
