@@ -14,6 +14,16 @@ Built for **Cosmo Hacks 2026 · College / University division**.
 
 Start with the included Oakridge University sample workspace. No account or API key is required. The demo inbox is fictional: it does not connect to your real mailbox or send external email.
 
+## Screenshots
+
+**From a campus email to a plan.** Save the office-hours slot to Calendar and the study guide to Resources from the same message.
+
+![CosmoFolio Mail showing a sample midterm email with Add to Calendar and Save to Resources buttons](docs/screenshots/mail-to-plan.png)
+
+**Course materials in one view.** Browse notes and documents by course or file type.
+
+![CosmoFolio Resources showing course notes and PDF handouts in a grid](docs/screenshots/resources.png)
+
 ## What you can do
 
 | View | What it offers |
