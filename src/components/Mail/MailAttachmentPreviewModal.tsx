@@ -6,7 +6,7 @@ import { parseMarkdownBlocks, renderInline } from "../Resources/markdownHelpers"
 import { isPdfMastheadLine } from "../Resources/resourceHelpers";
 import { AnimatedTabPanel } from "../shared/AnimatedTabPanel";
 import { ModalShell } from "../shared/ModalShell";
-import { downloadMailAttachment } from "./mailAttachmentUtils";
+import { downloadMailAttachment, isEmlPdfPlaceholder } from "./mailAttachmentUtils";
 import { MAIL_SAVED_PILL_CLASS } from "./MailSuggestedEventCard";
 
 function renderPreviewBlocks(text: string, isPdf = false): ReactNode[] {
@@ -184,7 +184,7 @@ export function MailAttachmentPreviewModal({
     <ModalShell open={attachment !== null} title={displayAtt?.filename ?? "Attachment preview"} onClose={onClose} maxWidthClassName="max-w-2xl" footer={footer}>
       {displayAtt && (
         <div className="space-y-4">
-          <p className="tabular-nums text-[12px] text-[var(--muted)]">{KIND_LABELS[displayAtt.resourceKind]} · {displayAtt.sizeLabel}</p>
+          <p className="tabular-nums text-[12px] text-[var(--muted)]">{isEmlPdfPlaceholder(displayAtt) ? "PDF placeholder" : KIND_LABELS[displayAtt.resourceKind]} · {displayAtt.sizeLabel}</p>
 
           {displayAtt.resourceKind === "image" && displayAtt.imageDataUrl ? (
             <div className="space-y-3">

@@ -163,10 +163,13 @@ export function buildPaletteResults(
       const hasExplicitDate = /\b(?:today|tonight|tomorrow|next\s+week|this\s+weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}|in\s+\d+\s+days?)\b/i.test(trimmed);
       const isDanglingMatch = !isCreateCommand && !parsed.startTime && matches.length > 0 && parsed.title.trim().split(/\s+/).filter(Boolean).length <= 1;
       if (!isDanglingMatch) {
+        const hasStrongMatch = matches.some(
+          (m) => (m.kind === "event" || m.kind === "resource" || m.kind === "mail") && m.score >= 2,
+        );
         const prioritizeQuickAdd =
           matches.length === 0 ||
           isCreateCommand ||
-          (Boolean(parsed.startTime) && hasExplicitDate && !matches.some((m) => m.kind === "event" && m.score >= 3));
+          (Boolean(parsed.startTime) && hasExplicitDate && !hasStrongMatch);
         matches.push(toQuickEventEntry(parsed, prioritizeQuickAdd ? 100 : 0.1));
       }
     }

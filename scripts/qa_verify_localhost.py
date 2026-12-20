@@ -606,22 +606,16 @@ def run_matrix(browser: Browser, base_url: str, err_log: NetworkAndErrorLog) -> 
                         **audit,
                     }
 
-                    should_check_focus = (
-                        (width == 1440 and height == 900)
-                        or (width == 420 and height == 844)
-                        or tab_id == "resources"
+                    bf = check_blue_focus(
+                        page,
+                        tab_id=tab_id,
+                        check_modal=(tab_id == "resources" and width == 1440 and height == 900),
                     )
-                    if should_check_focus:
-                        bf = check_blue_focus(
-                            page,
-                            tab_id=tab_id,
-                            check_modal=(tab_id == "resources" and width == 1440 and height == 900),
+                    for item in bf:
+                        blue_focus_issues.append(
+                            {"viewport": f"{width}x{height}", "theme": theme, "tab": tab_id, **item}
                         )
-                        for item in bf:
-                            blue_focus_issues.append(
-                                {"viewport": f"{width}x{height}", "theme": theme, "tab": tab_id, **item}
-                            )
-                        audit_entry["blueFocusIssues"] = bf
+                    audit_entry["blueFocusIssues"] = bf
 
                     if tab_id == "resources":
                         shot = f"res-{theme}-{width}x{height}.png"
@@ -1588,6 +1582,18 @@ def run_wave12f_e2e(browser: Browser, base_url: str, err_log: NetworkAndErrorLog
             page.goto(f"{base_url}/", wait_until="networkidle")
             settle(page, 360)
 
+            pantry_card = page.locator('article[data-resource-id="res-aid-checklist"]').first
+            pantry_card.wait_for(state="visible")
+            checklist_pill = pantry_card.locator('span[aria-label="2 of 5 items checked"]').first
+            has_pill = (
+                checklist_pill.count() > 0
+                and checklist_pill.is_visible()
+                and (checklist_pill.text_content() or "").strip() == "2/5"
+            )
+            steps["checklist_progress_pill_2_of_5"] = has_pill
+            if not has_pill:
+                errors.append("Expected '2/5' checklist progress pill on Saturday Pantry Shift Checklist card.")
+
             page.get_by_role("button", name="Open Graph Traversal Study Guide").click()
             src_reader = page.get_by_role("dialog", name="Graph Traversal Study Guide")
             src_reader.wait_for(state="visible")
@@ -1618,6 +1624,7 @@ def run_wave12f_e2e(browser: Browser, base_url: str, err_log: NetworkAndErrorLog
                 src_reader.locator('button[aria-label="Back to resources"]').click()
                 src_reader.wait_for(state="hidden")
     except Exception as exc:  # noqa: BLE001
+        steps.setdefault("checklist_progress_pill_2_of_5", False)
         steps.setdefault("wiki_link_opens_target", False)
         steps.setdefault("backlink_referenced_by_lists_source", False)
         steps.setdefault("backlink_navigates_back", False)
@@ -1738,6 +1745,64 @@ def run_wave12f_e2e(browser: Browser, base_url: str, err_log: NetworkAndErrorLog
     except Exception as exc:  # noqa: BLE001
         steps["folder_pack_import_preserves_event_links"] = False
         errors.append(f"Wave 12F folder-pack exception: {exc}")
+
+    # 2b) Folder-pack import via ResourcesFilterBar "Import pack" file input
+    try:
+        with open_context(browser, 1440, 900, theme="light") as (_ctx, page):
+            err_log.attach(page, "wave12f-filterbar-pack")
+            page.goto(f"{base_url}/", wait_until="networkidle")
+            settle(page, 360)
+
+            fb_pack_payload = {
+                "app": "Folio",
+                "kind": "folder-pack",
+                "version": 1,
+                "folder": "QA FilterBar Pack",
+                "exportedAt": "2026-12-20T00:00:00.000Z",
+                "resources": [
+                    {
+                        "id": "res-qa-filterbar-note",
+                        "title": "QA FilterBar Note",
+                        "kind": "note",
+                        "folder": "QA FilterBar Pack",
+                        "tags": ["pack"],
+                        "isFavorite": False,
+                        "excerpt": "Imported via ResourcesFilterBar",
+                        "content": "# QA FilterBar Note\n- [x] Verified pack import",
+                        "createdAt": "2026-12-20T00:00:00.000Z",
+                        "updatedAt": "2026-12-20T00:00:00.000Z",
+                    }
+                ],
+                "events": [],
+            }
+            fb_pack_bytes = json.dumps(fb_pack_payload).encode("utf-8")
+
+            import_pack_btn = page.get_by_role("button", name="Import folder pack").first
+            import_pack_btn.wait_for(state="visible")
+            with page.expect_file_chooser() as fc_info:
+                import_pack_btn.click()
+            fc_info.value.set_files(
+                {"name": "qa-filterbar-pack.json", "mimeType": "application/json", "buffer": fb_pack_bytes}
+            )
+            page.wait_for_function(
+                f"""() => {{
+                  const raw = window.localStorage.getItem({json.dumps(WORKSPACE_STORAGE_KEY)});
+                  if (!raw) return false;
+                  const state = JSON.parse(raw);
+                  return (state.resources || []).some((r) => r.id === "res-qa-filterbar-note");
+                }}""",
+                timeout=3000,
+            )
+            page.locator('[role="tablist"][aria-label="Resource categories"] button[role="tab"]').filter(has_text="Notes").click()
+            settle(page, 260)
+            fb_card = page.get_by_role("button", name="Open QA FilterBar Note").first
+            fb_card.wait_for(state="visible")
+            steps["resources_import_pack_file_input"] = fb_card.is_visible()
+            if not steps["resources_import_pack_file_input"]:
+                errors.append("Folder pack imported via ResourcesFilterBar 'Import pack' was not visible under Notes.")
+    except Exception as exc:  # noqa: BLE001
+        steps["resources_import_pack_file_input"] = False
+        errors.append(f"Wave 12F ResourcesFilterBar import pack exception: {exc}")
 
     # 3) IndexedDB PDF upload + reload persistence
     try:

@@ -6,7 +6,7 @@ import { getEventResourceIds, linkResourceAndEvent, mergeImportedIcsEvents, unli
 import {
   WORKSPACE_STORAGE_KEY, addResource, archiveMail, deleteResource, getState, importFolderPack,
   importMailMessage, linkResourceToEvent, markAllRead, moveEventDate, moveTimedEvent, planMailBundle,
-  resetDemoData, restoreEvent, restoreMail, restoreResource, restoreWorkspaceSnapshot, saveAttachmentToResources, sendNewMail, sendReply,
+  resetDemoData, restoreResource, restoreWorkspaceSnapshot, saveAttachmentToResources, sendNewMail, sendReply,
   startBlankWorkspace, subscribe, toggleEventDone, toggleMailRead, toggleMailStar, toggleResourceFavorite,
   unarchiveMail, unlinkResourceFromEvent, updateCalendarPrefs, updateResource, updateUserProfile, upsertEvent,
 } from "./workspaceStore";
@@ -176,9 +176,10 @@ describe("workspaceStore N-to-N links, bundle undo & new actions", () => {
     expect(startBlankWorkspace()).toBe(false);
     expect(resetDemoData()).toBe(false);
     const beforeLen = [getState().resources.length, getState().events.length, getState().messages.length];
+    const snapshot = structuredClone(getState());
+    snapshot.calendarPrefs = { weekStartsOn: 0, showWeekends: false };
     expect(restoreResource({ ...getState().resources[0], id: "res-quota-tmp" }, 0)).toBe(false);
-    expect(restoreEvent({ id: "evt-quota-tmp", title: "Q", date: "2026-06-01", category: "personal", color: "ink", status: "confirmed" }, 0)).toBe(false);
-    expect(restoreMail({ ...getState().messages[0], id: "mail-quota-tmp" }, 0)).toBe(false);
+    expect(restoreWorkspaceSnapshot(snapshot)).toBe(false);
     expect([getState().resources.length, getState().events.length, getState().messages.length]).toEqual(beforeLen);
     expect(dispatched.some((e) => e.type === "folio:storage-error")).toBe(true);
     expect(notify).not.toHaveBeenCalled();
@@ -206,6 +207,11 @@ describe("workspaceStore N-to-N links, bundle undo & new actions", () => {
     expect(existingEv).toBeDefined();
     if (!existingEv) return;
     const localResId = existingEv.linkedResourceIds?.[0];
+    const unbundledEv = before.events.find((e) => e.id !== existingEv.id);
+    expect(unbundledEv).toBeDefined();
+    if (!unbundledEv) return;
+    const prevUnbundledIds = [...(unbundledEv.linkedResourceIds ?? [])];
+    const backSyncRes = { ...before.resources[0], id: "res-pack-backsync", title: "Back-synced Pack Note", linkedEventIds: [unbundledEv.id] };
     const updatedEv: CalendarEvent = {
       ...existingEv, title: "Updated Event Pack", linkedResourceId: undefined, linkedResourceIds: [],
     };
@@ -213,9 +219,9 @@ describe("workspaceStore N-to-N links, bundle undo & new actions", () => {
       id: "evt-pack-new", title: "Pack Review", date: "2026-06-15",
       category: "course", color: "blue", status: "confirmed", linkedResourceId: "res-pack-new",
     };
-    expect(importFolderPack({ folder: "CS 201 Algorithms", resources: [updatedRes, newRes], events: [updatedEv, newEvt] })).toBe(true);
+    expect(importFolderPack({ folder: "CS 201 Algorithms", resources: [updatedRes, newRes, backSyncRes], events: [updatedEv, newEvt] })).toBe(true);
     const after = getState();
-    expect(after.resources).toHaveLength(resCount + 1);
+    expect(after.resources).toHaveLength(resCount + 2);
     expect(after.events).toHaveLength(evtCount + 1);
     expect(after.messages).toHaveLength(before.messages.length);
     const mergedExisting = after.resources.find((r) => r.id === before.resources[0].id);
@@ -226,5 +232,8 @@ describe("workspaceStore N-to-N links, bundle undo & new actions", () => {
     expect(mergedEv?.linkedResourceIds).toEqual(existingEv.linkedResourceIds);
     if (localResId) expect(after.resources.find((r) => r.id === localResId)?.linkedEventIds).toContain(existingEv.id);
     expect(after.resources.find((r) => r.id === "res-pack-new")?.linkedEventIds).toContain("evt-pack-new");
+    expect(after.resources.find((r) => r.id === "res-pack-backsync")?.linkedEventIds).toContain(unbundledEv.id);
+    expect(after.events.find((e) => e.id === unbundledEv.id)?.linkedResourceIds).toContain("res-pack-backsync");
+    expect(unbundledEv.linkedResourceIds ?? []).toEqual(prevUnbundledIds);
   });
 });

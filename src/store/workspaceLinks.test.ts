@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exportEventsToIcs, parseIcsToEvents } from "../lib/ics";
+import { captureWorkspaceSnapshot } from "./undoHistory";
 import { mergeImportedIcsEvents } from "./workspaceLinks";
 import {
   WORKSPACE_STORAGE_KEY,
@@ -8,8 +9,8 @@ import {
   deleteResource,
   getState,
   resetDemoData,
-  restoreEvent,
   restoreResource,
+  restoreWorkspaceSnapshot,
   saveAttachmentToResources,
   subscribe,
   updateResource,
@@ -39,11 +40,12 @@ describe("workspaceStore link integrity & cross-tab storage sync", () => {
     expect(getState().events.find((e) => e.id === draft.id)?.linkedResourceId).toBe(saved.id);
     expect(getState().resources.find((r) => r.id === saved.id)?.linkedEventIds).toContain(draft.id);
 
+    const beforeEventDelete = captureWorkspaceSnapshot(getState());
     const removedEvent = deleteEvent(draft.id);
     expect(removedEvent?.id).toBe(draft.id);
     expect(getState().resources.find((r) => r.id === saved.id)?.linkedEventIds ?? []).not.toContain(draft.id);
 
-    if (removedEvent) restoreEvent(removedEvent, 0, [saved.id]);
+    if (removedEvent) expect(restoreWorkspaceSnapshot(beforeEventDelete)).toBe(true);
     expect(getState().resources.find((r) => r.id === saved.id)?.linkedEventIds).toContain(draft.id);
 
     const removedRes = deleteResource(saved.id);

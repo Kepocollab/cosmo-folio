@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: npm ci
-      - run: python3 scripts/check-perimeters.py
+      - run: npm run guard
       - run: npm run typecheck
       - run: npm run typecheck:tests
       - run: npm test

@@ -8,6 +8,35 @@ import {
   type WikiAutocompleteContext,
 } from "./wikiLinkHelpers";
 
+export function applyTabIndent(el: HTMLTextAreaElement, outdent: boolean): { value: string; start: number; end: number } {
+  const { value, selectionStart: s, selectionEnd: e } = el;
+  if (s === e && !outdent) {
+    return { value: `${value.slice(0, s)}  ${value.slice(e)}`, start: s + 2, end: s + 2 };
+  }
+  const lineStart = value.lastIndexOf("\n", Math.max(0, s - 1)) + 1;
+  const lineEndIdx = value.indexOf("\n", e);
+  const blockEnd = lineEndIdx === -1 ? value.length : lineEndIdx;
+  const lines = value.slice(lineStart, blockEnd).split("\n");
+  let firstDelta = 0;
+  let totalDelta = 0;
+  const nextLines = lines.map((ln, idx) => {
+    if (outdent) {
+      const removed = ln.startsWith("  ") ? 2 : ln.startsWith(" ") || ln.startsWith("\t") ? 1 : 0;
+      if (idx === 0) firstDelta = -removed;
+      totalDelta -= removed;
+      return ln.slice(removed);
+    }
+    if (idx === 0) firstDelta = 2;
+    totalDelta += 2;
+    return `  ${ln}`;
+  });
+  return {
+    value: `${value.slice(0, lineStart)}${nextLines.join("\n")}${value.slice(blockEnd)}`,
+    start: Math.max(lineStart, s + firstDelta),
+    end: Math.max(lineStart, e + totalDelta),
+  };
+}
+
 export interface UseWikiAutocompleteOptions {
   draft: string;
   allResources?: ResourceItem[];
@@ -70,7 +99,6 @@ export function useWikiAutocomplete({
   const ariaProps = allResources && allResources.length > 0
     ? {
         role: "combobox" as const,
-        "aria-multiline": true,
         "aria-autocomplete": "list" as const,
         "aria-expanded": isOpen,
         "aria-controls": isOpen ? listboxId : undefined,

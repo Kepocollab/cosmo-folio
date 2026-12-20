@@ -91,6 +91,7 @@ export function MailComposeModal({
 
   useEffect(() => {
     if (!open) { initializedRef.current = false; return; }
+    if (initializedRef.current) return;
     const fallbackAcc = defaultAccountId || accounts[0]?.id || "";
     if (draftRequest) {
       requestModeRef.current = true;

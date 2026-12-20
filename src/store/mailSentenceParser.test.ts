@@ -121,9 +121,18 @@ describe("mailSentenceParser & dynamic folder/category inference", () => {
     expect(atrium.some((m) => m.kind === "location" && m.text.includes("Engineering Atrium"))).toBe(true);
 
     const midterm = findInlineDateTimeMatches("Midterm (Mon, Jan 4 · 09:00–11:00, Grand Lecture Hall A)");
-    expect(midterm.some((m) => m.kind === "date" && m.text.includes("Jan 4"))).toBe(true);
+    expect(midterm.filter((m) => m.kind === "date").map((m) => m.text)).toEqual(["Mon, Jan 4"]);
     expect(midterm.some((m) => m.kind === "time" && m.text.includes("09:00"))).toBe(true);
     expect(midterm.some((m) => m.kind === "location" && m.text === "Grand Lecture Hall A")).toBe(true);
+
+    for (const [sample, expected] of [
+      ["Office hours on Mon, Dec 21 at 13:00.", "on Mon, Dec 21"],
+      ["Quiz review Wed, Dec 23.", "Wed, Dec 23"],
+      ["Midterm on Mon, Jan 4 in Grand Lecture Hall A.", "on Mon, Jan 4"],
+    ] as const) {
+      const dateSpans = findInlineDateTimeMatches(sample).filter((m) => m.kind === "date").map((m) => m.text);
+      expect(dateSpans).toEqual([expected]);
+    }
 
     const eu = extractMailSuggestedEvents(makeMail({ id: "m-eu", body: "Workshop on 18/05/2026 at 10:00." }), "2026-01-10");
     expect(eu[0]).toMatchObject({ date: "2026-05-18", startTime: "10:00" });

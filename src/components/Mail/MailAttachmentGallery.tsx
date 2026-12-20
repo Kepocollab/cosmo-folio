@@ -3,7 +3,7 @@ import { ArrowUpRight, Check, Download, Eye, FolderPlus, Paperclip } from "lucid
 import { themeAwareSvgUrl, useIsDarkTheme } from "../../lib/themedSvg";
 import type { MailAttachment, MailMessage, ResourceItem } from "../../types";
 import { isPdfMastheadLine } from "../Resources/resourceHelpers";
-import { downloadMailAttachment } from "./mailAttachmentUtils";
+import { downloadMailAttachment, isEmlPdfPlaceholder } from "./mailAttachmentUtils";
 import { findSavedResourceForAttachment } from "./mailHelpers";
 import { MAIL_SAVED_PILL_CLASS } from "./MailSuggestedEventCard";
 
@@ -22,10 +22,6 @@ const KIND_LABEL: Record<MailAttachment["resourceKind"], string> = {
   image: "Image",
   note: "Note",
 };
-
-const isEmlPdfPlaceholder = (att: MailAttachment): boolean =>
-  att.resourceKind === "pdf" &&
-  /Binary PDF content is not persisted via \.eml import/i.test(att.previewText);
 
 const INNER_PAPER_CLASS =
   "h-full w-full overflow-hidden rounded-[6px] bg-[var(--surface)] shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-[1.015] motion-reduce:transition-none motion-reduce:group-hover:scale-100";
@@ -133,7 +129,10 @@ function AttachmentThumbnail({ att }: { att: MailAttachment }) {
                 : `${!isPdfMasthead && bodyLines.length <= 3 ? "line-clamp-2" : "truncate"} mt-0.5 text-[11.5px] leading-[1.35] text-[var(--muted)]`
             }
           >
-            {line.replace(/^#+\s*/, "")}
+            {(() => {
+              const cleaned = line.replace(/^#+\s*/, "");
+              return att.resourceKind === "pdf" ? cleaned.replace(/^-\s+/, "• ") : cleaned;
+            })()}
           </p>
         ))}
         <span className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-[var(--surface)] via-[var(--surface)]/75 to-transparent" />

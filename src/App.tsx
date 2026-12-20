@@ -180,9 +180,11 @@ export function App() {
       action: {
         label: "Undo",
         onClick: () => {
-          for (const timer of scheduledIds) window.clearTimeout(timer);
-          for (const id of removedPdfIds) blobTimersRef.current.delete(id);
-          if (workspaceActions.restoreWorkspaceSnapshot(snapshot)) showToast("Workspace restored", { tone: "neutral" });
+          if (workspaceActions.restoreWorkspaceSnapshot(snapshot)) {
+            for (const timer of scheduledIds) window.clearTimeout(timer);
+            for (const id of removedPdfIds) blobTimersRef.current.delete(id);
+            showToast("Workspace restored", { tone: "neutral" });
+          }
         },
       },
     });
@@ -211,7 +213,7 @@ export function App() {
         const pack = parseFolderPack(raw);
         if (!pack) { showToast("Invalid backup or folder-pack JSON file", { tone: "danger" }); return; }
         if (pack.resources.length === 0 && pack.events.length === 0) {
-          showToast("Folder pack contains no resources or events.", { tone: "neutral" });
+          showToast("This folder pack is empty — nothing to import.", { tone: "neutral" });
           return;
         }
         const snapshot = captureWorkspaceSnapshot(getState());

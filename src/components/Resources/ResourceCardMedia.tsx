@@ -71,17 +71,25 @@ function parseMiniNote(raw: string, fallbackTitle: string): { title: string; blo
   return { title, blocks };
 }
 
+interface MiniPdfLine { isBullet: boolean; text: string; }
+
+function parseMiniPdfLine(raw: string): MiniPdfLine {
+  const m = /^[-*+]\s+(.+)$/.exec(raw);
+  if (m) return { isBullet: true, text: stripInlineMarkdown(m[1].replace(/^\[[ xX]\]\s+/, "")) };
+  return { isBullet: false, text: stripInlineMarkdown(raw) };
+}
+
 function parseMiniPdf(raw: string, fallbackTitle: string, isLocalPdf?: boolean, pageCount?: number) {
   const nonEmpty = raw.replace(/\r\n?/g, "\n").split("\n").map((l) => l.trim()).filter(Boolean);
   const localLabel = pageCount ? `LOCAL PDF · ${pageCount} ${pageCount === 1 ? "PAGE" : "PAGES"}` : "LOCAL PDF";
-  if (nonEmpty.length === 0) return { masthead: isLocalPdf ? localLabel : "HANDOUT · MARKDOWN", heading: fallbackTitle, lines: [] as string[] };
+  if (nonEmpty.length === 0) return { masthead: isLocalPdf ? localLabel : "HANDOUT · MARKDOWN", heading: fallbackTitle, lines: [] as MiniPdfLine[] };
   const first = nonEmpty[0];
   const isMasthead = !isLocalPdf && isPdfMastheadLine(first);
   const rest = isMasthead ? nonEmpty.slice(1) : nonEmpty;
   return {
     masthead: isLocalPdf ? localLabel : isMasthead ? first : "HANDOUT · MARKDOWN",
     heading: isLocalPdf ? fallbackTitle : rest[0] ? stripInlineMarkdown(rest[0]) : fallbackTitle,
-    lines: (isLocalPdf ? nonEmpty : rest.slice(1)).slice(0, 6).map(stripInlineMarkdown),
+    lines: (isLocalPdf ? nonEmpty : rest.slice(1)).slice(0, 6).map(parseMiniPdfLine).filter((l) => l.text.length > 0),
   };
 }
 
@@ -184,7 +192,16 @@ export const ResourceCardMedia = memo(function ResourceCardMedia({ resource }: {
           <div className="mt-1.5 mb-2 h-[1.5px] w-full shrink-0 bg-[var(--fg)]/80" />
           <div className="shrink-0 line-clamp-2 font-display text-[11.5px] font-semibold leading-snug tracking-[-0.015em] text-[var(--fg)]">{renderMiniText(pdfPreview.heading)}</div>
           <div className="mt-1.5 min-h-0 flex-1 space-y-1 overflow-hidden">
-            {pdfPreview.lines.map((line, idx) => <p key={idx} className="truncate text-[9.5px] leading-snug text-[var(--fg)]/72">{renderMiniText(line)}</p>)}
+            {pdfPreview.lines.map((line, idx) =>
+              line.isBullet ? (
+                <div key={idx} className="flex items-start gap-1 text-[9.5px] leading-snug text-[var(--fg)]/72">
+                  <span aria-hidden="true" className="shrink-0 text-[var(--muted)]">•</span>
+                  <span className="min-w-0 flex-1 truncate">{renderMiniText(line.text)}</span>
+                </div>
+              ) : (
+                <p key={idx} className="truncate text-[9.5px] leading-snug text-[var(--fg)]/72">{renderMiniText(line.text)}</p>
+              ),
+            )}
           </div>
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-[var(--surface)] from-35% via-[var(--surface)]/80 to-transparent" />
         </div>

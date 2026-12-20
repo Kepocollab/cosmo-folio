@@ -23,7 +23,7 @@ const MAX_BACKUP_BYTES = 5_000_000;
 const MAX_COLLECTION_ITEMS = 5_000;
 const MAX_SHEET_COLUMNS = 100;
 const MAX_SHEET_ROWS = 5_000;
-const ISO_TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+const ISO_TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/;
 const VALID_KINDS = new Set<ResourceKind>(["note", "pdf", "slides", "spreadsheet", "image"]);
 const VALID_CATS = new Set(["course", "exam", "deadline", "club", "community", "personal"]);
 const VALID_COLORS = new Set(["blue", "green", "amber", "red", "violet", "ink"]);
@@ -113,7 +113,7 @@ function isValidMessage(v: unknown): boolean {
   if (typeof v.isUnread !== "boolean" || typeof v.isStarred !== "boolean" || typeof v.isArchived !== "boolean") return false;
   if (!isStrArr(v.labels)) return false;
   if (v.suggestedEvent !== undefined && !isValidSuggestedEvent(v.suggestedEvent)) return false;
-  if (v.suggestedEvents !== undefined && (!Array.isArray(v.suggestedEvents) || !v.suggestedEvents.every(isValidSuggestedEvent))) return false;
+  if (v.suggestedEvents !== undefined && (!Array.isArray(v.suggestedEvents) || v.suggestedEvents.length > 25 || !v.suggestedEvents.every(isValidSuggestedEvent))) return false;
   if (!Array.isArray(v.thread) || !v.thread.every(
     (t) => isObj(t) && isStr(t.id) && isStr(t.fromName) && isStr(t.fromEmail) && isValidIsoTimestamp(t.dateIso) && isStr(t.body) && (t.isSelf === undefined || typeof t.isSelf === "boolean"),
   ) || !hasUniqueIds(v.thread)) return false;

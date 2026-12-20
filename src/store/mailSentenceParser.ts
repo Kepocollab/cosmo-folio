@@ -16,6 +16,8 @@ const MONTH_DAY_RE = new RegExp(`\\b(${MONTH_SRC})\\s+(\\d{1,2})(?:st|nd|rd|th)?
 const DAY_MONTH_RE = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTH_SRC})(?:,?\\s*(\\d{4}))?\\b`, "i");
 const SLASH_DATE_RE = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/;
 const IN_DAYS_RE = /\b(?:in\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s+days?|(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s+days?\s+from\s+now)\b/i;
+const WEEKDAY_NAME_SRC = "monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues?|wed|thu(?:rs?)?|fri|sat|sun";
+const WEEKDAY_MONTH_DAY_RE = new RegExp(`\\b(?:(?:next|this|on)\\s+)?(?:${WEEKDAY_NAME_SRC}),?\\s+${MONTH_DAY_RE.source}`, "i");
 const WEEKDAY_RE = /\b(?:(next|this|on)\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday|Mon|Tue|Tues|Wed|Thu|Thur|Thurs|Fri|Sat|Sun)\b/i;
 const TIME_RANGE_SRC = "\\b(\\d{1,2})(?:([:h])(\\d{2})?)?\\s*(am|pm)?\\s*(?:[–—-]|\\bto\\b)\\s*(\\d{1,2})(?:([:h])(\\d{2})?)?\\s*(am|pm)?\\b";
 const SINGLE_TIME_SRC = "\\b(\\d{1,2})(?::(\\d{2})|h(\\d{2})?)\\s*(am|pm)?\\b|\\b(\\d{1,2})\\s*(am|pm)\\b";
@@ -243,6 +245,7 @@ export function findInlineDateTimeMatches(text: string, refIso?: string): Inline
   add(new RegExp(SINGLE_TIME_SRC, "gi"), "time", (m) => isValidClock(Number(m[1] ?? m[5]), Number(m[2] ?? m[3] ?? 0), (m[4] ?? m[6])?.toLowerCase()));
   add(ISO_RE, "date", (m) => isValidIsoDate(m[0]));
   add(SLASH_DATE_RE, "date", (m) => Boolean(parseSlashDate(text, m, baseRef)));
+  add(WEEKDAY_MONTH_DAY_RE, "date");
   add(MONTH_DAY_RE, "date"); add(DAY_MONTH_RE, "date"); add(IN_DAYS_RE, "date");
   add(/\b(?:tomorrow|today|tonight|this\s+weekend|next\s+week)\b/i, "date");
   add(WEEKDAY_RE, "date", (m) => m[2].length > 5 || Boolean(m[1]) || /^[A-Z]/.test(m[2]));

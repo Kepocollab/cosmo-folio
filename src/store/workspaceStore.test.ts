@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { offsetDateIso } from "../data/seedCalendar";
 import type { CalendarEvent, MailAttachment, MailMessage } from "../types";
+import { captureWorkspaceSnapshot } from "./undoHistory";
 import {
   WORKSPACE_STORAGE_KEY, addResource, archiveMail, buildEventDraftFromMail,
   deleteEvent, deleteMail, deleteResource, getState, markAllRead, moveEventDate,
-  moveTimedEvent, resetDemoData, restoreEvent, restoreMail, restoreResource,
+  moveTimedEvent, resetDemoData, restoreResource, restoreWorkspaceSnapshot,
   saveAttachmentToResources, sendNewMail, sendReply, subscribe, toggleEventDone,
   toggleMailRead, toggleMailStar, toggleResourceFavorite, unarchiveMail,
   updateCalendarPrefs, updateResource, upsertEvent, upsertEventsBatch,
@@ -117,11 +118,12 @@ describe("workspaceStore", () => {
     updateCalendarPrefs({ weekStartsOn: 0, showWeekends: false });
     expect(getState().calendarPrefs).toEqual({ weekStartsOn: 0, showWeekends: false });
 
+    const beforeEvtDel = captureWorkspaceSnapshot(getState());
     const deleted = deleteEvent(added.id);
     expect(deleted?.id).toBe(added.id);
     expect(deleteEvent("missing-event")).toBeNull();
-    expect(restoreEvent(added, 1)).toBe(true);
-    expect(getState().events[1].id).toBe(added.id);
+    expect(restoreWorkspaceSnapshot(beforeEvtDel)).toBe(true);
+    expect(getState().events.some((e) => e.id === added.id)).toBe(true);
   });
 
   it("supports mail triage, replies, sending new mail, delete/restore, and markAllRead", () => {
@@ -167,10 +169,11 @@ describe("workspaceStore", () => {
     expect(markAllRead()).toBe(false);
     expect(getState().messages.filter((m) => !m.isArchived && m.isUnread)).toHaveLength(0);
 
+    const beforeMailDel = captureWorkspaceSnapshot(getState());
     const removed = deleteMail(sent.id);
     expect(removed?.id).toBe(sent.id);
     expect(deleteMail("missing-mail")).toBeNull();
-    expect(restoreMail(sent, 0)).toBe(true);
+    expect(restoreWorkspaceSnapshot(beforeMailDel)).toBe(true);
     expect(getState().messages[0].id).toBe(sent.id);
   });
 

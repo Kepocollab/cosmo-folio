@@ -8,12 +8,14 @@ import { downloadResourceFile, slugifyFilename } from "../../lib/workspaceBackup
 import { getEventResourceIds } from "../../store/workspaceLinks";
 import type { CalendarEvent, MailMessage, ResourceItem, SlideDeckItem, ToastAction } from "../../types";
 import { useFocusTrap } from "../shared/ModalShell";
+import { ResourceKindIcon } from "./ResourceCardMedia";
 import { ResourceLinksMenu, type ComposeDraftRequest } from "./ResourceLinksMenu";
 import { ResourceMarkdownEditor } from "./ResourceMarkdownEditor";
 import { ResourceOverflowEventsMenu } from "./ResourceOverflowEventsMenu";
 import { ResourceImageViewer, ResourcePdfBanner, useLocalPdfObjectUrl } from "./ResourceReaderMedia";
 import { ResourceSlideViewer } from "./ResourceSlideViewer";
 import { ResourceSpreadsheetViewer } from "./ResourceSpreadsheetViewer";
+import { findBacklinks } from "./wikiLinkHelpers";
 
 export type ResourceUpdatePatch = Partial<
   Pick<ResourceItem, "title" | "content" | "folder" | "tags" | "sheet" | "isFavorite" | "slides">
@@ -137,6 +139,12 @@ export function ResourceReaderOverlay({
     () => new Set((allResources ?? []).map((r) => r.title.trim().toLowerCase())),
     [allResources],
   );
+  const resourceId = resource?.id;
+  const resourceTitle = resource?.title;
+  const backlinks = useMemo(
+    () => (resourceId && resourceTitle && allResources && onSelectResource ? findBacklinks(allResources, resourceId, resourceTitle) : []),
+    [resourceId, resourceTitle, allResources, onSelectResource],
+  );
 
   const handleWikiLink = (rawTitle: string) => {
     if (!allResources || !onSelectResource) return;
@@ -253,6 +261,19 @@ export function ResourceReaderOverlay({
               />
             )}
             {resource.kind === "image" && <ResourceImageViewer resource={resource} />}
+            {backlinks.length > 0 && onSelectResource && (
+              <section aria-label="Referenced by" className="mx-auto mt-8 w-full max-w-[68ch] border-t border-[var(--line)] pt-4">
+                <div className="mb-2 text-[11.5px] font-medium text-[var(--muted)]">Referenced by</div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {backlinks.map((item) => (
+                    <button key={item.id} type="button" onClick={() => onSelectResource(item.id, false)} title={`${item.title} · ${item.folder}`} className={chipCls}>
+                      <ResourceKindIcon kind={item.kind} className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
+                      <span className="truncate">{item.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         </motion.div>
       )}

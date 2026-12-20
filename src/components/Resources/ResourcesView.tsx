@@ -150,14 +150,27 @@ export const ResourcesView = memo(function ResourcesView({
   const handleCreateResource = useCallback((input: ResourceDraft, options?: { pdfBlob?: Blob; openInEdit?: boolean }) => {
     const created = workspaceActions.addResource(input);
     if (!created) return null;
-    if (options?.pdfBlob) {
-      void savePdfBlob(created.id, options.pdfBlob).then((ok) => {
-        if (!ok) { workspaceActions.updateResource(created.id, { hasLocalPdfBlob: false }); onNotify(`Saved "${created.title}", but PDF binary storage failed.`, "neutral"); }
-      });
-    }
     handleCloseNew();
     onSelectResource(created.id, Boolean(options?.openInEdit));
-    onNotify(`Created "${created.title}"`, "accent");
+    if (options?.pdfBlob) {
+      const pdfBlob = options.pdfBlob;
+      void (async () => {
+        const ok = await savePdfBlob(created.id, pdfBlob).catch(() => false);
+        if (!ok) {
+          const metaCleared = workspaceActions.updateResource(created.id, { hasLocalPdfBlob: false });
+          onNotify(
+            metaCleared
+              ? `Saved "${created.title}", but PDF binary storage failed.`
+              : `Saved "${created.title}", but PDF binary storage and metadata update failed.`,
+            "neutral",
+          );
+          return;
+        }
+        onNotify(`Created "${created.title}"`, "accent");
+      })();
+    } else {
+      onNotify(`Created "${created.title}"`, "accent");
+    }
     return created;
   }, [handleCloseNew, onSelectResource, onNotify]);
 

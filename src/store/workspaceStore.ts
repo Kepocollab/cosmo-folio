@@ -12,7 +12,7 @@ import {
 } from "./storeHelpers";
 import { captureWorkspaceSnapshot, insertAt, mapById, removeById } from "./undoHistory";
 import {
-  getEventResourceIds, linkResourceAndEvent, mergeFolderPackIntoState, restoreEventLinks, restoreResourceLinks,
+  getEventResourceIds, linkResourceAndEvent, mergeFolderPackIntoState, restoreResourceLinks,
   saveMailAttachmentIntoState, syncResourceEventLinks, syncResourceEventLinksBatch,
   unlinkEventFromResources, unlinkResourceAndEvent, unlinkResourceFromEvents, withEventResourceIds,
 } from "./workspaceLinks";
@@ -138,10 +138,6 @@ export const deleteEvent = (id: string): CalendarEvent | null => {
   const s = getState(); const { found, next } = removeById(s.events, id);
   return found && commit({ ...s, events: next, resources: unlinkEventFromResources(s.resources, id) }) ? found : null;
 };
-export const restoreEvent = (event: CalendarEvent, index?: number, extraResourceIds?: ReadonlyArray<string>): boolean => {
-  const s = getState(); const events = insertAt(s.events, event, index);
-  return events !== s.events ? commit({ ...s, events, resources: restoreEventLinks(s.resources, event, extraResourceIds) }) : false;
-};
 export const linkResourceToEvent = (resourceId: string, eventId: string): boolean => {
   const s = getState(); const res = linkResourceAndEvent(s.resources, s.events, resourceId, eventId);
   return res.changed ? commit({ ...s, resources: res.resources, events: res.events }) : false;
@@ -163,10 +159,6 @@ export const unarchiveMail = (id: string): boolean => patchMail(id, (m) => ({ ..
 export const deleteMail = (id: string): MailMessage | null => {
   const s = getState(); const { found, next } = removeById(s.messages, id);
   return found && commit({ ...s, messages: next }) ? found : null;
-};
-export const restoreMail = (message: MailMessage, index?: number): boolean => {
-  const s = getState(); const messages = insertAt(s.messages, message, index);
-  return messages !== s.messages ? commit({ ...s, messages }) : false;
 };
 export const importMailMessage = (message: MailMessage): boolean => {
   const s = getState();
@@ -245,9 +237,9 @@ export const importWorkspaceState = (next: WorkspaceState): boolean =>
   isValidWorkspaceState(next) ? commit(structuredClone(next)) : false;
 export const workspaceActions = {
   addResource, updateResource, toggleResourceFavorite, deleteResource, restoreResource,
-  upsertEvent, upsertEventsBatch, moveEventDate, moveTimedEvent, toggleEventDone, deleteEvent, restoreEvent,
+  upsertEvent, upsertEventsBatch, moveEventDate, moveTimedEvent, toggleEventDone, deleteEvent,
   linkResourceToEvent, unlinkResourceFromEvent, updateCalendarPrefs, updateUserProfile,
-  toggleMailRead, toggleMailStar, archiveMail, unarchiveMail, deleteMail, restoreMail, importMailMessage,
+  toggleMailRead, toggleMailStar, archiveMail, unarchiveMail, deleteMail, importMailMessage,
   sendReply, sendNewMail, markAllRead, saveAttachmentToResources, buildEventDraftFromMail,
   planMailBundle, importFolderPack, restoreWorkspaceSnapshot, startBlankWorkspace, importWorkspaceState, resetDemoData,
 };

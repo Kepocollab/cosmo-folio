@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CalendarCheck2, Inbox } from "lucide-react";
 import { scrollBehavior } from "../../lib/motion";
+import { extractDateFromClause, extractTimeFromClause } from "../../store/mailSentenceParser";
 import { workspaceActions } from "../../store/workspaceStore";
 import type {
   CalendarEvent, MailAccount, MailAttachment, MailMessage, MailSuggestedEvent, ResourceItem, ToastAction,
@@ -97,6 +98,20 @@ export const MailReaderPane = memo(function MailReaderPane({
     [message, suggestedEvents, events],
   );
   const unscheduled = useMemo(() => eventEntries.filter((entry) => !entry.scheduled).map((entry) => entry.suggested), [eventEntries]);
+  const { matchedDateIsos, matchedTimes, matchedLocations } = useMemo(() => {
+    const dateIsos = new Set<string>();
+    const times = new Set<string>();
+    const locations = new Set<string>();
+    for (const { suggested, scheduled } of eventEntries) {
+      const item = scheduled ?? suggested;
+      if (item.date) dateIsos.add(item.date);
+      if (item.startTime) times.add(item.startTime);
+      if (item.endTime) times.add(item.endTime);
+      const loc = item.location?.trim().toLowerCase();
+      if (loc) locations.add(loc);
+    }
+    return { matchedDateIsos: dateIsos, matchedTimes: times, matchedLocations: locations };
+  }, [eventEntries]);
   const unsavedAttCount = useMemo(
     () => (message ? message.attachments.filter((att) => !findSavedResourceForAttachment(resources, message.id, att)).length : 0),
     [message, resources],
@@ -105,9 +120,13 @@ export const MailReaderPane = memo(function MailReaderPane({
   const handleInlineMatchClick = useCallback((matchText: string) => {
     if (!message || eventEntries.length === 0 || !eventsSectionRef.current) return;
     const q = matchText.trim().toLowerCase();
+    const parsedDate = extractDateFromClause(matchText, message.dateIso);
+    const parsedTime = extractTimeFromClause(matchText);
     const cards = eventsSectionRef.current.querySelectorAll<HTMLElement>("[data-suggestion-date]");
     const hitIdx = eventEntries.findIndex(({ suggested, scheduled }) => {
       const item = scheduled ?? suggested;
+      if (parsedDate.explicit && item.date === parsedDate.date) return true;
+      if (parsedTime.startTime && (item.startTime === parsedTime.startTime || item.endTime === parsedTime.startTime)) return true;
       const fields = [item.date, formatEventDateLabel(item.date), item.startTime, item.endTime, item.location, item.title].filter(Boolean).map((s) => String(s).toLowerCase());
       return fields.some((f) => f.includes(q) || q.includes(f));
     });
@@ -172,7 +191,7 @@ export const MailReaderPane = memo(function MailReaderPane({
   return (
     <section aria-label="Message reader" className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-[var(--surface)]">
       <MailReaderToolbar
-        message={message} replyOpen={replyOpen} onBack={onBack}
+        message={message} replyOpen={replyOpen} hasSuggestions={unscheduled.length > 0} onBack={onBack}
         onToggleRead={onToggleRead} onToggleStar={onToggleStar}
         onToggleReply={() => setReplyOpen((open) => !open)}
         onAddToCalendar={() => onAddToCalendar(message, unscheduled[0] ?? suggestedEvents[0])}
@@ -237,7 +256,15 @@ export const MailReaderPane = memo(function MailReaderPane({
             </div>
           )}
 
-          <MailBodyParagraphs body={message.body} hasSuggestions={eventEntries.length > 0} onMatchClick={handleInlineMatchClick} />
+          <MailBodyParagraphs
+            body={message.body}
+            dateIso={message.dateIso}
+            hasSuggestions={eventEntries.length > 0}
+            matchedDateIsos={matchedDateIsos}
+            matchedTimes={matchedTimes}
+            matchedLocations={matchedLocations}
+            onMatchClick={handleInlineMatchClick}
+          />
 
           <MailAttachmentGallery
             mail={message} resources={resources} onPreview={onPreviewAttachment}

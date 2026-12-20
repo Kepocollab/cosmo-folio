@@ -30,23 +30,19 @@ let origMatchMedia: typeof window.matchMedia | undefined;
 let origAnimate: typeof HTMLElement.prototype.animate | undefined;
 
 function mount(element: ReactElement): void {
-  act(() => {
-    root.render(element);
-  });
+  act(() => { root.render(element); });
 }
-
 async function flushFrames(): Promise<void> {
   await act(async () => {
-    await new Promise<void>((resolve) => {
-      window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()));
-    });
+    await new Promise<void>((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
   });
 }
-
-async function settleExit(): Promise<void> {
-  await act(async () => {
-    await new Promise<void>((resolve) => window.setTimeout(resolve, 260));
-  });
+async function waitFor(predicate: () => boolean, timeoutMs = 500): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!predicate()) {
+    if (Date.now() >= deadline) throw new Error("Timed out waiting for condition");
+    await act(async () => { await new Promise<void>((resolve) => window.setTimeout(resolve, 10)); });
+  }
 }
 
 function keyDown(target: EventTarget, key: string, shiftKey = false): KeyboardEvent {
@@ -148,7 +144,7 @@ describe("shared accessibility & sanitization", () => {
     keyDown(searchInput, "Enter");
     expect(onChange).toHaveBeenCalledWith("math210");
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
-    await settleExit();
+    await waitFor(() => document.body.querySelector('[data-select-popover="true"]') === null);
 
     act(() => trigger.click());
     await flushFrames();
@@ -157,6 +153,23 @@ describe("shared accessibility & sanitization", () => {
     keyDown(reopenedInput, "Tab");
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(afterBtn);
+  });
+
+  it("AppSelect searchable mode gives ariaLabelledBy precedence over searchPlaceholder fallback", async () => {
+    mount(
+      <div>
+        <span id="course-lbl">Course</span>
+        <AppSelect value="cs201" options={SEARCHABLE_OPTIONS} onChange={vi.fn()} ariaLabelledBy="course-lbl" searchable />
+      </div>,
+    );
+    const trigger = container.querySelector<HTMLButtonElement>('button[aria-labelledby="course-lbl"]')!;
+    act(() => trigger.click());
+    await flushFrames();
+    const searchInput = document.body.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const listbox = document.body.querySelector<HTMLElement>('[role="listbox"]')!;
+    expect(searchInput.getAttribute("aria-labelledby")).toBe("course-lbl");
+    expect(searchInput.getAttribute("aria-label")).toBeNull();
+    expect(listbox.getAttribute("aria-labelledby")).toBe("course-lbl");
   });
 
   it("DatePickerPopover renders a 42-cell grid without native date input and closes on Escape, Tab, and outside focusin", async () => {
@@ -181,7 +194,7 @@ describe("shared accessibility & sanitization", () => {
 
     keyDown(window, "Escape");
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
-    await settleExit();
+    await waitFor(() => document.body.querySelector('[role="dialog"][aria-label="Start date"]') === null);
     expect(document.body.querySelector('[role="dialog"][aria-label="Start date"]')).toBeNull();
 
     act(() => trigger.click());
@@ -192,7 +205,7 @@ describe("shared accessibility & sanitization", () => {
     keyDown(todayBtn, "Tab");
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(afterBtn);
-    await settleExit();
+    await waitFor(() => document.body.querySelector('[role="dialog"][aria-label="Start date"]') === null);
 
     act(() => trigger.click());
     await flushFrames();
@@ -202,7 +215,7 @@ describe("shared accessibility & sanitization", () => {
       afterBtn.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
     });
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
-    await settleExit();
+    await waitFor(() => document.body.querySelector('[role="dialog"][aria-label="Start date"]') === null);
     expect(document.body.querySelector('[role="dialog"][aria-label="Start date"]')).toBeNull();
   });
 

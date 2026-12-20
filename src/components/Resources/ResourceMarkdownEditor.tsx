@@ -5,7 +5,7 @@ import { AnimatedBanner } from "../shared/AnimatedBanner";
 import { SlidingSegmentedControl, type SegmentedOption } from "../shared/SlidingSegmentedControl";
 import { isPdfMastheadLine } from "./resourceHelpers";
 import { HEADING_CLS, MarkdownCodeBlock, parseMarkdownBlocks, renderInline, toggleCheckboxLine } from "./markdownHelpers";
-import { WikiLinkPopover, useWikiAutocomplete } from "./WikiLinkPopover";
+import { applyTabIndent, WikiLinkPopover, useWikiAutocomplete } from "./WikiLinkPopover";
 
 export interface ResourceMarkdownEditorProps {
   resourceId?: string;
@@ -22,35 +22,6 @@ export interface ResourceMarkdownEditorProps {
 
 type EditorMode = "read" | "edit";
 const MODE_OPTIONS: ReadonlyArray<SegmentedOption<EditorMode>> = [{ id: "read", label: "Read" }, { id: "edit", label: "Edit" }];
-
-function applyTabIndent(el: HTMLTextAreaElement, outdent: boolean): { value: string; start: number; end: number } {
-  const { value, selectionStart: s, selectionEnd: e } = el;
-  if (s === e && !outdent) {
-    return { value: `${value.slice(0, s)}  ${value.slice(e)}`, start: s + 2, end: s + 2 };
-  }
-  const lineStart = value.lastIndexOf("\n", Math.max(0, s - 1)) + 1;
-  const lineEndIdx = value.indexOf("\n", e);
-  const blockEnd = lineEndIdx === -1 ? value.length : lineEndIdx;
-  const lines = value.slice(lineStart, blockEnd).split("\n");
-  let firstDelta = 0;
-  let totalDelta = 0;
-  const nextLines = lines.map((ln, idx) => {
-    if (outdent) {
-      const removed = ln.startsWith("  ") ? 2 : ln.startsWith(" ") || ln.startsWith("\t") ? 1 : 0;
-      if (idx === 0) firstDelta = -removed;
-      totalDelta -= removed;
-      return ln.slice(removed);
-    }
-    if (idx === 0) firstDelta = 2;
-    totalDelta += 2;
-    return `  ${ln}`;
-  });
-  return {
-    value: `${value.slice(0, lineStart)}${nextLines.join("\n")}${value.slice(blockEnd)}`,
-    start: Math.max(lineStart, s + firstDelta),
-    end: Math.max(lineStart, e + totalDelta),
-  };
-}
 
 export function ResourceMarkdownEditor({
   resourceId, allResources, content, onChange, kind = "note", fileSizeLabel, docLabel, initialMode = "read", onWikiLink, isWikiLinkResolved,

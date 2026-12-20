@@ -181,6 +181,20 @@ describe("workspaceBackup", () => {
     validTs.resources[0].createdAt = "2026-05-12T10:30:00.123Z";
     validTs.resources[0].updatedAt = "2026-05-12T12:30:00+02:00";
     expect(isValidWorkspaceState(validTs)).toBe(true);
+    const microTs = makeState();
+    microTs.resources[0].createdAt = "2026-05-12T10:30:00.123456Z";
+    microTs.resources[0].updatedAt = "2026-05-12T10:30:00.1Z";
+    expect(isValidWorkspaceState(microTs)).toBe(true);
+    const nanoTs = makeState();
+    nanoTs.resources[0].createdAt = "2026-05-12T10:30:00.1234567Z";
+    expect(isValidWorkspaceState(nanoTs)).toBe(false);
+    const sampleEv = { title: "Check-in", date: "2026-05-12", category: "course" as const };
+    const okSuggested = makeState();
+    okSuggested.messages[0].suggestedEvents = Array.from({ length: 25 }, () => ({ ...sampleEv }));
+    expect(isValidWorkspaceState(okSuggested)).toBe(true);
+    const tooManySuggested = makeState();
+    tooManySuggested.messages[0].suggestedEvents = Array.from({ length: 26 }, () => ({ ...sampleEv }));
+    expect(isValidWorkspaceState(tooManySuggested)).toBe(false);
 
     const dupThread = makeState();
     const tm = dupThread.messages.find((m) => m.thread.length > 0) ?? dupThread.messages[0];

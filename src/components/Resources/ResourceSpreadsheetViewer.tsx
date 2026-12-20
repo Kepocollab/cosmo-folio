@@ -54,7 +54,7 @@ export function ResourceSpreadsheetViewer({ title, sheet, onChange, onNotify }: 
     if (cancelCommitRef.current) { cancelCommitRef.current = false; setEditing(null); return; }
     const current = rows[origRow]?.[colIdx] ?? "";
     const nextRows = nextValue === current ? rows : updateSheetCell(rows, columns.length, origRow, colIdx, nextValue);
-    if (nextValue !== current && onChange({ columns, rows: nextRows }) === false) { setEditing(null); return; }
+    if (nextValue !== current && onChange({ columns, rows: nextRows }) === false) return;
     setEditing(nextCell && nextRows[nextCell.row] ? { row: nextCell.row, col: nextCell.col, value: nextRows[nextCell.row]?.[nextCell.col] ?? "" } : null);
   };
 
@@ -62,7 +62,7 @@ export function ResourceSpreadsheetViewer({ title, sheet, onChange, onNotify }: 
     if (cancelHeaderRef.current) { cancelHeaderRef.current = false; setEditingHeader(null); return; }
     const trimmed = raw.trim();
     if (trimmed && trimmed !== columns[colIdx]) {
-      if (onChange({ columns: columns.map((c, idx) => (idx === colIdx ? trimmed : c)), rows }) === false) { setEditingHeader(null); return; }
+      if (onChange({ columns: columns.map((c, idx) => (idx === colIdx ? trimmed : c)), rows }) === false) return;
     }
     setEditingHeader(null);
   };

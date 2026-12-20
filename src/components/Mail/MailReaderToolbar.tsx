@@ -16,6 +16,7 @@ import { isMailEventLikely } from "./mailHelpers";
 export interface MailReaderToolbarProps {
   message: MailMessage;
   replyOpen: boolean;
+  hasSuggestions?: boolean;
   onBack?: () => void;
   onToggleRead: () => void;
   onToggleStar: () => void;
@@ -28,6 +29,7 @@ export interface MailReaderToolbarProps {
 export const MailReaderToolbar = memo(function MailReaderToolbar({
   message,
   replyOpen,
+  hasSuggestions = false,
   onBack,
   onToggleRead,
   onToggleStar,
@@ -154,7 +156,9 @@ export const MailReaderToolbar = memo(function MailReaderToolbar({
           }`}
         >
           <CalendarPlus className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-          <span className="hidden sm:inline">Add to Calendar</span>
+          <span className="hidden sm:inline">
+            {hasSuggestions ? "Schedule next" : "Add to Calendar"}
+          </span>
         </button>
       </div>
 

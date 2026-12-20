@@ -22,6 +22,14 @@ const KIND_MIME: Record<ResourceItem["kind"], string> = {
   image: "image/png",
 };
 
+/** Return true when a PDF attachment originated as a metadata-only `.eml` import placeholder. */
+export function isEmlPdfPlaceholder(att: MailAttachment): boolean {
+  return (
+    att.resourceKind === "pdf" &&
+    /Binary PDF content is not persisted via \.eml import/i.test(att.previewText)
+  );
+}
+
 /** Trigger a safe local download for any mail attachment without raw HTML or unsafe URLs. */
 export function downloadMailAttachment(att: MailAttachment): void {
   if (att.resourceKind === "spreadsheet" && att.sheet) {

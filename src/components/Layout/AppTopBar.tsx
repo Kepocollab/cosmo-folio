@@ -16,8 +16,8 @@ export interface AppTopBarProps {
   onThemeChange: (theme: ThemeMode) => void;
   onExportWorkspace: () => void;
   onImportWorkspace: (file: File) => void;
-  onStartBlankWorkspace: () => void;
-  onResetDemoData: () => void;
+  onStartBlankWorkspace: () => boolean | void;
+  onResetDemoData: () => boolean | void;
   onPrimaryNew: () => void;
 }
 

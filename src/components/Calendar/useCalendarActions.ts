@@ -96,6 +96,7 @@ export function useCalendarActions({
         const report = parseIcsWithReport(await file.text());
         const snapshot = captureWorkspaceSnapshot(getState());
         const cancelledSet = new Set(report.cancelledIds);
+        const matchedCancelCount = snapshot.events.filter((ev) => cancelledSet.has(ev.id)).length;
         let removedCount = 0;
         for (const id of cancelledSet) {
           if (workspaceActions.deleteEvent(id)) removedCount += 1;
@@ -103,7 +104,7 @@ export function useCalendarActions({
         const survivingEvents = snapshot.events.filter((ev) => !cancelledSet.has(ev.id));
         const incoming = report.events.filter((ev) => !cancelledSet.has(ev.id));
         if (incoming.length === 0 && removedCount === 0) {
-          onNotify("No valid events found in this .ics file", "danger");
+          if (matchedCancelCount === 0) onNotify("No valid events found in this .ics file", "danger");
           return;
         }
         const merged = mergeImportedIcsEvents(survivingEvents, incoming);

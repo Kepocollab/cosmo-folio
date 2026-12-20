@@ -20,7 +20,7 @@ export const MailReplyBox = memo(function MailReplyBox({
   onSend,
   onCancel,
 }: MailReplyBoxProps) {
-  const mounted = useCollapsibleMounted(open);
+  const mounted = useCollapsibleMounted(open, 180);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 

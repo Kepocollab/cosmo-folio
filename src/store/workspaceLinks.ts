@@ -251,6 +251,16 @@ export function mergeFolderPackIntoState(
     evMap.set(merged.id, merged);
     normalizedEvents.push(merged);
   }
+  for (const incomingRes of packResources) {
+    const res = resMap.get(incomingRes.id);
+    if (!res?.linkedEventIds?.length) continue;
+    for (const evId of res.linkedEventIds) {
+      const ev = evMap.get(evId);
+      if (!ev) continue;
+      const evIds = getEventResourceIds(ev);
+      if (!evIds.includes(res.id)) evMap.set(evId, withEventResourceIds(ev, [...evIds, res.id]));
+    }
+  }
   return {
     resources: syncResourceEventLinksBatch(Array.from(resMap.values()), stateEvents, normalizedEvents),
     events: Array.from(evMap.values()),

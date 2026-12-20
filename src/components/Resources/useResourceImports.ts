@@ -46,6 +46,7 @@ export function useResourceImports({
     const created: ResourceItem[] = [];
     const skipped: Array<{ name: string; error: string }> = [];
     let pdfFailures = 0;
+    let pdfMetaFailures = 0;
     for (const file of files) {
       try {
         const res = await importFileAsResource(file, dropTargetFolder);
@@ -57,7 +58,9 @@ export function useResourceImports({
           const ok = await savePdfBlob(saved.id, res.pdfBlob);
           if (!ok) {
             pdfFailures += 1;
-            workspaceActions.updateResource(saved.id, { hasLocalPdfBlob: false });
+            if (!workspaceActions.updateResource(saved.id, { hasLocalPdfBlob: false })) {
+              pdfMetaFailures += 1;
+            }
           }
         }
       } catch {
@@ -65,7 +68,7 @@ export function useResourceImports({
       }
     }
     const pdfWarn = pdfFailures > 0
-      ? ` · ${pdfFailures} PDF ${pdfFailures === 1 ? "binary" : "binaries"} failed to save locally`
+      ? ` · ${pdfFailures} PDF ${pdfFailures === 1 ? "binary" : "binaries"} failed to save locally${pdfMetaFailures > 0 ? " (metadata update also failed)" : ""}`
       : "";
     const names = skipped.slice(0, 3).map((s) => s.name).join(", ") + (skipped.length > 3 ? ` +${skipped.length - 3}` : "");
     const tone = pdfFailures > 0 || skipped.length > 0 ? "neutral" : "accent";

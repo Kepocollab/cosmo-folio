@@ -67,6 +67,7 @@ export const CalendarWeekGrid = memo(function CalendarWeekGrid({
 
   const handleResizeByMinutes = useCallback((ev: CalendarEvent, deltaMinutes: number) => {
     if (!onMoveTimedEvent) return;
+    if (ev.endDate && ev.endDate > shiftIsoDate(ev.date, 1)) return;
     const startMin = parseMinutes(ev.startTime);
     if (startMin === null) return;
     const rawEnd = parseMinutes(ev.endTime);
@@ -139,17 +140,25 @@ export const CalendarWeekGrid = memo(function CalendarWeekGrid({
 
         <div ref={gridBodyRef} style={{ gridTemplateColumns: rowTemplate }} className="relative grid bg-[var(--surface)]">
           <div className="sticky left-0 z-20 border-r border-[var(--hairline)] bg-[var(--surface)]">
-            {hours.map((h, idx) => (
-              <div
-                key={h}
-                style={{ height: ROW_HEIGHT }}
-                className="flex items-start justify-end pr-2 text-[11.5px] leading-none font-medium tabular-nums text-[var(--muted)]"
-              >
-                <span className={idx === 0 ? "pt-1" : "-translate-y-1/2 bg-[var(--surface)] px-0.5"}>
-                  {pad2(h)}:00
-                </span>
-              </div>
-            ))}
+            {hours.map((h, idx) => {
+              const labelCenter = idx === 0 ? 10 : idx * ROW_HEIGHT;
+              const hideForNow = hasTodayInWeek && showNowLine && Math.abs(labelCenter - nowTop) < 16;
+              return (
+                <div
+                  key={h}
+                  style={{ height: ROW_HEIGHT }}
+                  className="flex items-start justify-end pr-2 text-[11.5px] leading-none font-medium tabular-nums text-[var(--muted)]"
+                >
+                  <span
+                    className={`${idx === 0 ? "pt-1" : "-translate-y-1/2 bg-[var(--surface)] px-0.5"}${
+                      hideForNow ? " opacity-0" : ""
+                    }`}
+                  >
+                    {pad2(h)}:00
+                  </span>
+                </div>
+              );
+            })}
             {hasTodayInWeek && showNowLine && (
               <span
                 aria-hidden="true"
@@ -214,6 +223,9 @@ export const CalendarWeekGrid = memo(function CalendarWeekGrid({
                     {laidOut.map(({ event: ev, top, height, col, cols }) => {
                       const meta = sliceMetaById.get(ev.id);
                       const sourceEv = meta?.source ?? ev;
+                      const isSingleNight = !sourceEv.endDate || sourceEv.endDate <= sourceEv.date || shiftIsoDate(sourceEv.date, 1) === sourceEv.endDate;
+                      const canDrag = Boolean(onMoveTimedEvent && !meta?.isOvernight);
+                      const canResize = Boolean(onMoveTimedEvent && sourceEv.date === day.iso && isSingleNight);
                       return (
                         <CalendarWeekEventChip
                           key={`${day.iso}-${ev.id}`}
@@ -224,7 +236,8 @@ export const CalendarWeekGrid = memo(function CalendarWeekGrid({
                           height={height}
                           col={col}
                           cols={cols}
-                          canDrag={Boolean(onMoveTimedEvent && !meta?.isOvernight)}
+                          canDrag={canDrag}
+                          canResize={canResize}
                           hasConflict={Boolean(dayConflicts?.has(sourceEv.id) || cols >= 2)}
                           isBeingDragged={dragState?.ev.id === sourceEv.id}
                           isJustDropped={Boolean(lastDropped && lastDropped.eventId === sourceEv.id && lastDropped.targetIso === day.iso)}

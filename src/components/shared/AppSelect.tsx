@@ -233,7 +233,7 @@ export function AppSelect<T extends string = string>({
                   <Search className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
                   <input
                     ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchPlaceholder}
-                    aria-label={ariaLabel ?? (ariaLabelledBy ? undefined : (searchPlaceholder ?? "Filter options"))}
+                    aria-label={ariaLabel ?? (ariaLabelledBy ? undefined : searchPlaceholder)}
                     aria-labelledby={!ariaLabel && ariaLabelledBy ? ariaLabelledBy : undefined}
                     role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={listboxId} aria-activedescendant={highlighted >= 0 ? `${listboxId}-opt-${highlighted}` : undefined}
                     className="w-full bg-transparent text-[12.5px] text-[var(--fg)] placeholder:text-[var(--muted)] focus:outline-none"

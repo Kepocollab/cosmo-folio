@@ -81,7 +81,7 @@ export const SEED_RESOURCES: ResourceItem[] = [
     createdAt: offsetIsoTimestamp(-15),
     updatedAt: offsetIsoTimestamp(0, 8),
     excerpt: "Opening setup, allergen labeling, dry-goods crate ratios, and closing temperature log.",
-    content: "## Opening & Packing Steps\n1. Unlock Community Hub west door by **08:45**.\n2. Verify cooler log stays below `4°C` before unpacking produce.\n3. Sort oat milk, rice, and lentils into allergen-labeled crates.\n4. Log remaining stock counts inside [[Mutual Aid Pantry Inventory]].\n5. Wipe sorting tables and stage empty totes for Tuesday restock.",
+    content: "## Opening & Packing Steps\n- [x] Unlock Community Hub west door by **08:45**.\n- [x] Verify cooler log stays below `4°C` before unpacking produce.\n- [ ] Sort oat milk, rice, and lentils into allergen-labeled crates.\n- [ ] Log remaining stock counts inside [[Mutual Aid Pantry Inventory]].\n- [ ] Wipe sorting tables and stage empty totes for Tuesday restock.",
     linkedEventIds: ["evt-food-drive"],
   },
   {
