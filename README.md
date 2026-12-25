@@ -1,6 +1,6 @@
 # Folio (CosmoFolio)
 
-**Turn a campus email into a plan.** Folio (CosmoFolio) is a local-first student and community workspace that connects Mail, Calendar, and Resources so deadlines and documents never get lost between tabs.
+**Turn a campus email into a plan.** Folio (CosmoFolio) is a local-first student workspace connecting Mail, Calendar, and Resources. When a course email contains an appointment and a study guide, students can save both in one step and reopen the original message and guide from their calendar later.
 
 [Live demo](https://cosmo-folio-three.vercel.app/) · [Source code](https://github.com/Kepocollab/cosmo-folio) · [Cosmo Hacks 2026](https://cosmohacks.devpost.com/) · [Design system](DESIGN.md)
 
@@ -8,9 +8,11 @@ Built for **Cosmo Hacks 2026 · College / University division**.
 
 ## Try it in under a minute
 
-1. Click **Fetch mail & PDFs** (`⌘⇧M` in Mail, the workspace sidebar, or the floating **Folio AI** bar) to scan all inbox threads, extract embedded PDFs/slides/CSVs into **Resources**, and open the **AI Mail & PDF Digest** with one-click **Schedule all** (+ atomic Undo).
-2. Or open **Mail** and select Prof. Brooks' midterm email (*CS 201 Midterm Scope & Extra Office Hours*), which surfaces **both** Extra Office Hours and the CS 201 Midterm Exam — then click **Plan this email** without leaving the message.
-3. Toggle the pinnable **Workspace Sidebar** (`⌘⇧B`) or expand/dock the **Folio AI** floating bar (`⌘J`) to ask questions across your emails, PDFs, notes, and Calendar — then reload (`⌘R`) to confirm everything persists locally.
+1. Open **Mail** and select Prof. Brooks' midterm email (*CS 201 Midterm Scope & Extra Office Hours*). Click **Plan this email** to add the extra office-hours slot to Calendar and save the attached midterm study guide to Resources.
+2. Click **In Calendar · View**, then open **CS201 Midterm Guide** from the event. The guide links back to the event and the original course email.
+3. Reload the page, open the study guide again in **Resources**, and follow those links back to Calendar and Mail to verify the plan persists locally.
+
+For a broader walkthrough, use **Fetch mail & PDFs** (`⌘⇧M`) to scan inbox threads and build the **AI Mail & PDF Digest**, or explore the **Workspace Sidebar** (`⌘⇧B`) and **Folio AI** (`⌘J`).
 
 Start with the included Oakridge University sample workspace. No account or API key is required (offline Local AI works out of the box, with optional BYOK Gemini 2.5 Flash). The demo inbox is fictional: it does not connect to a real mailbox or send external email.
 
